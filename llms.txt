@@ -4,6 +4,12 @@
 
 Start with [INDEX.md](INDEX.md). Machine-readable catalog: [index.json](index.json).
 
+## collection
+
+- [Take a quick read-only triage snapshot of a live host](runbooks/collection/live-triage-snapshot.md): first look at a misbehaving host; quick state capture; host slow or unresponsive
+- [Collect a support archive with sos or supportconfig](runbooks/collection/support-data-collect.md): collect sosreport; run supportconfig; need support archive for escalation; sos report hangs
+- [Read an extracted sos or supportconfig archive](runbooks/collection/support-data-read.md): where is dmesg in sosreport; supportconfig file layout; read escalated case archive; find logs in support archive
+
 ## kernel
 
 - [Analyze soft and hard CPU lockups](runbooks/kernel/cpu-lockup-analysis.md): BUG soft lockup CPU stuck; hard LOCKUP; watchdog detected lockup; CPU stuck for 22s
@@ -15,3 +21,10 @@ Start with [INDEX.md](INDEX.md). Machine-readable catalog: [index.json](index.js
 - [Open a vmcore with crash or drgn and confirm the symbols match](runbooks/kernel/kernel-vmcore-open.md): open vmcore; crash will not start on vmcore; drgn warns symbols do not match; verify vmlinux matches dump
 - [Analyze RCU CPU stall warnings](runbooks/kernel/rcu-stall-analysis.md): rcu self-detected stall on CPU; rcu detected stalls on CPUs/tasks; rcu_sched stall; rcu kthread starved
 - [Capture kernel state with Magic SysRq on a hung or stalled host](runbooks/kernel/sysrq-capture-state.md): host hung; need task dump; dump blocked tasks; backtrace all cpus; sysrq not working
+
+## memory
+
+- [Read memory pressure with PSI and reclaim counters](runbooks/memory/memory-pressure-psi.md): host slow under memory load; thrashing; direct reclaim stalls; memory pressure without OOM
+- [Find NUMA memory imbalance and remote-node allocation](runbooks/memory/numa-memory-imbalance.md): one NUMA node out of memory; high numa_miss; remote memory latency; uneven node memory usage
+- [Analyze OOM kills and decide whether the host or a cgroup ran out of memory](runbooks/memory/oom-kill-analysis.md): Out of memory Killed process; process killed by oom killer; container OOMKilled; unexplained process exit under memory load
+- [Investigate kernel memory growth in slab, page tables and stacks](runbooks/memory/slab-kernel-memory-growth.md): Slab growing; SUnreclaim high; kernel memory leak suspected; MemAvailable shrinking with no process using it
