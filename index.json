@@ -1,6 +1,78 @@
 {
   "runbooks": [
     {
+      "id": "cpu-lockup-analysis",
+      "title": "Analyze soft and hard CPU lockups",
+      "area": "kernel",
+      "symptoms": [
+        "BUG soft lockup CPU stuck",
+        "hard LOCKUP",
+        "watchdog detected lockup",
+        "CPU stuck for 22s"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "intrusive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/kernel/cpu-lockup-analysis.md",
+      "tokens": 895
+    },
+    {
+      "id": "hung-task-analysis",
+      "title": "Analyze hung tasks stuck in D state",
+      "area": "kernel",
+      "symptoms": [
+        "blocked for more than 120 seconds",
+        "hung task",
+        "processes stuck in D state",
+        "khungtaskd warning"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "intrusive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/kernel/hung-task-analysis.md",
+      "tokens": 923
+    },
+    {
       "id": "kdump-enable-verify",
       "title": "Enable kdump and verify a crash kernel is armed",
       "area": "kernel",
@@ -175,6 +247,79 @@
       "updated": "2026-11-27",
       "path": "runbooks/kernel/kernel-vmcore-open.md",
       "tokens": 1169
+    },
+    {
+      "id": "rcu-stall-analysis",
+      "title": "Analyze RCU CPU stall warnings",
+      "area": "kernel",
+      "symptoms": [
+        "rcu self-detected stall on CPU",
+        "rcu detected stalls on CPUs/tasks",
+        "rcu_sched stall",
+        "rcu kthread starved"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "intrusive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/kernel/rcu-stall-analysis.md",
+      "tokens": 884
+    },
+    {
+      "id": "sysrq-capture-state",
+      "title": "Capture kernel state with Magic SysRq on a hung or stalled host",
+      "area": "kernel",
+      "symptoms": [
+        "host hung",
+        "need task dump",
+        "dump blocked tasks",
+        "backtrace all cpus",
+        "sysrq not working"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "intrusive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/kernel/sysrq-capture-state.md",
+      "tokens": 936
     }
   ]
 }

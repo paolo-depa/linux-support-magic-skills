@@ -6,8 +6,12 @@ Start with [INDEX.md](INDEX.md). Machine-readable catalog: [index.json](index.js
 
 ## kernel
 
+- [Analyze soft and hard CPU lockups](runbooks/kernel/cpu-lockup-analysis.md): BUG soft lockup CPU stuck; hard LOCKUP; watchdog detected lockup; CPU stuck for 22s
+- [Analyze hung tasks stuck in D state](runbooks/kernel/hung-task-analysis.md): blocked for more than 120 seconds; hung task; processes stuck in D state; khungtaskd warning
 - [Enable kdump and verify a crash kernel is armed](runbooks/kernel/kdump-enable-verify.md): no vmcore after panic; kdump not operational; crashkernel not reserved; set up kdump
 - [Prove kdump works by forcing a test crash](runbooks/kernel/kdump-trigger-test.md): verify kdump end to end; test crash dump capture
 - [Locate and identify the dump a crash left behind](runbooks/kernel/kdump-vmcore-locate.md): where is the vmcore; vmcore file name differs; dump directory empty
 - [Install kernel debug symbols that match a kernel or vmcore](runbooks/kernel/kernel-debuginfo-install.md): need vmlinux for vmcore; crash says namelist mismatch; kernel debuginfo package missing
 - [Open a vmcore with crash or drgn and confirm the symbols match](runbooks/kernel/kernel-vmcore-open.md): open vmcore; crash will not start on vmcore; drgn warns symbols do not match; verify vmlinux matches dump
+- [Analyze RCU CPU stall warnings](runbooks/kernel/rcu-stall-analysis.md): rcu self-detected stall on CPU; rcu detected stalls on CPUs/tasks; rcu_sched stall; rcu kthread starved
+- [Capture kernel state with Magic SysRq on a hung or stalled host](runbooks/kernel/sysrq-capture-state.md): host hung; need task dump; dump blocked tasks; backtrace all cpus; sysrq not working
