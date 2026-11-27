@@ -1,6 +1,117 @@
 {
   "runbooks": [
     {
+      "id": "boot-emergency-shell",
+      "title": "Reach a rescue, emergency or initramfs shell on a host that will not boot",
+      "area": "boot",
+      "symptoms": [
+        "host drops to emergency mode",
+        "cannot boot to multi-user",
+        "root filesystem read-only at boot",
+        "dracut emergency shell",
+        "need root shell without password"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "disruptive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/boot/boot-emergency-shell.md",
+      "tokens": 1286
+    },
+    {
+      "id": "boot-log-analysis",
+      "title": "Read the logs of a failed or slow boot",
+      "area": "boot",
+      "symptoms": [
+        "boot failed",
+        "host rebooted unexpectedly",
+        "slow boot",
+        "need previous boot log",
+        "journal lost after reboot"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "intrusive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/boot/boot-log-analysis.md",
+      "tokens": 1042
+    },
+    {
+      "id": "bootloader-repair",
+      "title": "Regenerate GRUB configuration and reinstall the bootloader",
+      "area": "boot",
+      "symptoms": [
+        "grub rescue prompt",
+        "no bootable device",
+        "grub.cfg missing",
+        "host boots wrong kernel",
+        "bootloader damaged after update"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "disruptive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/boot/bootloader-repair.md",
+      "tokens": 1497
+    },
+    {
       "id": "cpu-lockup-analysis",
       "title": "Analyze soft and hard CPU lockups",
       "area": "kernel",
@@ -71,6 +182,42 @@
       "updated": "2026-11-27",
       "path": "runbooks/kernel/hung-task-analysis.md",
       "tokens": 923
+    },
+    {
+      "id": "initramfs-inspect-rebuild",
+      "title": "Inspect and rebuild the initramfs",
+      "area": "boot",
+      "symptoms": [
+        "initramfs missing driver",
+        "root device not found at boot",
+        "dracut emergency shell cannot find root",
+        "new storage controller not seen at boot"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "disruptive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "unverified",
+      "updated": "2026-11-27",
+      "path": "runbooks/boot/initramfs-inspect-rebuild.md",
+      "tokens": 1137
     },
     {
       "id": "kdump-enable-verify",

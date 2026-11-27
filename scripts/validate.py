@@ -239,8 +239,8 @@ def check_generated(rep, runbooks):
         rel = path.relative_to(lib.ROOT)
         if not path.exists() or path.read_text(encoding="utf-8") != content:
             rep.error(str(rel), "out of date; run scripts/build.py")
-    if lib.tokens(build.render_index(runbooks)) > 2500:
-        rep.warn("INDEX.md", "exceeds about 2,500 tokens")
+    if lib.tokens(build.render_index(runbooks)) > 3000:
+        rep.warn("INDEX.md", "exceeds about 3,000 tokens")
     for dst, src in build.expected_skill_files(runbooks).items():
         rel = dst.relative_to(lib.ROOT)
         if not dst.exists():

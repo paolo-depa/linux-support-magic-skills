@@ -10,6 +10,13 @@ Start with [INDEX.md](INDEX.md). Machine-readable catalog: [index.json](index.js
 - [Collect a support archive with sos or supportconfig](runbooks/collection/support-data-collect.md): collect sosreport; run supportconfig; need support archive for escalation; sos report hangs
 - [Read an extracted sos or supportconfig archive](runbooks/collection/support-data-read.md): where is dmesg in sosreport; supportconfig file layout; read escalated case archive; find logs in support archive
 
+## boot
+
+- [Reach a rescue, emergency or initramfs shell on a host that will not boot](runbooks/boot/boot-emergency-shell.md): host drops to emergency mode; cannot boot to multi-user; root filesystem read-only at boot; dracut emergency shell; need root shell without password
+- [Read the logs of a failed or slow boot](runbooks/boot/boot-log-analysis.md): boot failed; host rebooted unexpectedly; slow boot; need previous boot log; journal lost after reboot
+- [Regenerate GRUB configuration and reinstall the bootloader](runbooks/boot/bootloader-repair.md): grub rescue prompt; no bootable device; grub.cfg missing; host boots wrong kernel; bootloader damaged after update
+- [Inspect and rebuild the initramfs](runbooks/boot/initramfs-inspect-rebuild.md): initramfs missing driver; root device not found at boot; dracut emergency shell cannot find root; new storage controller not seen at boot
+
 ## kernel
 
 - [Analyze soft and hard CPU lockups](runbooks/kernel/cpu-lockup-analysis.md): BUG soft lockup CPU stuck; hard LOCKUP; watchdog detected lockup; CPU stuck for 22s
