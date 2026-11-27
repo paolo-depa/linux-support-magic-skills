@@ -35,3 +35,10 @@ Start with [INDEX.md](INDEX.md). Machine-readable catalog: [index.json](index.js
 - [Find NUMA memory imbalance and remote-node allocation](runbooks/memory/numa-memory-imbalance.md): one NUMA node out of memory; high numa_miss; remote memory latency; uneven node memory usage
 - [Analyze OOM kills and decide whether the host or a cgroup ran out of memory](runbooks/memory/oom-kill-analysis.md): Out of memory Killed process; process killed by oom killer; container OOMKilled; unexplained process exit under memory load
 - [Investigate kernel memory growth in slab, page tables and stacks](runbooks/memory/slab-kernel-memory-growth.md): Slab growing; SUnreclaim high; kernel memory leak suspected; MemAvailable shrinking with no process using it
+
+## storage
+
+- [Measure block device latency and queue behavior](runbooks/storage/block-io-latency.md): high disk latency; iostat await high; slow storage; device queue saturated; need blktrace
+- [Handle XFS and ext4 filesystem errors safely](runbooks/storage/filesystem-errors-xfs-ext4.md): XFS metadata corruption; Structure needs cleaning; filesystem remounted read-only; ext4 errors in log; mount fails after crash
+- [Inspect and recover LVM state with missing devices or metadata](runbooks/storage/lvm-state-recovery.md): volume group not found; missing physical volume; logical volume not active; thin pool full; LVM devices file hides disks
+- [Diagnose multipath path failures and queued I/O hangs](runbooks/storage/multipath-path-failure.md): multipath paths failed; all paths down; I/O hangs with queue_if_no_path; D state on SAN LUN; faulty paths flapping

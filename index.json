@@ -1,6 +1,43 @@
 {
   "runbooks": [
     {
+      "id": "block-io-latency",
+      "title": "Measure block device latency and queue behavior",
+      "area": "storage",
+      "symptoms": [
+        "high disk latency",
+        "iostat await high",
+        "slow storage",
+        "device queue saturated",
+        "need blktrace"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "intrusive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/storage/block-io-latency.md",
+      "tokens": 1075
+    },
+    {
       "id": "boot-emergency-shell",
       "title": "Reach a rescue, emergency or initramfs shell on a host that will not boot",
       "area": "boot",
@@ -146,6 +183,43 @@
       "updated": "2026-11-27",
       "path": "runbooks/kernel/cpu-lockup-analysis.md",
       "tokens": 895
+    },
+    {
+      "id": "filesystem-errors-xfs-ext4",
+      "title": "Handle XFS and ext4 filesystem errors safely",
+      "area": "storage",
+      "symptoms": [
+        "XFS metadata corruption",
+        "Structure needs cleaning",
+        "filesystem remounted read-only",
+        "ext4 errors in log",
+        "mount fails after crash"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "both",
+      "risk": "disruptive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/storage/filesystem-errors-xfs-ext4.md",
+      "tokens": 1198
     },
     {
       "id": "hung-task-analysis",
@@ -431,6 +505,43 @@
       "tokens": 874
     },
     {
+      "id": "lvm-state-recovery",
+      "title": "Inspect and recover LVM state with missing devices or metadata",
+      "area": "storage",
+      "symptoms": [
+        "volume group not found",
+        "missing physical volume",
+        "logical volume not active",
+        "thin pool full",
+        "LVM devices file hides disks"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "disruptive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/storage/lvm-state-recovery.md",
+      "tokens": 1335
+    },
+    {
       "id": "memory-pressure-psi",
       "title": "Read memory pressure with PSI and reclaim counters",
       "area": "memory",
@@ -465,6 +576,43 @@
       "updated": "2026-11-27",
       "path": "runbooks/memory/memory-pressure-psi.md",
       "tokens": 869
+    },
+    {
+      "id": "multipath-path-failure",
+      "title": "Diagnose multipath path failures and queued I/O hangs",
+      "area": "storage",
+      "symptoms": [
+        "multipath paths failed",
+        "all paths down",
+        "I/O hangs with queue_if_no_path",
+        "D state on SAN LUN",
+        "faulty paths flapping"
+      ],
+      "families": [
+        "rhel",
+        "sles",
+        "debian"
+      ],
+      "releases": [
+        "rhel8",
+        "rhel9",
+        "rhel10",
+        "sles15sp6",
+        "sles15sp7",
+        "sles16",
+        "debian12",
+        "debian13",
+        "ubuntu2204",
+        "ubuntu2404"
+      ],
+      "mode": "live",
+      "risk": "disruptive",
+      "requires_root": "true",
+      "vendor": "none",
+      "verified": "man",
+      "updated": "2026-11-27",
+      "path": "runbooks/storage/multipath-path-failure.md",
+      "tokens": 1414
     },
     {
       "id": "numa-memory-imbalance",
