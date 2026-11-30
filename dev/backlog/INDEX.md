@@ -1,0 +1,143 @@
+# Backlog
+
+Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`. Tier L/M/H, points 1/2/3/5. Target x86_64. Deliverables: cards (RAG corpus) and skills. "Reshape" = convert an existing runbook into cards.
+
+## Epics
+
+| Epic | Name | Pts L / M / H |
+| - | - | - |
+| E0 | Repo restructure, rules and skill-set decision | 4 / 0 / 8 |
+| E1 | Card format, tooling and man-check | 1 / 12 / 6 |
+| E14 | Cost control and pilot gate | 0 / 5 / 5 |
+| E2 | Kernel crash dumps (pilot) | 0 / 11 / 8 |
+| E3 | User-space cores and reverse engineering | 0 / 13 / 11 |
+| E4 | Debug-artifact building expertise (no artifacts committed) | 0 / 8 / 8 |
+| E5 | Evidence interpretation | 3 / 7 / 0 |
+| E10 | Performance, tracing and process state | 0 / 28 / 0 |
+| E11 | Platform services and forensics | 0 / 22 / 3 |
+| E12 | Network, storage, NFS and cluster | 0 / 20 / 0 |
+| E13 | Hardware and vendor | 0 / 8 / 0 |
+| E9 | Skill map and skills over the cards | 0 / 17 / 2 |
+| E6 | Verification | 1 / 9 / 45 |
+| E7 | Leftover research triage | 0 / 0 / 2 |
+| E8 | Close-out | 2 / 0 / 0 |
+
+Human points are listed in Totals. Waves: W0 = E0; W1 = E1 and E14 tools; W2a = E2 (pilot); gate T079; W2b = E3 E4 E5 E10-E13 in the priority order below; W3 = T078 then E9 and all skill tasks; W4 = E6; W5 = E8.
+Optional input for H-heavy cards (T024 T025 T032 T034 T035 T040 T043 T124): human-built notebook fact sheets in `dev/research/`.
+
+## Pilot and priority
+
+Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. T090 is exempt from needing T078. After the pilot, T079 is a stop/go gate: E3, E4, E5 and E10-E13 tasks also need T079. After T079 run epics in this order: E3, E4, E5, then E10, E11, E12, E13 (E13 last); stop for an eval after E3. Idea held for T079 to decide: sampled review of low-risk M cards and generated skill skeletons.
+
+## Tasks
+
+| ID | Task | Tier | Pts | Needs | Done when |
+| - | - | - | - | - | - |
+| T001 | ADR: pivot to RAG corpus plus skills, card unit, release of the URL rule, man verification kept | H | 3 | - | `dev/adr/0004` written, human approves |
+| T002 | Delete the T006 list, `github-setup.sh` and generated root files | L | 1 | T006 | listed paths gone, nothing else changed |
+| T003 | Create `corpus/`, `tools/`, `dev/`; `git mv` scripts to `tools/`, ADRs, glossary, AUDIT, SOURCES, research (git-ignored) to `dev/`; keep `skills/` and `docs/INSTALL.md`; ignore `dev/logs` | L | 2 | T002 | tree matches ADR |
+| T004 | Rewrite `AGENTS.md` and `dev/GLOSSARY.md` for corpus, command tags, tiers, unfinished flag | H | 3 | T001 T003 | AGENTS under 70 lines, human approves |
+| T005 | Update README, CONTRIBUTING, SECURITY, templates, CI paths | L | 1 | T003 T004 | links resolve |
+| T006 | Skill-set decision: map each existing skill to keep, rework or delete; name new skills; list runbooks and skills to delete | H | 2 | T001 | decision list, human approves |
+| T010 | Card spec: schema, 300-700 token limit, metadata header, per-command tags, stable ids, x86_64 field, chunk rules | H | 3 | T001 | `dev/card-spec.md` with 3 worked cards |
+| T011 | Adapt validator to cards | M | 3 | T010 | passes examples, fails 5 seeded defects |
+| T012 | Chunk export tool to JSONL with context header, deterministic | M | 3 | T010 | rerun gives identical bytes |
+| T013 | Retrieval eval harness: question format, stdlib BM25 baseline, recall@k | M | 3 | T010 T012 | runs on 3 sample questions |
+| T014 | CI: validate, export determinism, eval smoke | L | 1 | T011 T012 T013 | workflow green |
+| T015 | Design man-check: meaning of `man` tag, per-family container method, what is out of scope (sysctl and kernel facts), report format | H | 3 | T010 | `dev/man-check.md` |
+| T016 | Implement `tools/check-man`: extract commands from cards, verify tool and flags per family image, write report, propose tags | M | 3 | T015 T011 | report on 5 sample cards matches hand check |
+| T017 | Research audit: read all of `dev/research` once; per file give relevance, defects (errors, distro-specific claims, gaps), disposition (port, rework, drop) and a fix list in `dev/research-audit.md` | H | 3 | T003 | every research file has a verdict |
+| T018 | Convert tool `tools/convert`: runbooks and research files to card drafts (map front matter, fold sections into Commands, split at 700 tokens, flag ambiguities for review) | M | 3 | T010 T011 | converts 3 sample files, drafts validate except flagged fields |
+| T019 | Task prompt tool `tools/task`: print the task row, its dependencies, the card spec and only the named research file (about 2k tokens) | M | 2 | T010 | output for 3 tasks under 2.5k tokens |
+| T079 | Pilot gate: from logs compute cost per task and tier, review the first 20 cards for error rate, decide on adaptive review and skill scaffolding, write `dev/pilot-report.md` | H | 2 | T060 T090 | human go or no-go |
+| T020 | Cards: kdump artifacts, vmcoreinfo, makedumpfile levels, dump formats, kdump failures (reshape 3 kdump runbooks plus research 05_02) | M | 3 | T010 | 4 cards validate |
+| T021 | Cards: vmcore and symbol matching, debuginfo packages per family (reshape 2 runbooks) | M | 2 | T010 | 2 cards validate |
+| T022 | Cards: crash bootstrap and triage (log, bt, ps, foreach UN, mod, sys) | M | 3 | T010 | 3 cards validate |
+| T023 | Cards: crash data inspection (kmem, struct, rd, vm, files, net, dis, sym) | M | 3 | T022 | 3 cards validate |
+| T024 | Cards: kernel version traps (`state`/`__state`, list and rbtree iteration, layout changes) and drgn recipes that run | H | 5 | T010 | 3 cards validate |
+| T025 | Cards: oops and panic decoding (Code, RIP, addr2line, faddr2line, decode_stacktrace) and taint flags | H | 3 | T010 | 3 cards validate |
+| T030 | Cards: core dump generation, config and retrieval (core_pattern, ulimit, systemd-coredump, apport, abrt, coredumpctl) | M | 3 | T010 | 3 cards validate |
+| T031 | Cards: gdb on core files (bt full, threads, sharedlibrary, sysroot, solib mismatch) | M | 3 | T010 | 3 cards validate |
+| T032 | Cards: DWARF, build-id and debuginfod mapping across families | H | 3 | T010 | 3 cards validate |
+| T033 | Cards: ELF and toolchain basics (readelf, nm, objdump, strip, symbols) | M | 2 | T010 | 3 cards validate |
+| T034 | Cards: x86_64 ABI and disassembly reading at a crash | H | 5 | T010 | 4 cards validate |
+| T035 | Cards: stripped and PIE binary rebase, signal triage (si_code, fault address) | H | 3 | T031 | 3 cards validate |
+| T036 | Cards: heap corruption clues, glibc abort messages, sanitizer and valgrind output | M | 3 | T031 | 3 cards validate |
+| T037 | Cards: strace and ltrace output as post-mortem evidence | M | 2 | T010 | 2 cards validate |
+| T040 | Cards: kernel debug config (DEBUG_INFO, DWARF, BTF, kallsyms, unwinder, lockdep, KASAN, kmemleak costs) | H | 5 | T010 | 4 cards validate |
+| T041 | Cards: distro debug flavors and debuginfo outputs per family | M | 3 | T010 | 3 cards validate |
+| T042 | Cards: building userland with debuginfo (rpmbuild, debuild, flags, separate debug files, build-id links) | M | 3 | T010 | 3 cards validate |
+| T043 | Cards: out-of-tree module symbols, reproducing a crashed kernel's build environment | H | 3 | T010 | 2 cards validate |
+| T044 | Cards: perf.data and trace-cmd data as offline artifacts | M | 2 | T010 | 2 cards validate |
+| T050 | Reshape 6 runbooks into cards: sysrq capture, hung task, CPU lockup, RCU, OOM, slab clues | L | 2 | T010 | 6 cards validate |
+| T051 | Cards from research: MCE and EDAC, PCIe AER, DMAR and IOMMU log decode | M | 3 | T010 | 3 cards validate |
+| T052 | Cards from research: journald corruption and limits, boot logs | M | 2 | T010 | 2 cards validate |
+| T053 | Reshape sos and supportconfig runbooks into cards | L | 1 | T010 | 2 cards validate |
+| T054 | Cards from research: NFS and SunRPC D-state evidence | M | 2 | T010 | 2 cards validate |
+| T100 | Human: build notebooks and export fact sheets for sysstat and sar, procfs and sysfs, benchmarking tools (fio, iperf3, sysbench, stress-ng) into `dev/research/` | human | 2 | - | sheets saved |
+| T101 | Cards: performance method (USE, run queue, saturation), live tools (vmstat, iostat, mpstat, pidstat), PSI, NUMA and perf c2c (port research 04_03 04_04) | M | 3 | T010 | 4 cards validate |
+| T102 | Cards: sysstat archives (sar -f, sadf export, saN files, reading peaks) | M | 3 | T010 T100 | 3 cards validate |
+| T103 | Cards: bpftrace and BCC (handling, one-liners, overhead, availability, lockdown) (port 04_01 04_02) | M | 3 | T010 | 4 cards validate |
+| T104 | Cards: benchmarking (fio, iperf3, sysbench, stress-ng; method, pitfalls) | M | 3 | T010 T100 | 4 cards validate |
+| T105 | Cards: procfs and sysfs inspection (per-process and system files, parsing pitfalls) | M | 3 | T010 T100 | 4 cards validate |
+| T106 | Cards: stuck processes and D state (stack, wchan, strace -p, lsof, fuser, NFS and storage wait causes) (port 04_05 11_01) | M | 3 | T010 | 4 cards validate |
+| T120 | Cards: systemd investigation (boot chain, emergency mode and fstab, unit failures, analyze) (port 06_01 06_02) | M | 3 | T010 | 4 cards validate |
+| T121 | Cards: access control forensics (SELinux AVC and dontaudit, AppArmor, kauditd backlog, SSSD and PAM latency) (port 08_*) | M | 3 | T010 | 4 cards validate |
+| T122 | Cards: package and livepatch forensics (history, RPM database, solver conflicts, kpatch and livepatch state) (port 07_* 12_04) | M | 3 | T010 | 4 cards validate |
+| T123 | Cards: time, DNS and TLS (chrony drift, glibc DNS, resolved, crypto policies) (port 09_*) | M | 3 | T010 | 4 cards validate |
+| T124 | Cards: vendor escalation package (support state, evidence bundle, what each vendor needs) | H | 3 | T010 T025 | 3 cards validate |
+| T130 | Cards: network drops (NIC counters, softnet, conntrack, rp_filter, PMTU, dropwatch) (port 01_*) | M | 3 | T010 | 6 cards validate |
+| T131 | Cards: storage latency and evidence (blk-mq and btt, multipath, NVMe-oF, XFS metadump, Btrfs space) (port 02_08-02_11 12_02) | M | 3 | T010 | 5 cards validate |
+| T132 | Cards: NFS (SunRPC, ESTALE, NFSv4 grace, mountstats, mount options) (port 11_*) | M | 3 | T010 | 5 cards validate |
+| T133 | Cards: HA cluster (Corosync, quorum, STONITH loops, SBD, DLM; pcs vs crm) (port 03_*) | M | 3 | T010 | 5 cards validate |
+| T140 | Cards: GPU, HPC and fabric (Xid paraphrased, DCGM, InfiniBand, RoCE, IOMMU, CXL) (port 10_*) | M | 3 | T010 | 7 cards validate |
+| T142 | Cards: BMC and SEL, SMART and NVMe telemetry, enclosure LEDs (port 02_04-02_07) | M | 3 | T010 | 4 cards validate |
+| T090 | Rework `kernel-crash-analysis` over E2 cards (generated references) | M | 2 | T006 T020-T025 T095 | validates, `skills-ref` ok |
+| T091 | New skill `user-core-analysis` over E3 cards | M | 2 | T006 T030-T037 | validates, `skills-ref` ok |
+| T092 | New skill `debug-artifact-building` over E4 cards | M | 2 | T006 T040-T044 | validates, `skills-ref` ok |
+| T093 | New skill `kernel-oops-triage` over oops and taint cards | M | 2 | T006 T025 | validates, `skills-ref` ok |
+| T094 | Rework `kernel-hang-analysis` over hung-task, lockup, RCU, NFS and kauditd cards | M | 2 | T006 T050 T054 | validates, `skills-ref` ok |
+| T096 | New skill `hardware-memory-evidence` over OOM, slab, MCE, EDAC, AER, DMAR, BMC, SMART and NVMe cards | M | 2 | T006 T050 T051 T142 | validates, `skills-ref` ok |
+| T097 | New skill `support-archive-reading` over sos, supportconfig and journald cards | M | 2 | T006 T052 T053 | validates, `skills-ref` ok |
+| T095 | Adapt skill-reference build and `install.sh` to cards and `tools/` | M | 3 | T006 T012 | skills install from tarball offline |
+| T107 | New skill `performance-measurement` over E10 cards | M | 2 | T006 T101 T102 | validates, `skills-ref` ok |
+| T108 | New skill `bpftrace-bcc-tracing` | M | 2 | T006 T103 | validates, `skills-ref` ok |
+| T109 | New skill `benchmarking` | M | 2 | T006 T104 | validates, `skills-ref` ok |
+| T110 | New skill `procfs-sysfs-inspection` | M | 2 | T006 T105 | validates, `skills-ref` ok |
+| T111 | New skill `stuck-process-debugging` | M | 2 | T006 T106 | validates, `skills-ref` ok |
+| T125 | New skill `systemd-investigation` | M | 2 | T006 T120 T052 | validates, `skills-ref` ok |
+| T126 | New skill `access-control-forensics` | M | 2 | T006 T121 | validates, `skills-ref` ok |
+| T127 | New skill `package-and-livepatch-forensics` | M | 2 | T006 T122 | validates, `skills-ref` ok |
+| T128 | New skill `time-dns-tls` | M | 2 | T006 T123 | validates, `skills-ref` ok |
+| T129 | New skill `vendor-escalation-package` | M | 2 | T006 T124 | validates, `skills-ref` ok |
+| T134 | New skill `network-drop-analysis` | M | 2 | T006 T130 | validates, `skills-ref` ok |
+| T135 | New skill `storage-latency-analysis` | M | 2 | T006 T131 | validates, `skills-ref` ok |
+| T136 | New skill `nfs-analysis` | M | 2 | T006 T132 | validates, `skills-ref` ok |
+| T137 | New skill `ha-cluster-analysis` | M | 2 | T006 T133 | validates, `skills-ref` ok |
+| T141 | New skill `gpu-hpc-fabric` | M | 2 | T006 T140 | validates, `skills-ref` ok |
+| T060 | Review E2 cards: facts, version traps, safety, commands the man-check could not confirm; log a verdict | H | 5 | T016 T020-T025 | verdict per card logged |
+| T061 | Review E3 cards (same scope as T060) | H | 5 | T016 T030-T037 | verdict per card logged |
+| T062 | Review E4 cards (same scope as T060) | H | 4 | T016 T040-T044 | verdict per card logged |
+| T063 | Review E5 cards (same scope as T060) | H | 3 | T016 T050-T054 | verdict per card logged |
+| T064 | Write 12+ retrieval questions per epic E2-E5 with expected cards | M | 3 | T020-T054 | questions validate |
+| T065 | Review E2-E5 question set, run baseline, analyze misses, list card fixes (core checkpoint) | H | 3 | T064 T013 | fix list logged |
+| T066 | Apply card and skill fixes from all review and eval tasks (two passes: after card reviews, after skill reviews); flag complex ones up | M | 3 | T060-T065 T069 T071-T076 | fixes applied, validator green |
+| T067 | Re-run validate, man-check, export, eval; verification report in `dev/logs` | L | 1 | T066 | report written |
+| T068 | Optional: human spot-check of 10 random cards | human | 1 | T067 | notes logged |
+| T069 | Review skills (E9): workflow, gotchas, unverified-command warnings, description triggering, routing scenarios | H | 3 | T090-T097 | verdict per skill logged |
+| T072 | Review E10 cards (same scope as T060) | H | 5 | T016 T101-T106 | verdict per card logged |
+| T073 | Review E11 cards (same scope as T060) | H | 4 | T016 T120-T124 | verdict per card logged |
+| T074 | Review E12 cards (same scope as T060) | H | 4 | T016 T130-T133 | verdict per card logged |
+| T075 | Review E13 cards (same scope as T060) | H | 3 | T016 T140 T142 | verdict per card logged |
+| T076 | Review all new skills of E10-E13 (same scope as T069) | H | 4 | T107-T111 T125-T129 T134-T137 T141 | verdict per skill logged |
+| T077 | Write 12+ retrieval questions per new epic E10-E13 plus 3 routing scenarios per skill (all 22) | M | 3 | T101-T142 T090-T097 T107-T141 | questions validate |
+| T071 | Review the T077 set, run baseline, analyze misses, list fixes | H | 2 | T077 T013 | fix list logged |
+| T078 | Skill map: assign every card to the skills that bundle it (a card may sit in several); merge or split skills where overlap demands; write `dev/skill-map.md` | H | 2 | all card tasks | map approved by human; all skill tasks also need this |
+| T070 | Triage leftover research files (not mapped to any task) into cards or drop; log each | H | 2 | T067 | every research file has a decision |
+| T080 | Push; set repo description and topics with `gh` (one-off, no script kept) | human | 1 | T067 | remote updated |
+| T081 | Remove `dev/research` after the port, with a human's yes | L | 1 | T080 | folder gone |
+| T082 | Remove `runbooks/` once all cards are approved, with a human's yes | L | 1 | T067 | folder gone, no card or skill references it |
+
+## Totals
+
+104 tasks. Points: H 98 (29 tasks), M 160 (63 tasks), L 11 (9 tasks), human 4 (3 tasks).

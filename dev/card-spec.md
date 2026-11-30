@@ -1,0 +1,181 @@
+# Card specification (T010)
+
+A card is one self-contained topic for retrieval. It must make sense when returned alone, without its neighbours. Decisions behind it: `adr/0004-rag-corpus-of-cards.md`.
+
+## Location and identity
+
+`corpus/cards/<topic>/<id>.md`. `id` is a slug, equals the file name, and is permanent (deprecate, never rename or reuse). Topics (folder names): `kernel-dump`, `kernel-evidence`, `user-core`, `reverse-engineering`, `debug-build`, `support-data`.
+
+## Front matter
+
+Restricted YAML: `key: value`, inline lists `[a, b]`, no nesting, no commas inside a list item.
+
+| Key | Rule |
+| - | - |
+| `id` | slug, equals file name |
+| `title` | one line, up to 80 characters, names the topic precisely |
+| `topic` | one of the folder names above, equals the folder |
+| `kind` | `concept`, `howto`, `reference`, `pitfall` or `decode` |
+| `families` | subset of `[rhel, sles, debian]`, or `[all]` when the content is family-neutral |
+| `releases` | subset of `rhel8 rhel9 rhel10 sles15sp6 sles15sp7 sles16 debian12 debian13 ubuntu2204 ubuntu2404`, or `[all]` |
+| `arch` | `[x86_64]` for now |
+| `tools` | lowercase tool names used or explained, for filtering |
+| `artifacts` | what the card works on: `vmcore`, `core`, `vmlinux`, `debuginfo`, `kernel-log`, `binary`, `sosreport`, `supportconfig`, `source`, `build` |
+| `signals` | 2 to 6 short phrases: error strings or symptoms a user would type or paste |
+| `verified` | lowest command tag in the card (`man`, `unverified`, `lab`), or `none` when it has no commands |
+| `risk` | highest risk of any command: `read-only`, `intrusive`, `disruptive` |
+| `updated` | `YYYY-MM-DD` |
+| `sources` | optional list of URLs |
+| `lab_record` | optional; human only; required when any command is tagged `lab` |
+
+## Body
+
+H1 equal to the title, then these H2 sections in this order. `Summary` and `Details` are required; the others only when they have content.
+
+1. `## Summary`: 2 to 3 sentences that stand alone: what it is and when it matters.
+2. `## Details`: facts and reasoning as short lines. Interpretation uses `- if <observation> -> <meaning or action>`.
+3. `## Commands`: one table `| Family | Command | Verified |`. Family is `all`, `rhel`, `sles`, `debian`, `ubuntu`, or a release such as `rhel9`. Use one `all` row when identical everywhere; otherwise cover rhel, sles and debian, or write `n/a: <reason>` in the Command cell. A step that changes state is preceded by a line `CONFIRM WITH HUMAN: <impact>`.
+4. `## Pitfalls`: version and family traps, one bullet each.
+5. `## Related`: lines `- <card-id>: <why>`; ids must exist.
+
+## Rules
+
+- Size: 120 to 700 tokens (about 420 to 2,450 characters). Over 600 is a warning, over 700 an error. Split instead of trimming meaning.
+- Self-contained: no "above", "below" or "as before". Define each `<PLACEHOLDER>` where first used. State the release or family wherever it matters.
+- No pipe character inside a table cell; use several rows. No ASCII art. Plain Markdown.
+- Original wording; vendor catalogs paraphrased, never copied as tables.
+- Commands are real and complete. A tag `man` is set only by `tools/check-man` or a reviewer who checked the man page; never guessed.
+- Facts that differ by kernel version or family go in `Pitfalls` or as per-release rows, never stated as universal.
+
+## Chunk export (T012)
+
+One chunk per card, never split (cards are under 700 tokens). Written to `corpus/export/chunks.jsonl`, one JSON object per line, sorted by `id`, LF endings, no timestamps. Fields: `id`, `text`, `meta`, `tokens`, `hash`.
+- `text` is a context header line plus the body: `[<topic> | <kind> | <families> | <releases> | <tools>] <title>`, a newline, then the body without front matter.
+- `meta` is the full front matter as a JSON object.
+- `tokens` uses the same estimate as the validator (characters divided by 3.5, rounded up).
+- `hash` is the SHA-256 of `text`. Rerunning without card changes must give byte-identical output.
+
+## Eval set (T013)
+
+`corpus/eval/questions.jsonl`, one object per line: `q` (question as an engineer would ask), `expect` (card ids that must be retrieved), `k` (default 3), `topic`. Metric: recall@k over `expect`, reported per topic. Baseline retriever: BM25 over `text` using only the standard library.
+
+## Validator rules (T011)
+
+Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; Related id that does not exist; duplicate ids.
+Warnings: over 600 tokens; no `signals`; family rows mixed with an `all` row.
+
+Seeded defects for the T011 test (each must fail): token count over 700; pipe in a table cell; `verified: man` while a row is `unverified`; Related link to a missing card; `topic` not matching the folder.
+
+## Worked cards
+
+### 1. Pitfall
+
+```markdown
+---
+id: dump-file-name-by-family
+title: The crash dump file has a different name on Debian and Ubuntu
+topic: kernel-dump
+kind: pitfall
+families: [rhel, sles, debian]
+releases: [all]
+arch: [x86_64]
+tools: [kdump-tools, kexec-tools]
+artifacts: [vmcore]
+signals: [no vmcore file in /var/crash, dump.202, vmcore not found]
+verified: none
+risk: read-only
+updated: 2026-11-30
+---
+
+# The crash dump file has a different name on Debian and Ubuntu
+
+## Summary
+After a kernel panic captured by kdump, the dump file is not always called `vmcore`. Searching for that name on Debian or Ubuntu finds nothing and suggests, wrongly, that no dump was written.
+
+## Details
+- if the host is RHEL or SLES -> the dump is a file named `vmcore` inside a timestamped folder under `/var/crash`.
+- if the host is Debian or Ubuntu (package kdump-tools) -> the dump is `dump.<TS>` next to `dmesg.<TS>` inside `/var/crash/<TS>`; a file named `dump-incomplete` means the save did not finish.
+- if SLES 16 -> the folder also holds `dmesg` and a `README.txt` with kernel version and dump level.
+
+## Pitfalls
+- Tools that expect the name `vmcore` still accept a `dump.<TS>` file when given its path.
+```
+
+### 2. How-to with commands
+
+```markdown
+---
+id: read-kernel-release-from-vmcore
+title: Read the kernel release and build-id from a vmcore
+topic: kernel-dump
+kind: howto
+families: [all]
+releases: [all]
+arch: [x86_64]
+tools: [crash]
+artifacts: [vmcore, vmlinux, debuginfo]
+signals: [which kernel produced this vmcore, crash says namelist mismatch]
+verified: man
+risk: read-only
+updated: 2026-11-30
+---
+
+# Read the kernel release and build-id from a vmcore
+
+## Summary
+Before opening a vmcore, find which kernel produced it. The debug symbols must match that exact kernel, and crash can print the release and build-id from the dump header without opening a session.
+
+## Details
+- `<VMCORE>` is the path of the dump file.
+- if the release string equals the debuginfo package version -> the symbols match.
+- if `--build-id` fails -> the crash build is older than 9.0.2 or the kernel is older than 5.9; compare release strings.
+
+## Commands
+
+| Family | Command | Verified |
+| - | - | - |
+| all | `crash --osrelease <VMCORE>` | man |
+| all | `crash --build-id <VMCORE>` | man |
+
+## Related
+- dump-file-name-by-family: finding the dump file
+```
+
+### 3. Decode
+
+```markdown
+---
+id: hung-task-report-fields
+title: Reading a kernel hung-task report
+topic: kernel-evidence
+kind: decode
+families: [all]
+releases: [all]
+arch: [x86_64]
+tools: [dmesg, journalctl]
+artifacts: [kernel-log]
+signals: [blocked for more than 120 seconds, INFO task blocked, khungtaskd]
+verified: man
+risk: read-only
+updated: 2026-11-30
+---
+
+# Reading a kernel hung-task report
+
+## Summary
+The kernel's hung-task detector logs `INFO: task <comm>:<pid> blocked for more than <N> seconds` for a task stuck in uninterruptible sleep. The report names the task, the wait time and the kernel stack where it sleeps.
+
+## Details
+- if several reports show the same top stack frames -> the tasks wait on one shared resource; name it from those frames.
+- if reports stop while tasks stay in D state -> the warning budget is spent (`kernel.hung_task_warnings`).
+- if a `sysctl` key under `kernel.hung_task_` is unknown -> that knob is not in this kernel.
+
+## Commands
+
+| Family | Command | Verified |
+| - | - | - |
+| all | `journalctl -k -g "blocked for more than"` | man |
+
+## Pitfalls
+- Newer hung-task knobs documented upstream may be absent on older distro kernels; test each on the host.
+```
