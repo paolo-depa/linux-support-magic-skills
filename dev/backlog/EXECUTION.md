@@ -7,37 +7,38 @@ Goal: fewest context loads and widest same-tier parallelism. A **run** is one se
 | Run | Tier | Pts | Lanes and waves | Starts when | Gate after |
 | - | - | - | - | - | - |
 | L1 | L | 3 | T002 then T003 | G1 | |
-| H1 | H | 14 | lanes: T004, T017, T024, T025 (plus T007, T008 done before M1) | L1 done | G2 (approve T004) |
+| H1 | H | 27 | lanes: T004, T017, T024, T025; added later: T007, T008, T009, T150, T164, T151 (T007 to T009 ran before the pilot cards; T150 and T164 are the log-inspection design; T151 is ADR 0007, proposed) | L1 done | G2 (approve T004, ADR 0005, ADR 0006), G7 (approve ADR 0007) |
 | M1 | M | 17 | wave a: T011, T012, T019; wave b: T013, T016, T018 | L1 done | |
+| M1b | M | 10 | lanes: T163 (check-kmsg), T165 (eval for log lines); T152 (topic `system-log`) after G7 | M1 done, T164 done; T152 needs G7 | |
 | L2 | L | 2 | T005 then T014 | G2 and M1 done | |
 | M2 | M | 11 | wave a: T020, T021, T022; wave b: T023 | M1 done | |
 | M3 | M | 5 | T095 then T090 | M2 and H1 done | |
 | H2 | H | 7 | T060 then T079 | M3, M1, H1 done | G3 pilot go or no-go |
-| H3 | H | 22 | wave a: T032, T034, T040, T043, T124; wave b: T035 | G3; wave b after M4 wave a | |
-| M4 | M | 28 | wave a: T030, T031, T033, T037, T041, T042, T044, T051, T052, T054; wave b: T036 | G3 | |
+| H3 | H | 36 | wave a: T153, T156, T161, T162, T032, T034, T040, T043, T124; wave b: T035 | G3, G7, M1b done; wave b after M4 wave a | |
+| M4 | M | 49 | wave a: T154, T155, T157, T158, T159, T160, T030, T031, T033, T037, T041, T042, T044, T051, T052, T054; wave b: T036, T166 | G3, G7, M1b done | |
 | L3 | L | 3 | lanes: T050, T053 | G3 | |
-| H4 | H | 12 | lanes: T061, T062, T063 (each starts with a `tools/check-man` run) | H3, M4, L3 done | |
+| H4 | H | 17 | lanes: T169, T061, T062, T063 (each starts with a `tools/check-man` run; T169 also uses the `tools/check-kmsg` report) | H3, M4, L3 done | |
 | M5 | M | 3 | T064 (E2-E5 questions) | H4 done | |
-| H5 | H | 3 | T065 (baseline run, misses, fix list) | M5 done | G4 core checkpoint |
+| H5 | H | 7 | lanes: T065 (baseline run, misses, fix list), T167 (log-inspection evaluation at three levels) | M5 done, T166 done | G4 core checkpoint, including the log-eval report |
 | M6 | M | 48 | wave a: T101, T103, T106, T120, T121, T122, T123, T130, T131, T132, T133, T140, T142; wave b: T102, T104, T105 | G4; wave b also needs T100 | |
 | H6 | H | 16 | lanes: T072, T073, T074, T075 | M6 done | |
 | M7 | M | 3 | T066 pass 1 (cards rejected in H4 and H6) | H4, H5, H6 done | |
 | H7 | H | 2 | T078 (skill map) | M7 done | G5 approve skill map |
-| M8 | M | 42 | lanes: T091-T094, T096, T097, T107-T111, T125-T129, T134-T137, T141 | G5 | |
-| H8 | H | 7 | lanes: T069, T076 | M8 done | |
+| M8 | M | 44 | lanes: T168, T091-T094, T096, T097, T107-T111, T125-T129, T134-T137, T141 | G5 | |
+| H8 | H | 9 | lanes: T170, T069, T076 | M8 done | |
 | M9 | M | 3 | T077 (E10-E13 questions, routing scenarios for all skills) | M8 done | |
 | H9 | H | 4 | lanes: T071, T070 | M9 and H8 done | |
 | M10 | M | 0 | T066 pass 2 (fixes from H8 and H9) | H8, H9 done | |
 | L4 | L | 1 | T067 (re-run validate, man-check, export, eval; report) | M10 done | G6 human spot-check (T068) and push (T080) |
 | L5 | L | 2 | T081 then T082 | G6 | |
 
-Totals check: L 11, M 160, H 98 (incl. 11 already done in T001, T006, T010, T015), human 4.
+Totals check: L 11, M 193, H 136, human 6 (the table is checked by script against `INDEX.md`: every task appears once, in a run of its own tier).
 
-Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`; T100 notebook fact sheets (any time before M6 wave b); G3, G4, G5 approvals; G6 spot-check, push, deletions.
+Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets; T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3, G4, G5 approvals; G6 spot-check, push, deletions.
 
 ## Critical path
 
-G1 > L1 > M1 > M2 > M3 > H2 > G3 > H3/M4 > H4 > M5 > H5 > G4 > M6 > H6 > M7 > H7 > G5 > M8 > H8/M9 > H9 > M10 > L4 > G6. Overlap that saves wall time: H1 beside M1; M2 beside H1; M4, H3 and L3 together; H8 beside M9.
+G1 > L1 > M1 > M1b > M2 > M3 > H2 > G3 > H3/M4 > H4 > M5 > H5 > G4 > M6 > H6 > M7 > H7 > G5 > M8 > H8/M9 > H9 > M10 > L4 > G6. Overlap that saves wall time: H1 beside M1; M2 beside H1; M4, H3 and L3 together; H8 beside M9.
 
 ## Lane rules
 

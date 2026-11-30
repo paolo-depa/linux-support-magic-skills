@@ -10,6 +10,7 @@ Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`, `0005` (vocabulary) and `00
 | E1 | Card format, tooling and man-check | 1 / 12 / 6 |
 | E14 | Cost control and pilot gate | 0 / 5 / 5 |
 | E2 | Kernel crash dumps (pilot) | 0 / 11 / 8 |
+| E15 | Log inspection (the daily work) | 0 / 33 / 31 |
 | E3 | User-space cores and reverse engineering | 0 / 13 / 11 |
 | E4 | Debug-artifact building expertise (no artifacts committed) | 0 / 8 / 8 |
 | E5 | Evidence interpretation | 3 / 7 / 0 |
@@ -22,12 +23,12 @@ Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`, `0005` (vocabulary) and `00
 | E7 | Leftover research triage | 0 / 0 / 2 |
 | E8 | Close-out | 2 / 0 / 0 |
 
-Human points are listed in Totals. Waves: W0 = E0; W1 = E1 and E14 tools; W2a = E2 (pilot); gate T079; W2b = E3 E4 E5 E10-E13 in the priority order below; W3 = T078 then E9 and all skill tasks; W4 = E6; W5 = E8.
+Human points are listed in Totals. Waves: W0 = E0; W1 = E1 and E14 tools; W2a = E2 (pilot); gate T079; W2b = E15 E3 E4 E5 E10-E13 in the priority order below; W3 = T078 then E9 and all skill tasks; W4 = E6; W5 = E8.
 Optional input for H-heavy cards (T024 T025 T032 T034 T035 T040 T043 T124): human-built notebook fact sheets in `dev/research/`.
 
 ## Pilot and priority
 
-Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabulary rename (T007, T008) landed before the pilot cards were written, so no card task starts on the old names. T090 is exempt from needing T078. After the pilot, T079 is a stop/go gate: E3, E4, E5 and E10-E13 tasks also need T079. After T079 run epics in this order: E3, E4, E5, then E10, E11, E12, E13 (E13 last); stop for an eval after E3. Idea held for T079 to decide: sampled review of low-risk M cards and generated skill skeletons.
+Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabulary rename (T007, T008) landed before the pilot cards were written, so no card task starts on the old names. T090 is exempt from needing T078. After the pilot, T079 is a stop/go gate: E3, E4, E5, E10-E13 and the E15 card tasks also need T079. After T079 run epics in this order: E15 (log inspection, the daily work), E3, E4, E5, then E10, E11, E12, E13 (E13 last); stop for an eval after E15 and E3. E15 is specified in `dev/log-inspection.md` and needs ADR 0007 approved first. Idea held for T079 to decide: sampled review of low-risk M cards and generated skill skeletons.
 
 ## Tasks
 
@@ -74,7 +75,7 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T044 | Cards: perf.data and trace-cmd data as offline artifacts | M | 2 | T010 | 2 cards validate |
 | T050 | Reshape 6 runbooks into cards: sysrq capture, hung task, CPU lockup, RCU, OOM, slab clues | L | 2 | T010 | 6 cards validate |
 | T051 | Cards from research: MCE and EDAC, PCIe AER, DMAR and IOMMU log decode | M | 3 | T010 | 3 cards validate |
-| T052 | Cards from research: journald corruption and limits, boot logs | M | 2 | T010 | 2 cards validate |
+| T052 | Cards from research: journald corruption and limits (boot logs moved to T153 and T159) | M | 2 | T010 | 2 cards validate |
 | T053 | Reshape sos and supportconfig runbooks into cards | L | 1 | T010 | 2 cards validate |
 | T054 | Cards from research: NFS and SunRPC D-state evidence | M | 2 | T010 | 2 cards validate |
 | T100 | Human: build notebooks and export fact sheets for sysstat and sar, procfs and sysfs, benchmarking tools (fio, iperf3, sysbench, stress-ng) into `dev/research/` | human | 2 | - | sheets saved |
@@ -98,17 +99,17 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T090 | Rework `kernel-crash-analysis` over E2 cards (generated references) | M | 2 | T006 T020-T025 T095 | validates, `skills-ref` ok |
 | T091 | New skill `user-core-analysis` over E3 cards | M | 2 | T006 T030-T037 | validates, `skills-ref` ok |
 | T092 | New skill `debug-artifact-building` over E4 cards | M | 2 | T006 T040-T044 | validates, `skills-ref` ok |
-| T093 | New skill `kernel-oops-triage` over oops and taint cards | M | 2 | T006 T025 | validates, `skills-ref` ok |
+| T093 | New skill `kernel-oops-triage` over oops, fault-line and taint cards | M | 2 | T006 T025 T156 | validates, `skills-ref` ok |
 | T094 | Rework `kernel-hang-analysis` over hung-task, lockup, RCU, NFS and kauditd cards | M | 2 | T006 T050 T054 | validates, `skills-ref` ok |
 | T096 | New skill `hardware-memory-evidence` over OOM, slab, MCE, EDAC, AER, DMAR, BMC, SMART and NVMe cards | M | 2 | T006 T050 T051 T142 | validates, `skills-ref` ok |
-| T097 | New skill `support-archive-reading` over sos, supportconfig and journald cards | M | 2 | T006 T052 T053 | validates, `skills-ref` ok |
+| T097 | New skill `support-archive-reading` over sos, supportconfig and journald cards | M | 2 | T006 T052 T053 T153 | validates, `skills-ref` ok |
 | T095 | Adapt skill-reference build and `install.sh` to cards and `tools/` | M | 3 | T006 T012 | skills install from tarball offline |
 | T107 | New skill `performance-measurement` over E10 cards | M | 2 | T006 T101 T102 | validates, `skills-ref` ok |
 | T108 | New skill `bpftrace-bcc-tracing` | M | 2 | T006 T103 | validates, `skills-ref` ok |
 | T109 | New skill `benchmarking` | M | 2 | T006 T104 | validates, `skills-ref` ok |
 | T110 | New skill `procfs-sysfs-inspection` | M | 2 | T006 T105 | validates, `skills-ref` ok |
 | T111 | New skill `stuck-process-debugging` | M | 2 | T006 T106 | validates, `skills-ref` ok |
-| T125 | New skill `systemd-investigation` | M | 2 | T006 T120 T052 | validates, `skills-ref` ok |
+| T125 | New skill `systemd-investigation` | M | 2 | T006 T120 T052 T159 | validates, `skills-ref` ok |
 | T126 | New skill `access-control-forensics` | M | 2 | T006 T121 | validates, `skills-ref` ok |
 | T127 | New skill `package-and-livepatch-forensics` | M | 2 | T006 T122 | validates, `skills-ref` ok |
 | T128 | New skill `time-dns-tls` | M | 2 | T006 T123 | validates, `skills-ref` ok |
@@ -118,6 +119,28 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T136 | New skill `nfs-analysis` | M | 2 | T006 T132 | validates, `skills-ref` ok |
 | T137 | New skill `ha-cluster-analysis` | M | 2 | T006 T133 | validates, `skills-ref` ok |
 | T141 | New skill `gpu-hpc-fabric` | M | 2 | T006 T140 | validates, `skills-ref` ok |
+| T150 | Log inspection gap analysis and design: coverage count, accuracy design, check-kmsg spec, backlog changes (`dev/log-inspection.md`) | H | 3 | - | document written, human reads it |
+| T151 | ADR 0007: topic `system-log`, skill `log-triage`, recovery of deleted log-reading content | H | 1 | T150 | ADR 0007 accepted, human approves |
+| T152 | Add topic `system-log` to schema and tools (`_lib`, card spec, convert topic map, tests) | M | 2 | T151 | validator accepts a card in the new topic, tests pass |
+| T153 | Cards: log sources and retrieval per family and release (journal persistence, rotated files, another host's journal, rsyslog and journald, `-b -1`); input `dev/research/recovered/boot-log-analysis.md` | H | 3 | T151 T152 | 4 cards validate |
+| T154 | Cards: timestamps and timelines (`dmesg -T` drift, monotonic against wall clock, boot id, clock jumps, merging several logs) | M | 3 | T151 T152 | 3 cards validate |
+| T155 | Cards: filtering and counting recipes (`journalctl -p -u -k -g --since --until`, grep and awk on `/var/log/messages`, top messages, deduplication) | M | 3 | T151 T152 | 3 cards validate |
+| T156 | Cards: kernel fault lines (segfault line to library offset, page-fault error code, general protection fault, `kernel BUG at`), each checked against kernel source per release | H | 5 | T151 T152 T163 | 4 cards validate, kmsg-check report attached |
+| T157 | Cards: storage and filesystem log lines (I/O error, SCSI sense, NVMe timeout and reset, ext4 and XFS errors, multipath); inputs `dev/research/recovered/` filesystem, multipath, block-io files | M | 3 | T151 T152 T163 | 5 cards validate |
+| T158 | Cards: network and link log lines (link and bond changes, `NETDEV WATCHDOG`, conntrack full, martian source, TCP memory) | M | 3 | T151 T152 T163 | 4 cards validate |
+| T159 | Cards: service and boot log lines (unit result strings, start limit, watchdog, emergency mode, initramfs); inputs `dev/research/recovered/` boot and initramfs files | M | 3 | T151 T152 T163 | 4 cards validate |
+| T160 | Cards: security and auth log lines (sshd, PAM, sudo, faillock, audit record fields) | M | 3 | T151 T152 T163 | 4 cards validate |
+| T161 | Cards: benign-looking noise against actionable lines; every claim carries a primary source | H | 3 | T151 T152 T163 | 4 cards validate |
+| T162 | Cards: reading method (first error against cascade, suppressed and rate-limited messages, ring-buffer wrap, dmesg from a vmcore) | H | 3 | T151 T152 | 3 cards validate |
+| T163 | Implement `tools/check-kmsg` from the spec in `dev/log-inspection.md` | M | 5 | T164 T016 | report on 5 sample cards matches a hand check |
+| T164 | Spec for check-kmsg: sources, release bases from package metadata, format to pattern, report, limits | H | 2 | T150 | section in `dev/log-inspection.md` |
+| T165 | Extend `tools/eval.py`: questions may be raw log excerpts; normaliser for timestamps, hosts, pids, addresses; recall per log class | M | 3 | T013 | runs on 10 log-line questions, per-class report |
+| T166 | Fixtures: 20 synthetic incident logs with expectation files (5 noise-only, 5 multi-subsystem, 2 with injected instructions); lines verified by check-kmsg | M | 3 | T163 | fixtures pass the checker |
+| T167 | Evaluate log inspection at three levels, run triage on the fixtures with the small model, grade by rubric, write `dev/log-eval-report.md` | H | 4 | T165 T166 T153-T162 | targets met or a fix list logged |
+| T168 | New skill `log-triage` | M | 2 | T151 T078 | validates, `skills-ref` ok |
+| T169 | Review E15 cards (same scope as T060, plus the check-kmsg report) | H | 5 | T016 T163 T153-T162 | verdict per card logged |
+| T170 | Review skill `log-triage` (same scope as T069) | H | 2 | T168 | verdict logged |
+| T171 | Human, optional: list your 20 most frequent log lines or patterns; a few redacted real logs kept outside git | human | 2 | - | list saved in `dev/research/` |
 | T060 | Review E2 cards: facts, version traps, safety, commands the man-check could not confirm; log a verdict | H | 5 | T016 T020-T025 | verdict per card logged |
 | T061 | Review E3 cards (same scope as T060) | H | 5 | T016 T030-T037 | verdict per card logged |
 | T062 | Review E4 cards (same scope as T060) | H | 4 | T016 T040-T044 | verdict per card logged |
@@ -135,7 +158,7 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T076 | Review all new skills of E10-E13 (same scope as T069) | H | 4 | T107-T111 T125-T129 T134-T137 T141 | verdict per skill logged |
 | T077 | Write 12+ retrieval questions per new epic E10-E13 plus 3 routing scenarios per skill (all 22) | M | 3 | T101-T142 T090-T097 T107-T141 | questions validate |
 | T071 | Review the T077 set, run baseline, analyze misses, list fixes | H | 2 | T077 T013 | fix list logged |
-| T078 | Skill map: assign every card to the skills that bundle it (a card may sit in several); merge or split skills where overlap demands; write `dev/skill-map.md` | H | 2 | all card tasks | map approved by human; all skill tasks also need this |
+| T078 | Skill map: assign every card to the skills that bundle it (a card may sit in several); merge or split skills where overlap demands; write `dev/skill-map.md` | H | 2 | all card tasks T153-T162 | map approved by human; all skill tasks also need this |
 | T070 | Triage leftover research files (not mapped to any task) into cards or drop; log each | H | 2 | T067 | every research file has a decision |
 | T080 | Push; set repo description and topics with `gh` (one-off, no script kept) | human | 1 | T067 | remote updated |
 | T081 | Remove `dev/research` after the port, with a human's yes | L | 1 | T080 | folder gone |
@@ -143,4 +166,4 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 
 ## Totals
 
-107 tasks. Points: H 105 (32 tasks), M 160 (63 tasks), L 11 (9 tasks), human 4 (3 tasks).
+129 tasks. Points: H 136 (42 tasks), M 193 (74 tasks), L 11 (9 tasks), human 6 (4 tasks).

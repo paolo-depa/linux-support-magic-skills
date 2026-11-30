@@ -42,7 +42,9 @@ Goal fit: a skill is kept only if it helps an agent or L3 engineer inspect post-
 | `ha-cluster-analysis` | Corosync, Pacemaker, STONITH, SBD, DLM | T137 |
 | `gpu-hpc-fabric` | NVIDIA, InfiniBand, RoCE, IOMMU, CXL | T141 |
 
-Final set: 22 skills.
+| `log-triage` (proposed, ADR 0007) | entry skill that starts from pasted lines or a log file: normalise, route by symptoms, build a timeline | T168 |
+
+Final set: 23 skills (22 approved at G1, `log-triage` pending ADR 0007).
 
 ## Overlap rule
 
@@ -62,3 +64,7 @@ Keep until T082, as input for reshape tasks (13): `kdump-enable-verify`, `kdump-
 - Generated root files `INDEX.md`, `index.json`, `llms.txt`.
 
 Skills, `scripts/install.sh` and `docs/INSTALL.md` stay.
+
+### Correction after the log-inspection analysis
+
+The deletion list above called `boot-log-analysis`, `boot-emergency-shell`, `initramfs-inspect-rebuild`, `filesystem-errors-xfs-ext4`, `multipath-path-failure` and `block-io-latency` "live repair". Their Check first and Interpret parts are log reading, which is the daily work (`dev/log-inspection.md`). T002 deleted the files as listed; their content is restored as plain inputs under `dev/research/recovered/` (git-ignored; history at commit `9cc9291`) for T153, T157 and T159. Only the read-only parts are reused; repair steps stay dropped.
