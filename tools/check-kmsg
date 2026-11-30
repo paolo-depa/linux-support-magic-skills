@@ -135,6 +135,21 @@ def is_message(text):
     return (has_colon and has_keyword) or has_format or (has_keyword and len(words) >= 4)
 
 
+def is_symptom_text(text):
+    """A symptom is worth checking only when it reads like copied text.
+
+    Users also write phrases such as "kernel panic left no dump"; those are
+    questions, not quotes, and checking them reports noise. Copied text usually
+    has a colon, a format marker or at least two upper-case tokens.
+    """
+    s = strip_prefix(text)
+    if not is_message(s):
+        return False
+    caps = [word for word in s.split()
+            if word[:1].isupper() and (len(word) > 1 or word.isupper())]
+    return (":" in s or "%" in s or "[" in s or len(caps) >= 2)
+
+
 def signature(text):
     """The literal head of a message, cut at the first variable token."""
     s = strip_prefix(text)
@@ -256,7 +271,7 @@ def card_candidates(cards):
     for card in cards:
         for phrase in card.fm.get("symptoms") or []:
             text = str(phrase)
-            if is_message(text):
+            if is_symptom_text(text):
                 found.append({"id": card.fm["id"], "where": "symptoms", "text": text})
         for span in re.findall(r"`([^`\n]+)`", card.body):
             if is_message(span):

@@ -84,6 +84,12 @@ class KmsgTest(unittest.TestCase):
                      "kernel: [ 1234.567890] segfault at 0 ip 00007f sp 00007ff error 4"):
             self.assertTrue(kmsg.is_message(text), text)
 
+    def test_symptom_phrases_are_not_messages(self):
+        self.assertFalse(kmsg.is_symptom_text("kernel panic left no dump"))
+        self.assertFalse(kmsg.is_symptom_text("no vmcore after panic"))
+        self.assertTrue(kmsg.is_symptom_text("Tainted P W O"))
+        self.assertTrue(kmsg.is_symptom_text("BUG: unable to handle kernel paging request"))
+
     def test_signature_cuts_at_a_variable(self):
         sig = kmsg.signature("BUG: unable to handle kernel paging request at ffffffffa0b0c1d0")
         self.assertEqual(sig, "BUG: unable to handle kernel paging request at")

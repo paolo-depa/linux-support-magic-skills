@@ -113,59 +113,59 @@
     },
     {
       "id": "oops-address-to-source-line",
-      "where": "symptoms",
-      "text": "BUG unable to handle kernel paging request",
+      "where": "body",
+      "text": "unable to handle page fault for address",
       "source": "arch/x86/mm/fault.c",
       "checks": [
         {
           "tag": "v4.18",
           "result": "changed",
-          "detail": "the same family now reads: ...s current_uid())) } pr_alert(\"bug unable to handle kernel %s at %px \" address < page_size ? \"null pointer dereference\" \"paging request\" (void *)addres..."
+          "detail": "the same family now reads: ...rrent_uid())) } pr_alert(\"bug unable to handle kernel %s at %px \" address < page_size ? \"null pointer dereference\" \"paging request\" (void *)address) d..."
         },
         {
           "tag": "v5.14",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v5.14"
         },
         {
           "tag": "v6.12",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v6.12"
         },
         {
           "tag": "v6.4",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v6.4"
         },
         {
           "tag": "v6.4",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v6.4"
         },
         {
           "tag": "v6.12",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v6.12"
         },
         {
           "tag": "v6.1",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v6.1"
         },
         {
           "tag": "v6.12",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v6.12"
         },
         {
           "tag": "v5.15",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v5.15"
         },
         {
           "tag": "v6.8",
-          "result": "changed",
-          "detail": "the same family now reads: ...oid *)address) else pr_alert(\"bug unable to handle page fault for address %px \" (void *)address) pr_alert(\"#pf %s %s in %s mode \" (error_code & x86_pf..."
+          "result": "found",
+          "detail": "arch/x86/mm/fault.c at v6.8"
         }
       ]
     }

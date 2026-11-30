@@ -33,7 +33,7 @@ An oops prints the faulting place as `RIP: <segment>:<FUNC>+<OFF>/<SIZE>` and a 
 | Family | Command | Verified |
 | - | - | - |
 | all | `<KERNEL_SRC>/scripts/faddr2line <VMLINUX> <FUNC>+<OFF>/<SIZE>` | unverified |
-| all | `gdb -batch -ex "list *(<FUNC>+<OFF>)" <VMLINUX>` | unverified |
+| all | `gdb -batch -ex "list *(<FUNC>+<OFF>)" <VMLINUX>` | man |
 
 ## Pitfalls
 - The headline changed in 5.14: 4.18 prints `unable to handle kernel paging request`, later kernels `unable to handle page fault for address`.

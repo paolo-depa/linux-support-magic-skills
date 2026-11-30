@@ -192,11 +192,16 @@ def clean_piece(piece):
     return " ".join(text.split())
 
 
+PROMPT_RE = re.compile(r"^\s*(?:crash|gdb|drgn|(?:gdb)\s*\))\s*>")
+
+
 def not_checkable(piece):
     """Return a reason when the piece cannot be checked in a container."""
     text = piece.strip()
     if not text:
         return "empty command"
+    if PROMPT_RE.match(text) or re.match(r"^\s*\(gdb\)", text):
+        return "interactive session prompt"
     if "|" in text or "||" in text or "&&" in text or ";" in text:
         return "shell pipeline or command chain"
     if re.match(r"^for\b", text) and (":" in text or "print(" in text):
