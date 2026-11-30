@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: accepted
+approved: 2026-11-30 (G7, with the targets in dev/log-inspection.md)
 amends: 0005
 ---
 # Log inspection: topic `system-log`, skill `log-triage`, recovered content

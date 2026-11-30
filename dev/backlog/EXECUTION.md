@@ -7,7 +7,7 @@ Goal: fewest context loads and widest same-tier parallelism. A **run** is one se
 | Run | Tier | Pts | Lanes and waves | Starts when | Gate after |
 | - | - | - | - | - | - |
 | L1 | L | 3 | T002 then T003 | G1 | |
-| H1 | H | 27 | lanes: T004, T017, T024, T025; added later: T007, T008, T009, T150, T164, T151 (T007 to T009 ran before the pilot cards; T150 and T164 are the log-inspection design; T151 is ADR 0007, proposed) | L1 done | G2 (approve T004, ADR 0005, ADR 0006), G7 (approve ADR 0007) |
+| H1 | H | 27 | lanes: T004, T017, T024, T025; added later: T007, T008, T009, T150, T164, T151 (T007 to T009 ran before the pilot cards; T150 and T164 are the log-inspection design; T151 is ADR 0007) | L1 done | G2 and G7 approved 2026-11-30 |
 | M1 | M | 17 | wave a: T011, T012, T019; wave b: T013, T016, T018 | L1 done | |
 | M1b | M | 10 | lanes: T163 (check-kmsg), T165 (eval for log lines); T152 (topic `system-log`) after G7 | M1 done, T164 done; T152 needs G7 | |
 | L2 | L | 2 | T005 then T014 | G2 and M1 done | |
@@ -34,7 +34,7 @@ Goal: fewest context loads and widest same-tier parallelism. A **run** is one se
 
 Totals check: L 11, M 193, H 136, human 6 (the table is checked by script against `INDEX.md`: every task appears once, in a run of its own tier).
 
-Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets; T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3, G4, G5 approvals; G6 spot-check, push, deletions.
+Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets (approved 2026-11-30); T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3, G4, G5 approvals; G6 spot-check, push, deletions.
 
 ## Critical path
 

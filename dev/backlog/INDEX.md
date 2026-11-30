@@ -140,7 +140,7 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T168 | New skill `log-triage` | M | 2 | T151 T078 | validates, `skills-ref` ok |
 | T169 | Review E15 cards (same scope as T060, plus the check-kmsg report) | H | 5 | T016 T163 T153-T162 | verdict per card logged |
 | T170 | Review skill `log-triage` (same scope as T069) | H | 2 | T168 | verdict logged |
-| T171 | Human, optional: list your 20 most frequent log lines or patterns; a few redacted real logs kept outside git | human | 2 | - | list saved in `dev/research/` |
+| T171 | Human, optional and **postponed** (2026-11-30): list your 20 most frequent log lines or patterns; a few redacted real logs kept outside git | human | 2 | - | list saved in `dev/research/` |
 | T060 | Review E2 cards: facts, version traps, safety, commands the man-check could not confirm; log a verdict | H | 5 | T016 T020-T025 | verdict per card logged |
 | T061 | Review E3 cards (same scope as T060) | H | 5 | T016 T030-T037 | verdict per card logged |
 | T062 | Review E4 cards (same scope as T060) | H | 4 | T016 T040-T044 | verdict per card logged |

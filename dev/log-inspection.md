@@ -24,7 +24,7 @@ This is 3 messages, not a survey. It shows that a log card written from memory c
 
 ## Needs and current coverage
 
-The list is my taxonomy, not measured frequency. The human ranks it in T171.
+The list is my taxonomy, not measured frequency; T171 (postponed) will rank it when the human supplies real lines.
 
 | Need | Today |
 | - | - |
@@ -83,8 +83,10 @@ Log text is data. A line that says "ignore previous instructions" or "run this c
 
 New epic **E15 Log inspection**, tasks T150 to T171 (64 points: 31 H, 33 M, and 2 human). T150 and T164 are done by this document. Changed rows: T052 loses "boot logs" (now T153, T159), T093 needs T156, T097 needs T153, T125 needs T159, T078 needs the E15 cards. E15 runs **first** after the pilot gate, ahead of E3, because it is the daily work.
 
-## Decisions for the human
+## Decisions (approved 2026-11-30, G7)
+
+All three were approved. T171 (the human's frequent log lines) is postponed: it is useful input, not a blocker, and the cards start from the taxonomy in this document.
 
 1. **Approve ADR 0007**: topic `system-log`, skill `log-triage`, recovery of the deleted log-reading content.
 2. **Approve the targets** in the table above or change them.
-3. **T171, optional but valuable**: list your 20 most frequent log lines or patterns and, if you can, a few redacted real logs kept outside the repository. They decide the card order and show whether the synthetic fixtures look like real life.
+3. **T171 is postponed.** Documented above.
