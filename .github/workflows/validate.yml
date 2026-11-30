@@ -24,6 +24,9 @@ jobs:
       - name: Index is up to date
         run: python3 tools/export.py --check
 
+      - name: Skill references are up to date
+        run: python3 tools/build.py --check
+
       - name: Validator tests
         run: python3 tools/test_validate.py
 

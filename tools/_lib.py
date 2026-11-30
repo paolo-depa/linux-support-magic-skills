@@ -8,6 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RUNBOOKS = ROOT / "runbooks"
 SKILLS = ROOT / "skills"
+REF_RE = re.compile(r"references/([a-z0-9]+(?:-[a-z0-9]+)*)\.md")
+ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 CARDS = ROOT / "deck" / "cards"
 
 AREAS = [

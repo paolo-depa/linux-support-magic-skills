@@ -1,0 +1,19 @@
+# The cards this skill deals. tools/build.py copies them into references/.
+# Order is the reading order of the workflow, not alphabetical.
+
+kdump-capture-chain
+kdump-failure-modes
+makedumpfile-dump-levels
+vmcoreinfo-note-contents
+read-kernel-release-from-vmcore
+symbols-must-match-the-dump
+debuginfo-package-per-family
+crash-bootstrap-and-symbol-check
+crash-triage-first-commands
+crash-blocked-task-forensics
+crash-inspect-memory-and-structs
+crash-files-and-network
+crash-disassemble-and-symbols
+drgn-list-uninterruptible-tasks-in-vmcore
+drgn-walk-lists-rbtrees-and-vmas
+task-struct-state-field-rename
