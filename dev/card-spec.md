@@ -10,6 +10,7 @@ A card is one self-contained topic for retrieval. It must make sense when return
 | - | - |
 | `vmcore` | kernel crash dumps, vmcoreinfo, crash and drgn sessions |
 | `kernel-log` | oops, panic, taint, hung-task and lockup evidence in logs |
+| `system-log` | log sources, timestamps, filtering, service, boot and auth lines, noise |
 | `process-core` | user-space core files and the process that died |
 | `binary-analysis` | ELF, DWARF, disassembly, reverse engineering of binaries |
 | `debug-artifacts` | building or fetching vmlinux, debuginfo, debug kernels |
@@ -66,7 +67,9 @@ H1 equal to the title, then these H2 sections in this order. `Summary` and `Deta
 
 ## Eval set (T013)
 
-`deck/eval/questions.jsonl`, one object per line: `q` (question as an engineer would ask), `expect` (card ids that must be retrieved), `k` (default 3), `topic`. Metric: recall@k over `expect`, reported per topic. Baseline retriever: BM25 over `text` using only the standard library.
+`deck/eval/questions.jsonl`, one object per line: `q` (question as an engineer would ask, or a raw log excerpt), `expect` (card ids that must be retrieved), `k` (default 3), `topic`, and an optional `class` (`prose` by default, `log` for a pasted excerpt). Metric: recall@k over `expect`, reported per topic and per class. Baseline retriever: BM25 over `text` using only the standard library.
+
+Log excerpts are normalised before scoring: timestamps, monotonic stamps, syslog and ISO dates, host prefixes, `kernel:` and numbers or addresses are removed. A pasted line and a card therefore meet on words, not on a host name or an address.
 
 ## Validator rules (T011)
 

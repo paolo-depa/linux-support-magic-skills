@@ -3,14 +3,21 @@
 
 Question format (`dev/card-spec.md`, "Eval set (T013)"): one JSON object per line
 in `deck/eval/questions.jsonl` with `q`, `expect` (card ids that must be
-retrieved), `k` (default 3) and `topic`. The metric is recall@k over `expect`,
-reported per topic.
+retrieved), `k` (default 3), `topic`, and an optional `class` (`prose` by
+default, or `log` for a raw log excerpt). The metric is recall@k over `expect`,
+reported per topic and per class.
+
+Log excerpts are normalised before tokenising: timestamps, monotonic stamps,
+syslog and ISO dates, host prefixes, `kernel:` and long numbers or addresses are
+removed, so a pasted line and the card text meet on words. `--no-normalize`
+turns that off.
 
 Usage:
   tools/eval.py                 run the eval set against deck/index.jsonl
   tools/eval.py -k 5            override every question's k
   tools/eval.py --show-misses   also list the expected ids that were not retrieved
   tools/eval.py --fail-under 0.8  exit 1 when overall recall is below the value (CI)
+  tools/eval.py --show-misses --only-class log  focus on the pasted-log questions
 """
 
 import argparse
@@ -27,6 +34,26 @@ import _lib as lib  # noqa: E402
 CHUNKS = lib.ROOT / "deck" / "index.jsonl"
 QUESTIONS = lib.ROOT / "deck" / "eval" / "questions.jsonl"
 TOKEN_RE = re.compile(r"[a-z0-9]+(?:[._+-][a-z0-9]+)*")
+
+# Log decorations that carry no meaning for retrieval.
+DECORATIONS = [
+    re.compile(r"\[\s*\d+\.\d+\]"),                       # [ 1234.567890]
+    re.compile(r"^[A-Z][a-z]{2}\s+\d+\s+\d+:\d+:\d+\s+\S+\s+"),  # Jan  1 00:00:01 host
+    re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:?\d{2})?"),
+    re.compile(r"\b(?:kernel|dmesg):\s*", re.I),
+    re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{8,}\b"),              # addresses
+    re.compile(r"\b\d+\b"),                                  # counts, pids, sizes
+]
+NORMALIZE = True
+
+
+def normalize(text):
+    """Strip the parts of a log line that never match a card, then lowercase."""
+    if not NORMALIZE:
+        return text.lower()
+    for pattern in DECORATIONS:
+        text = pattern.sub(" ", text)
+    return re.sub(r"\s+", " ", text).lower()
 K1, B = 1.5, 0.75
 
 
@@ -38,7 +65,7 @@ def display(path):
 
 
 def tokenize(text):
-    return TOKEN_RE.findall(text.lower())
+    return TOKEN_RE.findall(normalize(text))
 
 
 class BM25:
@@ -120,6 +147,7 @@ def load_questions(path, known_ids, default_k):
         expect = record.get("expect")
         k = record.get("k", default_k)
         topic = record.get("topic")
+        klass = record.get("class", "prose")
         if not isinstance(text, str) or not text.strip():
             problems.append(f"{where}: `q` must be a non-empty string")
         if not isinstance(expect, list) or not expect:
@@ -133,7 +161,10 @@ def load_questions(path, known_ids, default_k):
             k = default_k
         if topic not in lib.TOPICS:
             problems.append(f"{where}: `topic` must be one of {lib.TOPICS}")
-        questions.append({"q": text, "expect": expect, "k": k, "topic": topic})
+        if klass not in ("prose", "log"):
+            problems.append(f"{where}: `class` must be prose or log")
+        questions.append({"q": text, "expect": expect, "k": k, "topic": topic,
+                          "class": klass})
     if problems:
         for problem in problems:
             print(f"eval: {display(path)}: {problem}", file=sys.stderr)
@@ -151,13 +182,21 @@ def main(argv=None):
                         help="print the expected ids that were not retrieved")
     parser.add_argument("--fail-under", type=float,
                         help="exit 1 when overall recall is below this value")
+    parser.add_argument("--no-normalize", action="store_true",
+                        help="score the raw text, without stripping log decorations")
+    parser.add_argument("--only-class", choices=["prose", "log"],
+                        help="score one class of question only")
     args = parser.parse_args(argv)
+    global NORMALIZE
+    NORMALIZE = not args.no_normalize
 
     docs = load_chunks(args.chunks)
     questions = load_questions(args.questions, {doc[0] for doc in docs}, 3)
+    if args.only_class:
+        questions = [q for q in questions if q["class"] == args.only_class]
     retriever = BM25(docs)
 
-    by_topic = {}
+    by_topic, by_class = {}, {}
     found_total = expected_total = 0
     for question in questions:
         k = args.k or question["k"]
@@ -167,6 +206,7 @@ def main(argv=None):
         found_total += len(hits)
         expected_total += len(question["expect"])
         by_topic.setdefault(question["topic"], []).append(recall)
+        by_class.setdefault(question["class"], []).append(recall)
         misses = "" if not args.show_misses else f"  miss={[c for c in question['expect'] if c not in hits]}"
         print(f"[{question['topic']}] recall@{k}={recall:.2f} q={question['q']!r}{misses}")
         if args.show_misses:
@@ -178,6 +218,12 @@ def main(argv=None):
         if topic in by_topic:
             scores = by_topic[topic]
             print(f"{topic:<18} {sum(scores) / len(scores):.2f}  ({len(scores)} questions)")
+    print("")
+    print("--- recall@k by class ---")
+    for klass in ("prose", "log"):
+        if klass in by_class:
+            scores = by_class[klass]
+            print(f"{klass:<18} {sum(scores) / len(scores):.2f}  ({len(scores)} questions)")
     overall = found_total / expected_total if expected_total else 0.0
     print(f"{'overall':<18} {overall:.2f}  (recall over all expected ids)")
 

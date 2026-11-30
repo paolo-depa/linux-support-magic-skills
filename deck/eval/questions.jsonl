@@ -4,3 +4,13 @@
 {"q": "how do I decode the Tainted letters shown after an oops", "expect": ["kernel-taint-flags-decode"], "k": 3, "topic": "kernel-log"}
 {"q": "turn RIP func plus offset parentheses into the source line and file", "expect": ["oops-address-to-source-line"], "k": 3, "topic": "kernel-log"}
 {"q": "symbolize a saved oops log in one run so every call trace entry has a file and line", "expect": ["oops-saved-log-decode-script"], "k": 3, "topic": "kernel-log"}
+{"q": "[ 1234.567890] BUG: unable to handle page fault for address: ffffffffa0b0c1d0", "expect": ["oops-address-to-source-line"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "Jan  1 00:00:01 db01 kernel: RIP: 0010:nvme_probe+0x3a/0x120", "expect": ["oops-address-to-source-line"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "2026-11-30T10:11:12.123456+01:00 db01 kernel: Call Trace:", "expect": ["oops-saved-log-decode-script"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "kernel: Tainted: P           O      5.14.0-427.el9.x86_64 #1", "expect": ["kernel-taint-flags-decode"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "Tainted: G        W   OE    6.4.0-150-default", "expect": ["kernel-taint-flags-decode"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "[ 999.999999] BUG: unable to handle kernel paging request at ffff9d8c0a1b2c3d", "expect": ["oops-address-to-source-line"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "AttributeError: 'struct task_struct' has no member named 'state'", "expect": ["task-struct-state-field-rename"], "k": 3, "topic": "vmcore", "class": "log"}
+{"q": "drgn: error: 'struct task_struct' has no member named '__state'", "expect": ["task-struct-state-field-rename"], "k": 3, "topic": "vmcore", "class": "log"}
+{"q": "list_head has no member vm_next", "expect": ["drgn-walk-lists-rbtrees-and-vmas"], "k": 3, "topic": "vmcore", "class": "log"}
+{"q": "decode_stacktrace.sh: ERROR! vmlinux image for release 5.14.0 is not found", "expect": ["oops-saved-log-decode-script"], "k": 3, "topic": "kernel-log", "class": "log"}
