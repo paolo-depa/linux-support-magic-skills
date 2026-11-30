@@ -1,14 +1,14 @@
 ---
 id: kernel-taint-flags-decode
 title: Decode the kernel taint mask and the Tainted letters in an oops
-topic: kernel-evidence
-kind: decode
+topic: kernel-log
+type: decode
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [kernel-chktaint]
 artifacts: [kernel-log, vmcore]
-signals: [Tainted P W O, cat /proc/sys/kernel/tainted, kernel is tainted, taint bit 12]
+symptoms: [Tainted P W O, cat /proc/sys/kernel/tainted, kernel is tainted, taint bit 12]
 verified: unverified
 risk: read-only
 updated: 2026-11-30

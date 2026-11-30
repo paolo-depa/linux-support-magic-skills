@@ -1,14 +1,14 @@
 ---
 id: oops-saved-log-decode-script
 title: Symbolize a saved oops log with decode_stacktrace.sh
-topic: kernel-evidence
-kind: howto
+topic: kernel-log
+type: howto
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [decode_stacktrace.sh, decodecode, gdb, addr2line]
 artifacts: [kernel-log, vmlinux, debuginfo]
-signals: [decode_stacktrace.sh, translate call trace to file and line, Code line disassemble, vmlinux image for release not found]
+symptoms: [decode_stacktrace.sh, translate call trace to file and line, Code line disassemble, vmlinux image for release not found]
 verified: unverified
 risk: read-only
 updated: 2026-11-30

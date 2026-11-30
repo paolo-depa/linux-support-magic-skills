@@ -1,0 +1,541 @@
+{
+  "candidates": [
+    {
+      "image": "registry.suse.com/bci/bci-base:15.7",
+      "reason": "",
+      "status": "pulled"
+    },
+    {
+      "image": "registry.suse.com/suse/sle15:15.6",
+      "reason": "",
+      "status": "pulled"
+    }
+  ],
+  "date": "2026-11-30",
+  "images": [
+    {
+      "docs": "man",
+      "docs_note": "man: drgn, gdb",
+      "family": "rhel",
+      "image": "almalinux:10",
+      "proxy": true,
+      "status": "present"
+    },
+    {
+      "docs": "help-only",
+      "docs_note": "help-only: gdb",
+      "family": "debian",
+      "image": "debian:13",
+      "proxy": false,
+      "status": "present"
+    },
+    {
+      "docs": "man",
+      "docs_note": "man: gdb",
+      "family": "sles",
+      "image": "registry.suse.com/bci/bci-base:15.6",
+      "proxy": true,
+      "status": "present"
+    }
+  ],
+  "records": [
+    {
+      "card": "drgn-list-uninterruptible-tasks-in-vmcore",
+      "checks": [
+        {
+          "command": "drgn -c <VMCORE> -s <VMLINUX>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "drgn"
+        },
+        {
+          "command": "drgn -c <VMCORE> -s <VMLINUX>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "drgn"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "drgn"
+        },
+        {
+          "command": "drgn -c <VMCORE> -s <VMLINUX>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "drgn"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "drgn"
+        }
+      ],
+      "command": "drgn -c <VMCORE> -s <VMLINUX>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "drgn"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 1
+    },
+    {
+      "card": "drgn-list-uninterruptible-tasks-in-vmcore",
+      "checks": [],
+      "command": "from drgn.helpers.linux.pid import for_each_task",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python import",
+      "result": "not-checkable",
+      "row": 2
+    },
+    {
+      "card": "drgn-list-uninterruptible-tasks-in-vmcore",
+      "checks": [],
+      "command": "from drgn.helpers.linux.sched import task_state_to_char",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python import",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "drgn-list-uninterruptible-tasks-in-vmcore",
+      "checks": [],
+      "command": "[(t.pid.value_(), t.comm.string_().decode()) for t in for_each_task(prog) if task_state_to_char(t) == \"D\"]",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python list comprehension",
+      "result": "not-checkable",
+      "row": 4
+    },
+    {
+      "card": "drgn-list-uninterruptible-tasks-in-vmcore",
+      "checks": [],
+      "command": "print(stack_trace(<PID>))",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python expression",
+      "result": "not-checkable",
+      "row": 5
+    },
+    {
+      "card": "drgn-walk-lists-rbtrees-and-vmas",
+      "checks": [],
+      "command": "from drgn.helpers.linux.list import list_for_each_entry, validate_list",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python import",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "drgn-walk-lists-rbtrees-and-vmas",
+      "checks": [],
+      "command": "from drgn.helpers.linux.mm import for_each_vma",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python import",
+      "result": "not-checkable",
+      "row": 2
+    },
+    {
+      "card": "drgn-walk-lists-rbtrees-and-vmas",
+      "checks": [],
+      "command": "from drgn.helpers.linux.mapletree import mt_for_each",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python import",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "drgn-walk-lists-rbtrees-and-vmas",
+      "checks": [],
+      "command": "for v in for_each_vma(<TASK>.mm): print(hex(v.vm_start.value_()))",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python loop",
+      "result": "not-checkable",
+      "row": 4
+    },
+    {
+      "card": "drgn-walk-lists-rbtrees-and-vmas",
+      "checks": [],
+      "command": "for a, b, e in mt_for_each(<TASK>.mm.mm_mt.address_of_()): print(hex(a), hex(b))",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python loop",
+      "result": "not-checkable",
+      "row": 5
+    },
+    {
+      "card": "kernel-taint-flags-decode",
+      "checks": [],
+      "command": "cat /proc/sys/kernel/tainted",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "kernel-taint-flags-decode",
+      "checks": [],
+      "command": "t=$(cat /proc/sys/kernel/tainted); for i in $(seq 0 19); do [ $((t>>i&1)) = 1 ] && echo \"bit $i\"; done",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "shell pipeline or command chain",
+      "result": "not-checkable",
+      "row": 2
+    },
+    {
+      "card": "kernel-taint-flags-decode",
+      "checks": [],
+      "command": "sh kernel-chktaint",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel source script run with sh",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "oops-address-to-source-line",
+      "checks": [
+        {
+          "command": "<KERNEL_SRC>/scripts/faddr2line <VMLINUX> <FUNC>+<OFF>/<SIZE>",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "faddr2line"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "faddr2line"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/faddr2line <VMLINUX> <FUNC>+<OFF>/<SIZE>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "faddr2line"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "faddr2line"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/faddr2line <VMLINUX> <FUNC>+<OFF>/<SIZE>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "faddr2line"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "faddr2line"
+        }
+      ],
+      "command": "<KERNEL_SRC>/scripts/faddr2line <VMLINUX> <FUNC>+<OFF>/<SIZE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "faddr2line"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 1
+    },
+    {
+      "card": "oops-address-to-source-line",
+      "checks": [
+        {
+          "command": "gdb -batch -ex \"list *(<FUNC>+<OFF>)\" <VMLINUX>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gdb"
+        },
+        {
+          "command": "gdb -batch -ex \"list *(<FUNC>+<OFF>)\" <VMLINUX>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gdb"
+        },
+        {
+          "command": "gdb -batch -ex \"list *(<FUNC>+<OFF>)\" <VMLINUX>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "gdb"
+        }
+      ],
+      "command": "gdb -batch -ex \"list *(<FUNC>+<OFF>)\" <VMLINUX>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "oops-saved-log-decode-script",
+      "checks": [
+        {
+          "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh <VMLINUX> < <OOPS_FILE>",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "decode_stacktrace.sh"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "decode_stacktrace.sh"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh <VMLINUX> < <OOPS_FILE>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "decode_stacktrace.sh"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "decode_stacktrace.sh"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh <VMLINUX> < <OOPS_FILE>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "decode_stacktrace.sh"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "decode_stacktrace.sh"
+        }
+      ],
+      "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh <VMLINUX> < <OOPS_FILE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "decode_stacktrace.sh"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 1
+    },
+    {
+      "card": "oops-saved-log-decode-script",
+      "checks": [
+        {
+          "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh -r <RELEASE> < <OOPS_FILE>",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "decode_stacktrace.sh"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "decode_stacktrace.sh"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh -r <RELEASE> < <OOPS_FILE>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "decode_stacktrace.sh"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "decode_stacktrace.sh"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh -r <RELEASE> < <OOPS_FILE>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "decode_stacktrace.sh"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "decode_stacktrace.sh"
+        }
+      ],
+      "command": "<KERNEL_SRC>/scripts/decode_stacktrace.sh -r <RELEASE> < <OOPS_FILE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "decode_stacktrace.sh"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 2
+    },
+    {
+      "card": "oops-saved-log-decode-script",
+      "checks": [
+        {
+          "command": "<KERNEL_SRC>/scripts/decodecode < <OOPS_FILE>",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "decodecode"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "decodecode"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/decodecode < <OOPS_FILE>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "decodecode"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "decodecode"
+        },
+        {
+          "command": "<KERNEL_SRC>/scripts/decodecode < <OOPS_FILE>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "decodecode"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "decodecode"
+        }
+      ],
+      "command": "<KERNEL_SRC>/scripts/decodecode < <OOPS_FILE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "decodecode"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 3
+    },
+    {
+      "card": "task-struct-state-field-rename",
+      "checks": [],
+      "command": "from drgn.helpers.linux.sched import task_state_to_char",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python import",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "task-struct-state-field-rename",
+      "checks": [],
+      "command": "task_state_to_char(<TASK>)",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python expression",
+      "result": "not-checkable",
+      "row": 2
+    },
+    {
+      "card": "task-struct-state-field-rename",
+      "checks": [],
+      "command": "<TASK>.member_(\"__state\")",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "Python expression",
+      "result": "not-checkable",
+      "row": 3
+    }
+  ]
+}

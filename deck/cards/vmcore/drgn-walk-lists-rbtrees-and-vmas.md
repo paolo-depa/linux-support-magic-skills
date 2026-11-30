@@ -1,14 +1,14 @@
 ---
 id: drgn-walk-lists-rbtrees-and-vmas
 title: Walk kernel lists, rbtrees and memory areas in drgn across kernel versions
-topic: kernel-dump
-kind: pitfall
+topic: vmcore
+type: pitfall
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [drgn]
 artifacts: [vmcore, vmlinux]
-signals: [list_head has no member vm_next, mm has no member mmap, drgn list loop never ends, FaultError while walking list]
+symptoms: [list_head has no member vm_next, mm has no member mmap, drgn list loop never ends, FaultError while walking list]
 verified: unverified
 risk: read-only
 updated: 2026-11-30

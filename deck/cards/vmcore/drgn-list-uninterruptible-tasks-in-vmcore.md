@@ -1,14 +1,14 @@
 ---
 id: drgn-list-uninterruptible-tasks-in-vmcore
 title: Open a vmcore in drgn and list tasks stuck in D state
-topic: kernel-dump
-kind: howto
+topic: vmcore
+type: howto
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [drgn]
 artifacts: [vmcore, vmlinux, debuginfo]
-signals: [which tasks are in D state in the dump, drgn missing debugging symbols, drgn open vmcore]
+symptoms: [which tasks are in D state in the dump, drgn missing debugging symbols, drgn open vmcore]
 verified: unverified
 risk: read-only
 updated: 2026-11-30

@@ -1,10 +1,19 @@
-# Card specification (T010)
+# Card specification (T010, vocabulary from ADR 0005)
 
-A card is one self-contained topic for retrieval. It must make sense when returned alone, without its neighbours. Decisions behind it: `adr/0004-rag-corpus-of-cards.md`.
+A card is one self-contained topic for retrieval. It must make sense when returned alone, without its neighbours. Decisions behind it: `adr/0004-rag-corpus-of-cards.md` and `adr/0005-deck-vocabulary.md`.
 
 ## Location and identity
 
-`corpus/cards/<topic>/<id>.md`. `id` is a slug, equals the file name, and is permanent (deprecate, never rename or reuse). Topics (folder names): `kernel-dump`, `kernel-evidence`, `user-core`, `reverse-engineering`, `debug-build`, `support-data`.
+`deck/cards/<topic>/<id>.md`. `id` is a slug, equals the file name, and is permanent (deprecate, never rename or reuse). Topics (folder names) say what data the card works on:
+
+| Topic | The card works on |
+| - | - |
+| `vmcore` | kernel crash dumps, vmcoreinfo, crash and drgn sessions |
+| `kernel-log` | oops, panic, taint, hung-task and lockup evidence in logs |
+| `process-core` | user-space core files and the process that died |
+| `binary-analysis` | ELF, DWARF, disassembly, reverse engineering of binaries |
+| `debug-artifacts` | building or fetching vmlinux, debuginfo, debug kernels |
+| `support-bundles` | sosreport, supportconfig and other collected evidence |
 
 ## Front matter
 
@@ -15,13 +24,13 @@ Restricted YAML: `key: value`, inline lists `[a, b]`, no nesting, no commas insi
 | `id` | slug, equals file name |
 | `title` | one line, up to 80 characters, names the topic precisely |
 | `topic` | one of the folder names above, equals the folder |
-| `kind` | `concept`, `howto`, `reference`, `pitfall` or `decode` |
+| `type` | `concept`, `howto`, `reference`, `pitfall` or `decode` |
 | `families` | subset of `[rhel, sles, debian]`, or `[all]` when the content is family-neutral |
 | `releases` | subset of `rhel8 rhel9 rhel10 sles15sp6 sles15sp7 sles16 debian12 debian13 ubuntu2204 ubuntu2404`, or `[all]` |
 | `arch` | `[x86_64]` for now |
 | `tools` | lowercase tool names used or explained, for filtering |
 | `artifacts` | what the card works on: `vmcore`, `core`, `vmlinux`, `debuginfo`, `kernel-log`, `binary`, `sosreport`, `supportconfig`, `source`, `build` |
-| `signals` | 2 to 6 short phrases: error strings or symptoms a user would type or paste |
+| `symptoms` | 2 to 6 short phrases: the words a user would type or paste (error strings, log lines, a question in shorthand) |
 | `verified` | lowest command tag in the card (`man`, `unverified`, `lab`), or `none` when it has no commands |
 | `risk` | highest risk of any command: `read-only`, `intrusive`, `disruptive` |
 | `updated` | `YYYY-MM-DD` |
@@ -35,7 +44,7 @@ H1 equal to the title, then these H2 sections in this order. `Summary` and `Deta
 1. `## Summary`: 2 to 3 sentences that stand alone: what it is and when it matters.
 2. `## Details`: facts and reasoning as short lines. Interpretation uses `- if <observation> -> <meaning or action>`.
 3. `## Commands`: one table `| Family | Command | Verified |`. Family is `all`, `rhel`, `sles`, `debian`, `ubuntu`, or a release such as `rhel9`. Use one `all` row when identical everywhere; otherwise cover rhel, sles and debian, or write `n/a: <reason>` in the Command cell. A step that changes state is preceded by a line `CONFIRM WITH HUMAN: <impact>`.
-4. `## Pitfalls`: version and family traps, one bullet each.
+4. `## Pitfalls`: version and family traps, one bullet each (the card's rulings).
 5. `## Related`: lines `- <card-id>: <why>`; ids must exist.
 
 ## Rules
@@ -47,24 +56,26 @@ H1 equal to the title, then these H2 sections in this order. `Summary` and `Deta
 - Commands are real and complete. A tag `man` is set only by `tools/check-man` or a reviewer who checked the man page; never guessed.
 - Facts that differ by kernel version or family go in `Pitfalls` or as per-release rows, never stated as universal.
 
-## Chunk export (T012)
+## The index (T012)
 
-One chunk per card, never split (cards are under 700 tokens). Written to `corpus/export/chunks.jsonl`, one JSON object per line, sorted by `id`, LF endings, no timestamps. Fields: `id`, `text`, `meta`, `tokens`, `hash`.
-- `text` is a context header line plus the body: `[<topic> | <kind> | <families> | <releases> | <tools>] <title>`, a newline, then the body without front matter.
+`deck/index.jsonl` holds one **record** per card, never split (cards are under 700 tokens), sorted by `id`, LF endings, no timestamps. Fields: `id`, `text`, `meta`, `tokens`, `hash`.
+- `text` is a context header line plus the body: `[<topic> | <type> | <families> | <releases> | <tools>] <title>`, a newline, then the body without front matter.
 - `meta` is the full front matter as a JSON object.
 - `tokens` uses the same estimate as the validator (characters divided by 3.5, rounded up).
 - `hash` is the SHA-256 of `text`. Rerunning without card changes must give byte-identical output.
 
 ## Eval set (T013)
 
-`corpus/eval/questions.jsonl`, one object per line: `q` (question as an engineer would ask), `expect` (card ids that must be retrieved), `k` (default 3), `topic`. Metric: recall@k over `expect`, reported per topic. Baseline retriever: BM25 over `text` using only the standard library.
+`deck/eval/questions.jsonl`, one object per line: `q` (question as an engineer would ask), `expect` (card ids that must be retrieved), `k` (default 3), `topic`. Metric: recall@k over `expect`, reported per topic. Baseline retriever: BM25 over `text` using only the standard library.
 
 ## Validator rules (T011)
 
 Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; Related id that does not exist; duplicate ids.
-Warnings: over 600 tokens; no `signals`; family rows mixed with an `all` row.
+Warnings: over 600 tokens; no `symptoms`; family rows mixed with an `all` row.
 
-Seeded defects for the T011 test (each must fail): token count over 700; pipe in a table cell; `verified: man` while a row is `unverified`; Related link to a missing card; `topic` not matching the folder.
+## Seeded defects for the T011 test (each must fail)
+
+Token count over 700; pipe in a table cell; `verified: man` while a row is `unverified`; Related link to a missing card; `topic` not matching the folder.
 
 ## Worked cards
 
@@ -74,14 +85,14 @@ Seeded defects for the T011 test (each must fail): token count over 700; pipe in
 ---
 id: dump-file-name-by-family
 title: The crash dump file has a different name on Debian and Ubuntu
-topic: kernel-dump
-kind: pitfall
+topic: vmcore
+type: pitfall
 families: [rhel, sles, debian]
 releases: [all]
 arch: [x86_64]
 tools: [kdump-tools, kexec-tools]
 artifacts: [vmcore]
-signals: [no vmcore file in /var/crash, dump.202, vmcore not found]
+symptoms: [no vmcore file in /var/crash, dump.202, vmcore not found]
 verified: none
 risk: read-only
 updated: 2026-11-30
@@ -107,14 +118,14 @@ After a kernel panic captured by kdump, the dump file is not always called `vmco
 ---
 id: read-kernel-release-from-vmcore
 title: Read the kernel release and build-id from a vmcore
-topic: kernel-dump
-kind: howto
+topic: vmcore
+type: howto
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [crash]
 artifacts: [vmcore, vmlinux, debuginfo]
-signals: [which kernel produced this vmcore, crash says namelist mismatch]
+symptoms: [which kernel produced this vmcore, crash says namelist mismatch]
 verified: man
 risk: read-only
 updated: 2026-11-30
@@ -147,14 +158,14 @@ Before opening a vmcore, find which kernel produced it. The debug symbols must m
 ---
 id: hung-task-report-fields
 title: Reading a kernel hung-task report
-topic: kernel-evidence
-kind: decode
+topic: kernel-log
+type: decode
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [dmesg, journalctl]
 artifacts: [kernel-log]
-signals: [blocked for more than 120 seconds, INFO task blocked, khungtaskd]
+symptoms: [blocked for more than 120 seconds, INFO task blocked, khungtaskd]
 verified: man
 risk: read-only
 updated: 2026-11-30

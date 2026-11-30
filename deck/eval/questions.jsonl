@@ -1,0 +1,6 @@
+{"q": "how do I list every task stuck in D state in a vmcore with drgn", "expect": ["drgn-list-uninterruptible-tasks-in-vmcore"], "k": 3, "topic": "vmcore"}
+{"q": "drgn says list_head has no member vm_next on a 6.1 kernel dump", "expect": ["drgn-walk-lists-rbtrees-and-vmas"], "k": 3, "topic": "vmcore"}
+{"q": "AttributeError task_struct has no member named state in crash or drgn", "expect": ["task-struct-state-field-rename"], "k": 3, "topic": "vmcore"}
+{"q": "how do I decode the Tainted letters shown after an oops", "expect": ["kernel-taint-flags-decode"], "k": 3, "topic": "kernel-log"}
+{"q": "turn RIP func plus offset parentheses into the source line and file", "expect": ["oops-address-to-source-line"], "k": 3, "topic": "kernel-log"}
+{"q": "symbolize a saved oops log in one run so every call trace entry has a file and line", "expect": ["oops-saved-log-decode-script"], "k": 3, "topic": "kernel-log"}

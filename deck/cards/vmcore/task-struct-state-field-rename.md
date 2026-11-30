@@ -1,14 +1,14 @@
 ---
 id: task-struct-state-field-rename
 title: The task state field is named state before Linux 5.14 and __state after
-topic: kernel-dump
-kind: pitfall
+topic: vmcore
+type: pitfall
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [drgn, crash]
 artifacts: [vmcore, vmlinux]
-signals: [has no member named state, AttributeError __state, task_struct state, find D state tasks in vmcore]
+symptoms: [has no member named state, AttributeError __state, task_struct state, find D state tasks in vmcore]
 verified: unverified
 risk: read-only
 updated: 2026-11-30

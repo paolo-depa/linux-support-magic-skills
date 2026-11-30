@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Print one self-contained prompt for a backlog task: the task row, its direct
+dependencies, a digest of the card spec, and only the research file(s) the row
+names. Sized so a small model can start the task from this output alone.
+
+Usage:
+  tools/task T019 [T020 ...] [--no-spec] [--budget N] [--repo DIR]
+
+The whole card spec is about 2,500 tokens, so only the H2 sections that govern
+what a worker writes are printed; the rest is per-tool detail and examples.
+"""
+
+import argparse
+import math
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# Sections of dev/card-spec.md that matter while writing a card, in spec order.
+DIGEST_SECTIONS = ["Location and identity", "Front matter", "Body", "Rules"]
+SPEC_NOTE = "Full spec: dev/card-spec.md (the rest is per-tool detail and worked examples)."
+NO_RESEARCH = "no research material found"
+
+# Research ids in a task row: `05_02` (folder 05, file 02) and `08_*` (whole folder).
+RANGE_ID = re.compile(r"(?<![\w/])(\d{2})_(\d{2})(?![\w])")
+GLOB_ID = re.compile(r"(?<![\w/])(\d{2})_\*(?![\w])")
+
+# Needs cells mix single ids and ranges such as T020-T025.
+ID_RANGE = re.compile(r"(T\d{3})-(T\d{3})")
+
+# Research notes are numbered files; anything else in a folder is not material.
+NOTE_NAME = re.compile(r"^\d{2}_.*\.md$")
+
+
+@dataclass
+class ResearchFile:
+    rel: str                 # repo-relative path, never absolute
+    lines: list              # full file content split into lines
+    keep: int = None         # None: print all; int: print that many head lines
+    dropped: bool = False    # budget removed the whole file
+
+
+@dataclass
+class Task:
+    id: str
+    fields: dict             # task, tier, points, needs, done when
+    row: str                 # whole row text, searched for research ids
+    deps: list = field(default_factory=list)   # [(id, task text or note)]
+    research: list = field(default_factory=list)  # [ResearchFile]
+
+
+def tokens(text):
+    """Same estimate as tools/_lib.py and the validator."""
+    return math.ceil(len(text) / 3.5)
+
+
+def read_tasks(index_path):
+    """Parse the `## Tasks` table into {id: {column: cell}}.
+
+    Columns are found from the header row so a reordered table keeps working;
+    rows are only taken from the Tasks table, not from the Epics table above it.
+    """
+    lines = index_path.read_text(encoding="utf-8").split("\n")
+    try:
+        start = next(i for i, line in enumerate(lines) if line.strip() == "## Tasks")
+    except StopIteration:
+        raise SystemExit(f"error: no '## Tasks' section in {index_path}")
+    # Stop at the next H2 so the Totals section is never parsed as a table.
+    try:
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))
+    except StopIteration:
+        end = len(lines)
+
+    columns, rows = [], {}
+    for line in lines[start + 1:end]:
+        if not line.startswith("|"):
+            if columns:            # table ended
+                break
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if not columns:
+            columns = [cell.lower() for cell in cells]
+            continue
+        if all(set(cell) <= set("-: ") for cell in cells):
+            continue               # separator row
+        record = dict(zip(columns, cells))
+        if record.get("id"):
+            rows[record["id"]] = record
+    return columns, rows
+
+
+def expand_needs(cell):
+    """Turn `T006 T020-T025` into single ids; keep any other token as written."""
+    ids = []
+    for token in cell.split():
+        match = ID_RANGE.fullmatch(token)
+        if match:
+            first, last = int(match.group(1)[1:]), int(match.group(2)[1:])
+            if first <= last:
+                ids.extend(f"T{n:03d}" for n in range(first, last + 1))
+                continue
+        ids.append(token)
+    return ids
+
+
+def research_tokens(row):
+    """Ids in row order: `NN_NN` and `NN_*`, without duplicates."""
+    found = []
+    for match in RANGE_ID.finditer(row):
+        found.append((match.start(), "file", match.group(1), match.group(2)))
+    for match in GLOB_ID.finditer(row):
+        found.append((match.start(), "folder", match.group(1), None))
+    seen, result = set(), []
+    for _, kind, folder, number in sorted(found, key=lambda item: item[0]):
+        key = (kind, folder, number)
+        if key not in seen:
+            seen.add(key)
+            result.append(key)
+    return result
+
+
+def resolve_research(repo, kind, folder, number):
+    """Map a token to files under dev/research/<NN>_<slug>/.
+
+    Files are named `NN_<slug>.md` inside their folder, so `05_02` means
+    folder 05 and file 02. A tolerant `05_02_<slug>.md` form is also accepted.
+    """
+    base = repo / "dev" / "research"
+    if not base.is_dir():
+        return []
+    paths = []
+    for directory in sorted(base.glob(f"{folder}_*")):
+        if not directory.is_dir():
+            continue
+        if kind == "folder":
+            paths.extend(sorted(directory.glob("*.md")))
+        else:
+            paths.extend(sorted(directory.glob(f"{number}_*.md")))
+            paths.extend(sorted(directory.glob(f"{folder}_{number}_*.md")))
+    unique, seen = [], set()
+    for path in paths:
+        if not NOTE_NAME.match(path.name):
+            continue
+        if path not in seen and path.is_file():
+            seen.add(path)
+            unique.append(path)
+    return unique
+
+
+def read_spec(path):
+    """Return the digest sections verbatim, with their H2 headings."""
+    text = path.read_text(encoding="utf-8")
+    sections, current, buffer = {}, None, []
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            if current is not None:
+                sections[current] = buffer
+            current, buffer = line[3:].strip(), []
+        elif current is not None:
+            buffer.append(line)
+    if current is not None:
+        sections[current] = buffer
+
+    out = []
+    for title in DIGEST_SECTIONS:
+        out.append(f"## {title}")
+        if title in sections:
+            out.extend(sections[title])
+        else:
+            out.append(f"(section missing: {title})")
+        out.append("")
+    return out
+
+
+def build_tasks(ids, repo, rows):
+    tasks = []
+    for task_id in ids:
+        record = rows[task_id]
+        row = " ".join(record.values())
+        task = Task(
+            id=task_id,
+            fields={
+                "task": record.get("task", ""),
+                "tier": record.get("tier", ""),
+                "points": record.get("pts", ""),
+                "needs": record.get("needs", "-"),
+                "done when": record.get("done when", ""),
+            },
+            row=row,
+        )
+        needs = task.fields["needs"]
+        if needs and needs != "-":
+            for dep_id in expand_needs(needs):
+                dep = rows.get(dep_id)
+                text = dep.get("task", "") if dep else "(unknown task id)"
+                task.deps.append((dep_id, text))
+        for kind, folder, number in research_tokens(row):
+            for path in resolve_research(repo, kind, folder, number):
+                rel = path.relative_to(repo).as_posix()
+                if any(existing.rel == rel for existing in task.research):
+                    continue     # one token may be a subset of another
+                task.research.append(
+                    ResearchFile(rel=rel, lines=path.read_text(encoding="utf-8").splitlines())
+                )
+        tasks.append(task)
+    return tasks
+
+
+def render(tasks, spec_lines, show_spec):
+    """Assemble the prompt. The spec digest is printed once, before the first
+    task's research, so several task ids do not pay for it repeatedly."""
+    parts = []
+    for position, task in enumerate(tasks):
+        parts.append(f"=== TASK {task.id} ===")
+        for label in ("task", "tier", "points", "needs", "done when"):
+            parts.append(f"{label}: {task.fields[label]}")
+        parts.append("")
+        parts.append("=== DEPENDENCIES ===")
+        if task.deps:
+            parts.extend(f"{dep_id}: {text}" for dep_id, text in task.deps)
+        else:
+            parts.append("none")
+        parts.append("")
+        if show_spec:
+            parts.append("=== CARD SPEC (digest) ===")
+            if position == 0:
+                parts.append(SPEC_NOTE)
+                parts.extend(spec_lines)
+            else:
+                parts.append("printed once above (dev/card-spec.md)")
+            parts.append("")
+        parts.append("=== RESEARCH (named in the task row) ===")
+        if task.research:
+            for item in task.research:
+                if item.dropped:
+                    continue
+                parts.append(f"--- {item.rel} ---")
+                if item.keep is None:
+                    parts.extend(item.lines)
+                else:
+                    parts.extend(item.lines[:item.keep])
+                    parts.append(f"<... truncated: {item.keep} of {len(item.lines)} lines>")
+        else:
+            parts.append(NO_RESEARCH)
+        parts.append("")
+    return "\n".join(parts).rstrip("\n") + "\n"
+
+
+def fit_budget(tasks, spec_lines, show_spec, budget):
+    """Enforce the ceiling: drop trailing research files, then tail-truncate
+    the one that remains. Sections 1 to 3 are never touched."""
+    def estimate():
+        return tokens(render(tasks, spec_lines, show_spec))
+
+    # Drop whole files from the end of the output, but keep one for truncation.
+    while estimate() > budget:
+        remaining = [item for task in tasks for item in task.research if not item.dropped]
+        if len(remaining) <= 1:
+            break
+        remaining[-1].dropped = True
+
+    remaining = [item for task in tasks for item in task.research if not item.dropped]
+    if estimate() > budget and remaining:
+        item = remaining[-1]
+        item.keep = len(item.lines)
+        while estimate() > budget and item.keep > 0:
+            item.keep -= 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/task",
+        description="Print a task prompt: backlog row, dependencies, card-spec digest "
+                    "and only the research files named in the row.",
+    )
+    parser.add_argument("ids", nargs="+", metavar="TASK-ID", help="task id such as T019")
+    parser.add_argument("--no-spec", action="store_true", help="omit the card-spec digest")
+    parser.add_argument("--budget", type=int, default=2400,
+                        help="hard ceiling in estimated tokens (default 2400)")
+    parser.add_argument("--repo", default=None,
+                        help="repository root (default: parent of the tools directory)")
+    args = parser.parse_args(argv)
+
+    repo = Path(args.repo).resolve() if args.repo else Path(__file__).resolve().parent.parent
+    index_path = repo / "dev" / "backlog" / "INDEX.md"
+    if not index_path.is_file():
+        print(f"error: {index_path} not found", file=sys.stderr)
+        return 2
+
+    _, rows = read_tasks(index_path)
+    unknown = [task_id for task_id in args.ids if task_id not in rows]
+    if unknown:
+        print("error: unknown task id: " + ", ".join(unknown), file=sys.stderr)
+        return 2
+
+    tasks = build_tasks(args.ids, repo, rows)
+    spec_lines = [] if args.no_spec else read_spec(repo / "dev" / "card-spec.md")
+    fit_budget(tasks, spec_lines, not args.no_spec, args.budget)
+
+    text = render(tasks, spec_lines, not args.no_spec)
+    sys.stdout.write(text)
+    print(f"tokens={tokens(text)} budget={args.budget} tasks={len(tasks)}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

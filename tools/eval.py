@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Retrieval eval: recall@k of a standard-library BM25 baseline over the records.
+
+Question format (`dev/card-spec.md`, "Eval set (T013)"): one JSON object per line
+in `deck/eval/questions.jsonl` with `q`, `expect` (card ids that must be
+retrieved), `k` (default 3) and `topic`. The metric is recall@k over `expect`,
+reported per topic.
+
+Usage:
+  tools/eval.py                 run the eval set against deck/index.jsonl
+  tools/eval.py -k 5            override every question's k
+  tools/eval.py --show-misses   also list the expected ids that were not retrieved
+  tools/eval.py --fail-under 0.8  exit 1 when overall recall is below the value (CI)
+"""
+
+import argparse
+import json
+import math
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+CHUNKS = lib.ROOT / "deck" / "index.jsonl"
+QUESTIONS = lib.ROOT / "deck" / "eval" / "questions.jsonl"
+TOKEN_RE = re.compile(r"[a-z0-9]+(?:[._+-][a-z0-9]+)*")
+K1, B = 1.5, 0.75
+
+
+def display(path):
+    try:
+        return Path(path).relative_to(lib.ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def tokenize(text):
+    return TOKEN_RE.findall(text.lower())
+
+
+class BM25:
+    """Okapi BM25 with the classic parameters; ranking is deterministic."""
+
+    def __init__(self, docs):
+        """`docs` is a list of `(card id, text)` pairs."""
+        self.docs = docs
+        self.freqs, self.lengths, doc_freq = [], [], Counter()
+        for _, text in docs:
+            tokens = tokenize(text)
+            freqs = Counter(tokens)
+            self.freqs.append(freqs)
+            self.lengths.append(len(tokens))
+            doc_freq.update(freqs.keys())
+        self.total = len(docs)
+        self.avg_length = (sum(self.lengths) / self.total) if self.total else 0.0
+        self.idf = {
+            term: math.log(1 + (self.total - count + 0.5) / (count + 0.5))
+            for term, count in doc_freq.items()
+        }
+
+    def score(self, query, index):
+        freqs, length = self.freqs[index], self.lengths[index]
+        if not length or not self.avg_length:
+            return 0.0
+        normal = K1 * (1 - B + B * length / self.avg_length)
+        total = 0.0
+        for term in Counter(tokenize(query)):
+            freq = freqs.get(term, 0)
+            if freq:
+                total += self.idf.get(term, 0.0) * freq * (K1 + 1) / (freq + normal)
+        return total
+
+    def rank(self, query):
+        scored = [(self.score(query, i), i) for i in range(self.total)]
+        scored.sort(key=lambda pair: (-pair[0], self.docs[pair[1]][0]))
+        return [self.docs[i][0] for _, i in scored]
+
+
+def read_jsonl(path, what):
+    if not path.exists():
+        print(f"eval: {display(path)} is missing (run tools/export.py first)", file=sys.stderr)
+        raise SystemExit(2)
+    records = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            records.append(json.loads(line))
+        except json.JSONDecodeError as exc:
+            print(f"eval: {display(path)} line {number}: {exc}", file=sys.stderr)
+            raise SystemExit(2)
+    return records
+
+
+def load_chunks(path):
+    records = read_jsonl(path, "records")
+    docs = []
+    for record in records:
+        if not isinstance(record, dict) or not record.get("id") or not record.get("text"):
+            print(f"eval: {display(path)}: every record needs `id` and `text`", file=sys.stderr)
+            raise SystemExit(2)
+        docs.append((record["id"], record["text"]))
+    if not docs:
+        print(f"eval: {display(path)} has no records", file=sys.stderr)
+        raise SystemExit(2)
+    return docs
+
+
+def load_questions(path, known_ids, default_k):
+    questions, problems = [], []
+    for index, record in enumerate(read_jsonl(path, "questions"), 1):
+        where = f"question {index}"
+        if not isinstance(record, dict):
+            problems.append(f"{where}: not a JSON object")
+            continue
+        text = record.get("q")
+        expect = record.get("expect")
+        k = record.get("k", default_k)
+        topic = record.get("topic")
+        if not isinstance(text, str) or not text.strip():
+            problems.append(f"{where}: `q` must be a non-empty string")
+        if not isinstance(expect, list) or not expect:
+            problems.append(f"{where}: `expect` must be a non-empty list of card ids")
+            expect = []
+        unknown = [card for card in expect if card not in known_ids]
+        if unknown:
+            problems.append(f"{where}: `expect` names unknown card ids {unknown}")
+        if not isinstance(k, int) or isinstance(k, bool) or k < 1:
+            problems.append(f"{where}: `k` must be a positive integer")
+            k = default_k
+        if topic not in lib.TOPICS:
+            problems.append(f"{where}: `topic` must be one of {lib.TOPICS}")
+        questions.append({"q": text, "expect": expect, "k": k, "topic": topic})
+    if problems:
+        for problem in problems:
+            print(f"eval: {display(path)}: {problem}", file=sys.stderr)
+        raise SystemExit(2)
+    return questions
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--chunks", type=Path, default=CHUNKS)
+    parser.add_argument("--questions", type=Path, default=QUESTIONS)
+    parser.add_argument("-k", type=int, help="override the `k` of every question")
+    parser.add_argument("--show-misses", action="store_true",
+                        help="print the expected ids that were not retrieved")
+    parser.add_argument("--fail-under", type=float,
+                        help="exit 1 when overall recall is below this value")
+    args = parser.parse_args(argv)
+
+    docs = load_chunks(args.chunks)
+    questions = load_questions(args.questions, {doc[0] for doc in docs}, 3)
+    retriever = BM25(docs)
+
+    by_topic = {}
+    found_total = expected_total = 0
+    for question in questions:
+        k = args.k or question["k"]
+        ranking = retriever.rank(question["q"])[:k]
+        hits = [card for card in question["expect"] if card in ranking]
+        recall = len(hits) / len(question["expect"]) if question["expect"] else 0.0
+        found_total += len(hits)
+        expected_total += len(question["expect"])
+        by_topic.setdefault(question["topic"], []).append(recall)
+        misses = "" if not args.show_misses else f"  miss={[c for c in question['expect'] if c not in hits]}"
+        print(f"[{question['topic']}] recall@{k}={recall:.2f} q={question['q']!r}{misses}")
+        if args.show_misses:
+            print(f"    got={ranking}")
+
+    print("")
+    print(f"--- recall@k by topic ({len(questions)} questions, {len(docs)} records) ---")
+    for topic in lib.TOPICS:
+        if topic in by_topic:
+            scores = by_topic[topic]
+            print(f"{topic:<18} {sum(scores) / len(scores):.2f}  ({len(scores)} questions)")
+    overall = found_total / expected_total if expected_total else 0.0
+    print(f"{'overall':<18} {overall:.2f}  (recall over all expected ids)")
+
+    if args.fail_under is not None and overall < args.fail_under:
+        print(f"eval: overall recall {overall:.2f} is below {args.fail_under:.2f}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

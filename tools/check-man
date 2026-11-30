@@ -1,0 +1,851 @@
+#!/usr/bin/env python3
+"""Check card commands against man pages in per-family container images.
+
+Design: `dev/man-check.md`. The script reads cards, extracts every `## Commands`
+row, runs the tool inside the image for the row's family or release, and
+classifies the row as `confirmed`, `tool-missing`, `flag-missing`,
+`subcommand-missing` or `not-checkable`. It writes a JSON report and a short
+Markdown summary under `dev/logs/` and proposes `man` or `unverified`.
+
+Usage:
+  tools/check-man                     dry run against deck/cards, write report
+  tools/check-man --cards-dir DIR     use another card tree
+  tools/check-man --out PREFIX        write PREFIX.json and PREFIX.md
+  tools/check-man --offline           use only dev/cache/man-check
+  tools/check-man --apply             rewrite Verified cells and `verified:`
+
+Dry run is the default and never writes a card. Container images, man text and
+`--help` text are cached under `dev/cache/man-check/<image>/<tool>.{man,help}`,
+with a `<tool>.missing` marker when the tool is absent.
+"""
+
+import argparse
+import datetime
+import json
+import re
+import shlex
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+TOOLS_DIR = Path(__file__).resolve().parent
+PACKAGES_FILE = TOOLS_DIR / "man-check" / "packages.txt"
+CACHE_ROOT = lib.ROOT / "dev" / "cache" / "man-check"
+DEFAULT_OUT = lib.ROOT / "dev" / "logs" / f"man-check-{datetime.date.today().isoformat()}"
+
+# Optional SLES proxies. Tried once when the cache has no result, then the
+# result is kept in dev/cache/man-check/_candidates.json.
+CANDIDATES = [
+    "registry.suse.com/bci/bci-base:15.7",
+    "registry.suse.com/suse/sle15:15.6",
+]
+
+PACKAGES = {}
+
+KERNEL_SCRIPTS = {"kernel-chktaint", "decodecode", "decode_stacktrace.sh", "faddr2line"}
+PY_STATEMENTS = {
+    "assert", "class", "def", "del", "from", "global", "import", "lambda",
+    "nonlocal", "pass", "raise", "return", "yield",
+}
+PY_CALL_RE = re.compile(r"^(?:\.?[A-Za-z_][A-Za-z0-9_.]*)\s*\(.*\)$")
+PLACEHOLDER_RE = re.compile(r"<[A-Z][A-Z0-9_]*>")
+ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+SUBCOMMAND_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]*$")
+SEP_RE = re.compile(r"^-+$")
+
+
+@dataclass(frozen=True)
+class Image:
+    name: str
+    family: str
+    proxy: bool
+    reason: str
+
+
+FAMILY_IMAGES = {
+    "rhel": Image("almalinux:10", "rhel", True,
+                  "AlmaLinux is a RHEL rebuild; newest rhel release"),
+    "sles": Image("registry.suse.com/bci/bci-base:15.6", "sles", True,
+                  "SLE BCI 15.6; BCI representative for sles"),
+    "debian": Image("debian:13", "debian", False, "newest debian release"),
+    "ubuntu": Image("ubuntu:24.04", "debian", False, "newest ubuntu release"),
+}
+
+RELEASE_IMAGES = {
+    "rhel8": Image("almalinux:8", "rhel", True, "AlmaLinux is a RHEL rebuild"),
+    "rhel9": Image("almalinux:9", "rhel", True, "AlmaLinux is a RHEL rebuild"),
+    "rhel10": Image("almalinux:10", "rhel", True, "AlmaLinux is a RHEL rebuild"),
+    "sles15sp6": Image("registry.suse.com/bci/bci-base:15.6", "sles", True,
+                       "SLE BCI 15.6 instead of full SLES 15 SP6"),
+    "sles15sp7": Image("registry.suse.com/bci/bci-base:15.7", "sles", True,
+                       "SLE BCI 15.7 instead of full SLES 15 SP7"),
+    "sles16": Image("opensuse/leap:16.0", "sles", True,
+                    "openSUSE Leap 16.0 instead of full SLES 16"),
+    "debian12": Image("debian:12", "debian", False, "same release"),
+    "debian13": Image("debian:13", "debian", False, "same release"),
+    "ubuntu2204": Image("ubuntu:22.04", "debian", False, "same release"),
+    "ubuntu2404": Image("ubuntu:24.04", "debian", False, "same release"),
+}
+
+
+@dataclass
+class Unit:
+    command: str
+    tool: str
+    flags: list = field(default_factory=list)
+    subcommands: list = field(default_factory=list)
+
+
+@dataclass
+class Row:
+    card: str
+    row: int
+    family: str
+    command: str
+    existing_tag: str
+    units: list = field(default_factory=list)
+    reason: str = ""
+
+
+def image_slug(image):
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", image).strip("_")
+
+
+def display(path):
+    try:
+        return path.relative_to(lib.ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def cache_dir(image):
+    return CACHE_ROOT / image_slug(image)
+
+
+def table_rows(text):
+    rows = []
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("|"):
+            rows.append([cell.strip() for cell in stripped.strip("|").split("|")])
+    return rows
+
+
+def load_packages(path=PACKAGES_FILE):
+    """Return {tool: {scope: package}} from the documented line format."""
+    table = {}
+    if not path.exists():
+        raise SystemExit(f"check-man: missing {path}")
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        tool = parts[0]
+        mapping = table.setdefault(tool, {})
+        for item in parts[1:]:
+            scope, sep, package = item.partition(":")
+            if not sep or not scope or not package:
+                raise SystemExit(f"{path}:{lineno}: expected scope:package, got {item!r}")
+            mapping[scope] = package
+    return table
+
+
+def package_for(table, tool, family):
+    mapping = table.get(tool)
+    if mapping is None:
+        return None, f"{tool} is not in {PACKAGES_FILE.relative_to(lib.ROOT)}"
+    package = mapping.get(family, mapping.get("*"))
+    if package is None:
+        return None, f"no package mapping for {tool} on {family}"
+    return package, ""
+
+
+def images_for(family):
+    if family == "all":
+        return [FAMILY_IMAGES["rhel"], FAMILY_IMAGES["sles"], FAMILY_IMAGES["debian"]]
+    if family in FAMILY_IMAGES:
+        return [FAMILY_IMAGES[family]]
+    if family in RELEASE_IMAGES:
+        return [RELEASE_IMAGES[family]]
+    raise ValueError(f"unknown Commands family {family!r}")
+
+
+def tokens(text):
+    try:
+        return shlex.split(text, posix=True)
+    except ValueError:
+        return text.split()
+
+
+def clean_piece(piece):
+    """Drop placeholders and shell redirections, keep the words."""
+    text = PLACEHOLDER_RE.sub("", piece)
+    text = re.sub(r"\d*>&\d+", " ", text)
+    text = re.sub(r"\d*>>?\s*\S+", " ", text)
+    text = re.sub(r"\d*<\s*\S*", " ", text)
+    text = text.replace("|", " ")
+    return " ".join(text.split())
+
+
+def not_checkable(piece):
+    """Return a reason when the piece cannot be checked in a container."""
+    text = piece.strip()
+    if not text:
+        return "empty command"
+    if "|" in text or "||" in text or "&&" in text or ";" in text:
+        return "shell pipeline or command chain"
+    if re.match(r"^for\b", text) and (":" in text or "print(" in text):
+        return "Python loop"
+    if re.match(r"^(for|while)\b", text) or re.search(r"\bdo\b.*\bdone\b", text):
+        return "shell loop"
+    if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", text) and "$(" in text:
+        return "shell command substitution"
+
+    first = tokens(text)[0] if tokens(text) else ""
+    if first in ("from", "import"):
+        return "Python import"
+    if first == "print":
+        return "Python expression"
+    if first in PY_STATEMENTS:
+        return "Python statement"
+    if text.startswith("[") and text.endswith("]"):
+        return "Python list comprehension"
+
+    cleaned = clean_piece(text)
+    if PY_CALL_RE.match(cleaned) or PY_CALL_RE.match(text):
+        return "Python expression"
+
+    words = tokens(cleaned)
+    if any(word.startswith("/proc") or word.startswith("/sys") for word in words):
+        return "kernel path under /proc or /sys"
+    if first == "sysctl":
+        return "sysctl key"
+    if first in ("sh", "bash", "dash") and any(word in KERNEL_SCRIPTS for word in words[1:]):
+        return "kernel source script run with sh"
+    return ""
+
+
+def parse_unit(piece):
+    cleaned = clean_piece(piece)
+    words = tokens(cleaned)
+    if not words:
+        return None
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if word == "sudo":
+            index += 1
+            while index < len(words) and words[index].startswith("-"):
+                option = words[index]
+                index += 1
+                if option in ("-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U") and index < len(words):
+                    index += 1
+            continue
+        if word == "env":
+            index += 1
+            while index < len(words) and (words[index].startswith("-") or ASSIGN_RE.match(words[index])):
+                index += 1
+            continue
+        if ASSIGN_RE.match(word):
+            index += 1
+            continue
+        break
+    if index >= len(words):
+        return None
+    tool_word = words[index]
+    tool = tool_word.rsplit("/", 1)[-1] if "/" in tool_word else tool_word
+    if not tool:
+        return None
+
+    flags, subcommands, flag_seen = [], [], False
+    for word in words[index + 1:]:
+        if word.startswith("-") and word != "-":
+            flag_seen = True
+            flag = word.split("=", 1)[0]
+            if flag not in flags:
+                flags.append(flag)
+        elif not flag_seen and SUBCOMMAND_RE.match(word):
+            if word not in subcommands:
+                subcommands.append(word)
+    return Unit(piece, tool, flags, subcommands)
+
+
+def parse_cards(cards):
+    rows = []
+    for card in cards:
+        section = lib.sections(card.body).get("Commands", "")
+        table = table_rows(section)
+        row_number = 0
+        for cells in table[2:]:
+            if len(cells) != 3:
+                continue
+            family, command, tag = cells
+            if not command or command.startswith("n/a"):
+                continue
+            row_number += 1
+            command_text = command.replace("`", "")
+            pieces = re.split(r"\s+then\s+", command_text)
+            units, reason = [], ""
+            for piece in pieces:
+                why = not_checkable(piece)
+                if why:
+                    reason = why
+                    break
+                unit = parse_unit(piece)
+                if unit is None:
+                    reason = "could not parse a tool"
+                    break
+                units.append(unit)
+            if not reason and not units:
+                reason = "no command"
+            rows.append(Row(card.id, row_number, family, command_text, tag, units, reason))
+    return rows
+
+
+def podman_exists(image):
+    try:
+        return subprocess.run(
+            ["podman", "image", "exists", image],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode == 0
+    except OSError:
+        return False
+
+
+def ensure_image(image, offline):
+    if podman_exists(image):
+        return "present", ""
+    if offline:
+        return "unavailable", "not in local storage and --offline was given"
+    try:
+        proc = subprocess.run(
+            ["podman", "pull", image],
+            capture_output=True, text=True, timeout=300,
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return "unavailable", str(exc).splitlines()[0]
+    if proc.returncode == 0:
+        return "pulled", ""
+    message = (proc.stderr or proc.stdout).strip().splitlines()
+    return "unavailable", message[-1] if message else f"podman pull exit {proc.returncode}"
+
+
+def probe_candidates(offline):
+    """Try the optional SLES proxies once, then reuse the cached result."""
+    path = CACHE_ROOT / "_candidates.json"
+    cached = {}
+    if path.exists():
+        try:
+            cached = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            cached = {}
+    changed = False
+    for image in CANDIDATES:
+        entry = cached.get(image)
+        if entry and not (not offline and entry.get("status") in ("not-probed", "offline")):
+            continue
+        if offline:
+            cached[image] = {"status": "not-probed", "reason": "offline"}
+        else:
+            status, reason = ensure_image(image, offline=False)
+            cached[image] = {"status": status, "reason": reason}
+        changed = True
+    if changed:
+        CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(cached, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return [{"image": image, **cached[image]} for image in CANDIDATES]
+
+
+def collect_script(tools, packages):
+    tool_list = " ".join(shlex.quote(tool) for tool in tools)
+    package_list = " ".join(shlex.quote(pkg) for pkg in packages)
+    return f"""set -u
+export DEBIAN_FRONTEND=noninteractive
+export MANPAGER=cat PAGER=cat MANWIDTH=120 MAN_KEEP_FORMATTING=1
+log=/out/_install.log
+: > "$log"
+pkg_manager=
+apt_reinstall=0
+install_pkg() {{
+  pkg="$1"
+  case "$pkg_manager" in
+    apt) apt-get install -y -qq --no-install-recommends "$pkg" >>"$log" 2>&1 || true ;;
+    dnf) dnf -y install "$pkg" >>"$log" 2>&1 || true ;;
+    microdnf) microdnf -y install "$pkg" >>"$log" 2>&1 || true ;;
+    zypper) zypper --non-interactive install --force "$pkg" >>"$log" 2>&1 || true ;;
+  esac
+}}
+reinstall_pkg() {{
+  pkg="$1"
+  case "$pkg_manager" in
+    apt) apt-get install -y -qq --no-install-recommends --reinstall "$pkg" >>"$log" 2>&1 || true ;;
+  esac
+}}
+if command -v apt-get >/dev/null 2>&1; then
+  pkg_manager=apt
+  apt-get update -qq >>"$log" 2>&1 || true
+  if [ -f /etc/dpkg/dpkg.cfg.d/docker ]; then
+    echo "removing /etc/dpkg/dpkg.cfg.d/docker man-page exclude" >>"$log"
+    rm -f /etc/dpkg/dpkg.cfg.d/docker
+    apt_reinstall=1
+  fi
+  install_pkg man-db
+  command -v man >/dev/null 2>&1 || install_pkg man
+elif command -v dnf >/dev/null 2>&1; then
+  pkg_manager=dnf
+  install_pkg man-db
+  command -v man >/dev/null 2>&1 || install_pkg man
+elif command -v microdnf >/dev/null 2>&1; then
+  pkg_manager=microdnf
+  install_pkg man-db
+  command -v man >/dev/null 2>&1 || install_pkg man
+elif command -v zypper >/dev/null 2>&1; then
+  pkg_manager=zypper
+  if [ -f /etc/zypp/zypp.conf ]; then
+    echo "enabling documentation in /etc/zypp/zypp.conf" >>"$log"
+    sed -i 's/^[[:space:]]*rpm.install.excludedocs[[:space:]]*=[[:space:]]*yes/rpm.install.excludedocs = no/' /etc/zypp/zypp.conf
+  fi
+  zypper --non-interactive --gpg-auto-import-keys refresh >>"$log" 2>&1 || true
+  install_pkg man
+  command -v man >/dev/null 2>&1 || install_pkg man-db
+fi
+for pkg in {package_list}; do install_pkg "$pkg"; done
+if [ "$apt_reinstall" = 1 ]; then
+  for pkg in {package_list}; do reinstall_pkg "$pkg"; done
+fi
+echo "=== man availability ===" >>"$log"
+command -v man >>"$log" 2>&1 || echo "man: not found" >>"$log"
+man --version >>"$log" 2>&1 || true
+(rpm -q man-db man 2>&1 || true) >>"$log"
+(dpkg -l man-db 2>&1 | tail -1 || true) >>"$log"
+for tool in {tool_list}; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    MANPAGER=cat PAGER=cat MANWIDTH=120 MAN_KEEP_FORMATTING=1 man "$tool" </dev/null >"/out/$tool.man" 2>/dev/null || true
+    if command -v timeout >/dev/null 2>&1; then
+      timeout 20 "$tool" --help </dev/null >"/out/$tool.help" 2>&1 || true
+    else
+      "$tool" --help </dev/null >"/out/$tool.help" 2>&1 || true
+    fi
+    : >"/out/$tool.present"
+  else
+    : >"/out/$tool.missing"
+  fi
+done
+echo DONE
+"""
+
+
+def collect_image(image, tools, offline):
+    directory = cache_dir(image.name)
+    directory.mkdir(parents=True, exist_ok=True)
+    wanted = [tool for tool in tools if not tool_cached(image.name, tool)]
+    if not wanted:
+        return
+    if offline:
+        return
+    packages = []
+    for tool in wanted:
+        package, _ = package_for(PACKAGES, tool, image.family)
+        if package and package != "none" and package not in packages:
+            packages.append(package)
+    script = collect_script(wanted, packages)
+    command = ["podman", "run", "--rm", "-v", f"{directory}:/out", image.name,
+               "/bin/sh", "-c", script]
+    last = None
+    for attempt in range(2):
+        try:
+            last = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            last = None
+            (directory / "_error.txt").write_text(str(exc) + "\n", encoding="utf-8")
+            break
+        if last.returncode == 0:
+            break
+        (directory / "_error.txt").write_text(
+            (last.stderr or last.stdout or f"exit {last.returncode}") + "\n", encoding="utf-8")
+    if last is not None and last.returncode == 0 and (directory / "_error.txt").exists():
+        (directory / "_error.txt").unlink()
+
+
+def tool_cached(image, tool):
+    directory = cache_dir(image)
+    return any((directory / f"{tool}{suffix}").exists()
+               for suffix in (".man", ".help", ".missing"))
+
+
+def normalize(text):
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r".\x08", "", text)
+    text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)
+    return text
+
+
+def read_cache(image, tool):
+    directory = cache_dir(image)
+    if (directory / f"{tool}.missing").exists():
+        return "missing", "", ""
+    man = directory / f"{tool}.man"
+    help_text = directory / f"{tool}.help"
+    if man.exists() or help_text.exists():
+        man_text = normalize(man.read_text(encoding="utf-8", errors="replace")) if man.exists() else ""
+        help_body = normalize(help_text.read_text(encoding="utf-8", errors="replace")) if help_text.exists() else ""
+        return "present", man_text, help_body
+    return "absent", "", ""
+
+
+def has_token(token, text):
+    return re.search(r"(?<![\w-])" + re.escape(token) + r"(?![\w-])", text) is not None
+
+
+def has_word(word, text):
+    return re.search(r"(?<![\w.-])" + re.escape(word) + r"(?![\w.-])", text) is not None
+
+
+def has_flag(flag, text):
+    if has_token(flag, text):
+        return True
+    # GNU tools often accept the long spelling with one dash: -batch == --batch.
+    if flag.startswith("-") and not flag.startswith("--") and len(flag) > 2:
+        return has_token("-" + flag, text)
+    return False
+
+
+def docs_source(unit, man_text, help_text):
+    """Say which document supplied the evidence for this unit."""
+    if not man_text.strip():
+        return "help-only" if help_text.strip() else "none"
+    if any(not has_flag(flag, man_text) for flag in unit.flags):
+        return "help-only"
+    if any(not has_word(word, man_text) for word in unit.subcommands):
+        return "help-only"
+    return "man"
+
+
+def check_unit(image, unit):
+    state, man_text, help_text = read_cache(image.name, unit.tool)
+    text = man_text + "\n" + help_text
+    if state == "missing":
+        return {"image": image.name, "proxy": image.proxy, "command": unit.command,
+                "tool": unit.tool, "docs": "none",
+                "result": "tool-missing", "missing": [unit.tool]}
+    if state == "absent":
+        return {"image": image.name, "proxy": image.proxy, "command": unit.command,
+                "tool": unit.tool, "docs": "none", "result": "not-checkable", "missing": [],
+                "reason": f"no cached result for {unit.tool} in {image.name}"}
+    docs = docs_source(unit, man_text, help_text)
+    missing = [flag for flag in unit.flags if not has_flag(flag, text)]
+    if missing:
+        return {"image": image.name, "proxy": image.proxy, "command": unit.command,
+                "tool": unit.tool, "docs": docs, "result": "flag-missing", "missing": missing}
+    missing = [word for word in unit.subcommands if not has_word(word, text)]
+    if missing:
+        return {"image": image.name, "proxy": image.proxy, "command": unit.command,
+                "tool": unit.tool, "docs": docs, "result": "subcommand-missing", "missing": missing}
+    return {"image": image.name, "proxy": image.proxy, "command": unit.command,
+            "tool": unit.tool, "docs": docs, "result": "confirmed", "missing": []}
+
+
+def aggregate_result(checks):
+    if not checks:
+        return "not-checkable"
+    results = [check["result"] for check in checks]
+    if all(result == "confirmed" for result in results):
+        return "confirmed"
+    for result in ("flag-missing", "subcommand-missing", "tool-missing", "not-checkable"):
+        if result in results:
+            return result
+    return results[0]
+
+
+def proposed_tag(row, result):
+    if row.existing_tag == "lab":
+        return "lab"
+    return "man" if result == "confirmed" else "unverified"
+
+
+def split_note(checks):
+    if len(checks) < 2:
+        return ""
+    results = {check["result"] for check in checks}
+    families = {check["image"] for check in checks}
+    if len(results) > 1 and len(families) > 1:
+        return "results differ between families; split the row by family"
+    return ""
+
+
+def build_report(cards, offline):
+    rows = parse_cards(cards)
+    needs = {}
+    for row in rows:
+        if row.reason:
+            continue
+        for unit in row.units:
+            for image in images_for(row.family):
+                needs.setdefault(image, set()).add(unit.tool)
+
+    image_status = {}
+    for image in sorted(needs, key=lambda item: item.name):
+        status, reason = ensure_image(image.name, offline)
+        image_status[image.name] = (status, reason)
+        if status in ("present", "pulled"):
+            collect_image(image, sorted(needs[image]), offline)
+
+    candidates = probe_candidates(offline)
+
+    records = []
+    for row in rows:
+        checks = []
+        if not row.reason:
+            for image in images_for(row.family):
+                status, _ = image_status.get(image.name, ("unavailable", ""))
+                if status not in ("present", "pulled"):
+                    for unit in row.units:
+                        checks.append({
+                            "image": image.name, "proxy": image.proxy,
+                            "command": unit.command, "tool": unit.tool,
+                            "docs": "none",
+                            "result": "not-checkable", "missing": [],
+                            "reason": f"image unavailable: {image.name}",
+                        })
+                    continue
+                for unit in row.units:
+                    checks.append(check_unit(image, unit))
+        result = "not-checkable" if row.reason else aggregate_result(checks)
+        missing = sorted({token for check in checks for token in check["missing"]})
+        record = {
+            "card": row.card,
+            "row": row.row,
+            "family": row.family,
+            "command": row.command,
+            "images": sorted({check["image"] for check in checks}),
+            "proxy": any(check["proxy"] for check in checks),
+            "checks": checks,
+            "result": result,
+            "missing": missing,
+            "proposed_tag": proposed_tag(row, result),
+        }
+        if row.reason:
+            record["reason"] = row.reason
+        elif result == "not-checkable":
+            reasons = sorted({check.get("reason", "") for check in checks if check.get("reason")})
+            if reasons:
+                record["reason"] = "; ".join(reasons)
+        note = split_note(checks)
+        if note:
+            record["note"] = note
+        records.append(record)
+    records.sort(key=lambda record: (record["card"], record["row"]))
+
+    image_checks = {}
+    for record in records:
+        for check in record["checks"]:
+            image_checks.setdefault(check["image"], []).append(check)
+
+    images = []
+    for image in sorted(needs, key=lambda item: item.name):
+        status, reason = image_status[image.name]
+        checks = image_checks.get(image.name, [])
+        man_tools = sorted({check["tool"] for check in checks if check.get("docs") == "man"})
+        help_tools = sorted({check["tool"] for check in checks if check.get("docs") == "help-only"})
+        if man_tools:
+            docs = "man"
+        elif help_tools:
+            docs = "help-only"
+        else:
+            docs = "none"
+        entry = {"image": image.name, "family": image.family, "proxy": image.proxy,
+                 "status": status, "docs": docs}
+        if reason:
+            entry["reason"] = reason
+        note_parts = []
+        if man_tools:
+            note_parts.append("man: " + ", ".join(man_tools))
+        if help_tools:
+            note_parts.append("help-only: " + ", ".join(help_tools))
+        if note_parts:
+            entry["docs_note"] = "; ".join(note_parts)
+        images.append(entry)
+
+    return {
+        "date": datetime.date.today().isoformat(),
+        "images": images,
+        "candidates": candidates,
+        "records": records,
+    }
+
+
+def render_markdown(report):
+    records = report["records"]
+    counts = {}
+    for record in records:
+        counts[record["result"]] = counts.get(record["result"], 0) + 1
+    man_count = sum(1 for record in records if record["proposed_tag"] == "man")
+    man_rows = [f"{record['card']} row {record['row']}"
+                for record in records if record["proposed_tag"] == "man"]
+    lines = [
+        f"# Man-check report {report['date']}",
+        "",
+        "Generated by `tools/check-man` in dry-run mode; no card was changed.",
+        "",
+        "## Summary",
+        f"- {len(records)} Commands rows checked.",
+        f"- Proposed `man`: {man_count}; proposed `unverified`: {len(records) - man_count}.",
+        "- Rows proposed `man`: " + ("; ".join(man_rows) if man_rows else "none") + ".",
+        "- Results: " + ", ".join(f"{name} {count}" for name, count in sorted(counts.items())) + ".",
+        "- JSON: one record per row; `checks` holds one entry per image with its `image`, `proxy`, `docs`, result and missing tokens.",
+        "",
+        "## Images",
+        "| Image | Family | Proxy | Status | Docs | Note |",
+        "| - | - | - | - | - | - |",
+    ]
+    for image in report["images"]:
+        notes = [image.get("reason", ""), image.get("docs_note", "")]
+        lines.append("| {image} | {family} | {proxy} | {status} | {docs} | {note} |".format(
+            image=image["image"], family=image["family"],
+            proxy="yes" if image["proxy"] else "no", status=image["status"],
+            docs=image.get("docs", "none"),
+            note="; ".join(part for part in notes if part)))
+    lines += ["", "## Optional candidates", "", "| Image | Status | Note |", "| - | - | - |"]
+    for candidate in report["candidates"]:
+        lines.append("| {image} | {status} | {reason} |".format(
+            image=candidate["image"], status=candidate["status"],
+            reason=candidate.get("reason", "")))
+    pulled = sum(1 for candidate in report["candidates"] if candidate["status"] == "pulled")
+    unavailable = sum(1 for candidate in report["candidates"]
+                      if candidate["status"] == "unavailable")
+    lines.append("")
+    lines.append(f"- Candidate status: {pulled} pulled, {unavailable} unavailable, "
+                 f"{len(report['candidates']) - pulled - unavailable} not probed.")
+    lines += ["", "## Rows not confirmed", "",
+              "| Card | Row | Family | Result | Missing | Proposed | Note |",
+              "| - | - | - | - | - | - | - |"]
+    for record in records:
+        if record["result"] == "confirmed":
+            continue
+        lines.append("| {card} | {row} | {family} | {result} | {missing} | {tag} | {note} |".format(
+            card=record["card"], row=record["row"], family=record["family"],
+            result=record["result"], missing=", ".join(record["missing"]),
+            tag=record["proposed_tag"],
+            note=record.get("reason", record.get("note", ""))))
+    evidence = []
+    for image in report["images"]:
+        detail = image.get("docs_note") or image.get("docs", "none")
+        evidence.append(f"{image['image']}: {image.get('docs', 'none')} ({detail})")
+    lines += [
+        "",
+        "## Limits",
+        "- Evidence source by image: " + ("; ".join(evidence) if evidence else "none") + ".",
+        "- Proxy images: RHEL rows use AlmaLinux, SLES rows use a SLE BCI or openSUSE Leap, and the report marks them `proxy`.",
+        "- Minor-version drift: a representative image can be a newer or older minor release than the card's target release.",
+        "- Flag presence is not behavior: a `man` tag shows that the tool and its flags are documented, not that the command does what the card says.",
+        "- Flag spelling: a one-dash long option such as `-batch` is accepted when the docs use `--batch`; this is the same GNU option.",
+        "- Interactive prompts are not-checkable; the `gdb` row here is a non-interactive `-batch` invocation, so its flags are checked.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_cards(cards, report):
+    proposals = {(record["card"], record["row"]): record["proposed_tag"]
+                 for record in report["records"]}
+    changed = []
+    for card in cards:
+        lines = card.text.split("\n")
+        in_commands = False
+        row_number = 0
+        final_tags = []
+        for index, line in enumerate(lines):
+            if line.startswith("## "):
+                in_commands = line.strip() == "## Commands"
+                continue
+            if not in_commands:
+                continue
+            stripped = line.strip()
+            if not stripped.startswith("|"):
+                continue
+            cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+            if len(cells) != 3:
+                continue
+            if cells[0].lower() == "family" or all(SEP_RE.match(cell) for cell in cells):
+                continue
+            if cells[1].startswith("n/a"):
+                final_tags.append("none")
+                continue
+            row_number += 1
+            old = cells[2]
+            new = proposals.get((card.id, row_number), old)
+            if old == "lab":
+                new = old
+            if new != old:
+                cells[2] = new
+                lines[index] = "| " + " | ".join(cells) + " |"
+                changed.append(f"{card.rel}: row {row_number}: {old} -> {new}")
+            final_tags.append(new)
+        used = [tag for tag in final_tags if tag in lib.TAGS]
+        verified = min(used, key=lib.TAGS.index) if used else "none"
+        text = "\n".join(lines)
+        text = re.sub(r"(?m)^verified:\s*\S+\s*$", f"verified: {verified}", text, count=1)
+        if text != card.text:
+            card.path.write_text(text, encoding="utf-8")
+    return changed
+
+
+def resolve_dir(path):
+    if path.is_absolute():
+        return path
+    cwd = Path.cwd() / path
+    return cwd if cwd.is_dir() else lib.ROOT / path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--cards-dir", type=Path,
+                        help="card tree to read (default: deck/cards)")
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT,
+                        help=f"report prefix without extension (default: {DEFAULT_OUT.relative_to(lib.ROOT)})")
+    parser.add_argument("--apply", action="store_true",
+                        help="rewrite Verified cells and the card-level `verified` field")
+    parser.add_argument("--offline", action="store_true",
+                        help="read only dev/cache/man-check; never start a container")
+    args = parser.parse_args(argv)
+
+    cards_dir = resolve_dir(args.cards_dir) if args.cards_dir else lib.CARDS
+    if not cards_dir.is_dir():
+        print(f"check-man: {cards_dir} is not a directory", file=sys.stderr)
+        return 2
+    cards = lib.load_cards(cards_dir)
+    if not cards:
+        print(f"check-man: no cards under {cards_dir}", file=sys.stderr)
+        return 2
+
+    global PACKAGES
+    PACKAGES = load_packages()
+    report = build_report(cards, args.offline)
+
+    out = args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    json_path = out.parent / (out.name + ".json")
+    md_path = out.parent / (out.name + ".md")
+    json_path.write_text(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+                         encoding="utf-8")
+    md_path.write_text(render_markdown(report), encoding="utf-8")
+    print(f"wrote {display(json_path)} and {display(md_path)}")
+
+    if args.apply:
+        changed = write_cards(cards, report)
+        print(f"applied {len(changed)} card change(s)")
+        for line in changed:
+            print(f"  {line}")
+    else:
+        print("dry run: cards unchanged (use --apply to rewrite tags)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

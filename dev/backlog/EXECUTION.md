@@ -7,7 +7,7 @@ Goal: fewest context loads and widest same-tier parallelism. A **run** is one se
 | Run | Tier | Pts | Lanes and waves | Starts when | Gate after |
 | - | - | - | - | - | - |
 | L1 | L | 3 | T002 then T003 | G1 | |
-| H1 | H | 14 | lanes: T004, T017, T024, T025 | L1 done | G2 (approve T004) |
+| H1 | H | 14 | lanes: T004, T017, T024, T025 (plus T007, T008 done before M1) | L1 done | G2 (approve T004) |
 | M1 | M | 17 | wave a: T011, T012, T019; wave b: T013, T016, T018 | L1 done | |
 | L2 | L | 2 | T005 then T014 | G2 and M1 done | |
 | M2 | M | 11 | wave a: T020, T021, T022; wave b: T023 | M1 done | |
@@ -41,7 +41,7 @@ G1 > L1 > M1 > M2 > M3 > H2 > G3 > H3/M4 > H4 > M5 > H5 > G4 > M6 > H6 > M7 > H7
 
 ## Lane rules
 
-1. A lane owns the files named in its task; no two lanes in a run write the same file. Cards go to `corpus/cards/<topic>/<id>.md`.
+1. A lane owns the files named in its task; no two lanes in a run write the same file. Cards go to `deck/cards/<topic>/<id>.md`, the index to `deck/index.jsonl`.
 2. No lane commits. The run's closing step (one L-tier session or the run owner) runs `tools/validate`, `tools/export` and commits once per task with the task id.
 3. Cap parallelism at 5 lanes per batch if the provider rate-limits; M4, M6 and M8 simply run in batches.
 4. Every lane starts from `tools/task <id>` output (available after T019). Before that, the prompt is the task row, `PROTOCOL.md` and `card-spec.md`.

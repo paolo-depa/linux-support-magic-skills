@@ -8,7 +8,7 @@ Corrections to existing claims: old claim, new claim, source. The original twelv
 | Xid 62 described as an NVLink internal failure | Meaning must be taken from NVIDIA's catalog, not memory | to verify when the GPU runbook is written |
 | `nvidia-smi -pm 0` flushes InfoROM | Unsupported claim; omit unless a primary source confirms it | to verify when the GPU runbook is written |
 
-Found by the research audit (T017) and checked against a primary source. Research files are not corpus, so the old claim is the research text.
+Found by the research audit (T017) and checked against a primary source. The research files are not part of the deck, so the old claim is the research text.
 
 | Old claim (research) | Finding | Source |
 | - | - | - |

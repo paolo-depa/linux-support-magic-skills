@@ -1,14 +1,14 @@
 ---
 id: oops-address-to-source-line
 title: Turn an oops function offset into a source line
-topic: kernel-evidence
-kind: decode
+topic: kernel-log
+type: decode
 families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [faddr2line, gdb, addr2line]
 artifacts: [kernel-log, vmlinux, debuginfo]
-signals: [RIP func+0x offset, Call Trace, BUG unable to handle kernel paging request, which line crashed]
+symptoms: [RIP func+0x offset, Call Trace, BUG unable to handle kernel paging request, which line crashed]
 verified: unverified
 risk: read-only
 updated: 2026-11-30

@@ -1,0 +1,43 @@
+# Package map for tools/check-man.
+#
+# Format: one tool per line
+#   <tool> <scope>:<package> [<scope>:<package> ...]
+#
+# <tool> is the first word of a command after `sudo` and VAR=value
+# assignments are removed; a path is reduced to its base name.
+# <scope> is rhel, sles, debian or * (every family). An explicit family wins
+# over *. <package> is the package name the image's package manager (apt, dnf,
+# zypper) installs, or `none` when the tool is not installed from the image's
+# repositories. A `none` tool is still checked for presence in the base image.
+# Blank lines and text after # are ignored.
+#
+# Every `none` carries the reason it is not installable.
+
+drgn      rhel:drgn sles:none debian:none
+# Debian 13 and SLE BCI 15.6 publish no drgn package in their default
+# repositories; the RHEL rebuild AlmaLinux 10 does.
+
+crash     *:crash
+gdb       *:gdb
+addr2line *:binutils
+# addr2line is part of binutils on all three families.
+
+faddr2line *:none
+# scripts/faddr2line ships in the kernel source tree, not in a distro package.
+
+kernel-chktaint *:none
+# tools/debugging/kernel-chktaint ships in the kernel source tree; the command
+# row invokes it with sh, which the checker classifies as not-checkable.
+
+decode_stacktrace.sh *:none
+# scripts/decode_stacktrace.sh ships in the kernel source tree.
+
+decodecode *:none
+# scripts/decodecode ships in the kernel source tree.
+
+sh        *:none
+# The base shell is part of every image; sh rows are not-checkable.
+
+cat       *:coreutils
+# cat is in coreutils; the cards use it only on /proc paths, which are
+# not-checkable before any package is installed.

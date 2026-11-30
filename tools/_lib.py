@@ -1,4 +1,4 @@
-"""Shared helpers for validate.py and build.py. Standard library only."""
+"""Shared helpers and the deck vocabulary. Standard library only."""
 
 import math
 import re
@@ -8,11 +8,28 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RUNBOOKS = ROOT / "runbooks"
 SKILLS = ROOT / "skills"
+CARDS = ROOT / "deck" / "cards"
 
 AREAS = [
     "collection", "platform", "boot", "kernel", "memory",
     "storage", "network", "hardware", "cluster", "tracing",
 ]
+TOPICS = [
+    "vmcore", "kernel-log", "process-core",
+    "binary-analysis", "debug-artifacts", "support-bundles",
+]
+TYPES = ["concept", "howto", "reference", "pitfall", "decode"]
+ARCHES = ["x86_64"]
+ARTIFACTS = [
+    "vmcore", "core", "vmlinux", "debuginfo", "kernel-log",
+    "binary", "sosreport", "supportconfig", "source", "build",
+]
+CARD_SECTIONS = ["Summary", "Details", "Commands", "Pitfalls", "Related"]
+CARD_KEYS = [
+    "id", "title", "topic", "type", "families", "releases", "arch",
+    "tools", "artifacts", "symptoms", "verified", "risk", "updated",
+]
+CARD_OPTIONAL_KEYS = ["sources", "lab_record"]
 FAMILIES = ["rhel", "sles", "debian"]
 RELEASES = {
     "rhel8": "rhel", "rhel9": "rhel", "rhel10": "rhel",
@@ -108,6 +125,43 @@ def load_runbook(path):
 
 def load_runbooks():
     return [load_runbook(p) for p in sorted(RUNBOOKS.glob("*/*.md"))]
+
+
+@dataclass
+class Card:
+    path: Path
+    text: str
+    fm: dict
+    body: str
+    errors: list = field(default_factory=list)
+
+    @property
+    def id(self):
+        return self.fm.get("id", self.path.stem)
+
+    @property
+    def topic(self):
+        return self.fm.get("topic", "")
+
+    @property
+    def rel(self):
+        try:
+            return self.path.relative_to(ROOT).as_posix()
+        except ValueError:
+            return self.path.as_posix()
+
+
+def load_card(path):
+    text = path.read_text(encoding="utf-8")
+    fm_text, body = split_front_matter(text)
+    if fm_text is None:
+        return Card(path, text, {}, text, ["missing or unterminated front matter"])
+    fm, errors = parse_yaml_subset(fm_text)
+    return Card(path, text, fm, body, errors)
+
+
+def load_cards(directory=None):
+    return [load_card(p) for p in sorted(Path(directory or CARDS).glob("*/*.md"))]
 
 
 def sections(body):

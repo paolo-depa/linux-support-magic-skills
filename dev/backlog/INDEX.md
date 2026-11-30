@@ -1,12 +1,12 @@
 # Backlog
 
-Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`. Tier L/M/H, points 1/2/3/5. Target x86_64. Deliverables: cards (RAG corpus) and skills. "Reshape" = convert an existing runbook into cards.
+Rules in `PROTOCOL.md`; decisions in `dev/adr/0004` and `dev/adr/0005` (vocabulary). Tier L/M/H, points 1/2/3/5. Target x86_64. Deliverables: a deck of cards and skills. "Reshape" = convert an existing runbook into cards.
 
 ## Epics
 
 | Epic | Name | Pts L / M / H |
 | - | - | - |
-| E0 | Repo restructure, rules and skill-set decision | 4 / 0 / 8 |
+| E0 | Repo restructure, naming, rules and skill-set decision | 4 / 0 / 13 |
 | E1 | Card format, tooling and man-check | 1 / 12 / 6 |
 | E14 | Cost control and pilot gate | 0 / 5 / 5 |
 | E2 | Kernel crash dumps (pilot) | 0 / 11 / 8 |
@@ -27,21 +27,23 @@ Optional input for H-heavy cards (T024 T025 T032 T034 T035 T040 T043 T124): huma
 
 ## Pilot and priority
 
-Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. T090 is exempt from needing T078. After the pilot, T079 is a stop/go gate: E3, E4, E5 and E10-E13 tasks also need T079. After T079 run epics in this order: E3, E4, E5, then E10, E11, E12, E13 (E13 last); stop for an eval after E3. Idea held for T079 to decide: sampled review of low-risk M cards and generated skill skeletons.
+Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabulary rename (T007, T008) landed before the pilot cards were written, so no card task starts on the old names. T090 is exempt from needing T078. After the pilot, T079 is a stop/go gate: E3, E4, E5 and E10-E13 tasks also need T079. After T079 run epics in this order: E3, E4, E5, then E10, E11, E12, E13 (E13 last); stop for an eval after E3. Idea held for T079 to decide: sampled review of low-risk M cards and generated skill skeletons.
 
 ## Tasks
 
 | ID | Task | Tier | Pts | Needs | Done when |
 | - | - | - | - | - | - |
-| T001 | ADR: pivot to RAG corpus plus skills, card unit, release of the URL rule, man verification kept | H | 3 | - | `dev/adr/0004` written, human approves |
+| T001 | ADR: pivot to a card deck plus skills, card unit, release of the URL rule, man verification kept | H | 3 | - | `dev/adr/0004` written, human approves |
 | T002 | Delete the T006 list, `github-setup.sh` and generated root files | L | 1 | T006 | listed paths gone, nothing else changed |
-| T003 | Create `corpus/`, `tools/`, `dev/`; `git mv` scripts to `tools/`, ADRs, glossary, AUDIT, SOURCES, research (git-ignored) to `dev/`; keep `skills/` and `docs/INSTALL.md`; ignore `dev/logs` | L | 2 | T002 | tree matches ADR |
-| T004 | Rewrite `AGENTS.md` and `dev/GLOSSARY.md` for corpus, command tags, tiers, unfinished flag | H | 3 | T001 T003 | AGENTS under 70 lines, human approves |
-| T005 | Update README, CONTRIBUTING, SECURITY, templates, CI paths | L | 1 | T003 T004 | links resolve |
+| T003 | Create `deck/`, `tools/`, `dev/`; `git mv` scripts to `tools/`, ADRs, glossary, AUDIT, SOURCES, research (git-ignored) to `dev/`; keep `skills/` and `docs/INSTALL.md`; ignore `dev/logs` | L | 2 | T002 | tree matches ADR |
+| T004 | Rewrite `AGENTS.md` and `dev/GLOSSARY.md` for the deck, command tags, tiers, unfinished flag | H | 3 | T001 T003 | AGENTS under 70 lines, human approves |
+| T005 | Update README (with the one-line deck description from ADR 0005), CONTRIBUTING, SECURITY, templates, CI paths | L | 1 | T003 T004 | links resolve, README says what the repo is |
 | T006 | Skill-set decision: map each existing skill to keep, rework or delete; name new skills; list runbooks and skills to delete | H | 2 | T001 | decision list, human approves |
-| T010 | Card spec: schema, 300-700 token limit, metadata header, per-command tags, stable ids, x86_64 field, chunk rules | H | 3 | T001 | `dev/card-spec.md` with 3 worked cards |
+| T007 | ADR 0005: deck vocabulary from the card-collection analogy; topic renaming; keep the project name | H | 2 | T001 | ADR 0005 accepted, human approves |
+| T008 | Apply ADR 0005: `corpus/` to `deck/`, chunk to record, `signals` to `symptoms`, `kind` to `type`, rename the six topics; update the tools and re-run their tests | H | 3 | T007 T011-T019 | validator, export, eval, tests and man-check all pass on the new names |
+| T010 | Card spec: schema, 120-700 token limit, metadata header, per-command tags, stable ids, x86_64 field, record rules | H | 3 | T001 | `dev/card-spec.md` with 3 worked cards |
 | T011 | Adapt validator to cards | M | 3 | T010 | passes examples, fails 5 seeded defects |
-| T012 | Chunk export tool to JSONL with context header, deterministic | M | 3 | T010 | rerun gives identical bytes |
+| T012 | Index export tool: one JSONL record per card, context header, deterministic | M | 3 | T010 | rerun gives identical bytes |
 | T013 | Retrieval eval harness: question format, stdlib BM25 baseline, recall@k | M | 3 | T010 T012 | runs on 3 sample questions |
 | T014 | CI: validate, export determinism, eval smoke | L | 1 | T011 T012 T013 | workflow green |
 | T015 | Design man-check: meaning of `man` tag, per-family container method, what is out of scope (sysctl and kernel facts), report format | H | 3 | T010 | `dev/man-check.md` |
@@ -140,4 +142,4 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. T090 is exe
 
 ## Totals
 
-104 tasks. Points: H 98 (29 tasks), M 160 (63 tasks), L 11 (9 tasks), human 4 (3 tasks).
+106 tasks. Points: H 103 (31 tasks), M 160 (63 tasks), L 11 (9 tasks), human 4 (3 tasks).
