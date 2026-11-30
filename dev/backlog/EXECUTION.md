@@ -4,8 +4,8 @@ Goal: fewest context loads and widest same-tier parallelism. A **run** is one se
 
 ## Status (2026-11-30)
 
-Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014). G1, G2 and G7 approved; T171 postponed.
-Next in the critical path: M2 (T020-T023), then M3 (T095, T090), then H2 (T060, T079) as the pilot gate.
+Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014), M2 (T020-T023, 13 cards), M3 (T095, T090). G1, G2 and G7 approved; T171 postponed.
+Next in the critical path: H2 (T060 review, then T079 pilot gate). Note for T060: the E2 cards were written at the high tier, so T060 cannot be a fair review by the same session; run it in a fresh session or use the human spot-check, and say so in the T079 report.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
 ## Runs
