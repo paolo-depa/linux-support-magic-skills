@@ -40,7 +40,7 @@ H1 equal to the title, then these H2 sections in this order. `Summary` and `Deta
 
 ## Rules
 
-- Size: 120 to 700 tokens (about 420 to 2,450 characters). Over 600 is a warning, over 700 an error. Split instead of trimming meaning.
+- Size: 120 to 700 tokens (about 420 to 2,450 characters), measured on the whole file including front matter, so a long `sources` list counts. Over 600 is a warning, over 700 an error. Split instead of trimming meaning.
 - Self-contained: no "above", "below" or "as before". Define each `<PLACEHOLDER>` where first used. State the release or family wherever it matters.
 - No pipe character inside a table cell; use several rows. No ASCII art. Plain Markdown.
 - Original wording; vendor catalogs paraphrased, never copied as tables.
