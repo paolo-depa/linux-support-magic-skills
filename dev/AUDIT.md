@@ -18,3 +18,4 @@ Found by the research audit (T017) and checked against a primary source. The res
 | `xfs_metadump -o` makes an anonymized snapshot | `-o` disables obfuscation; only unmounted or read-only mounted filesystems are supported | xfs_metadump(8) |
 | NFS `hard,intr` is the enterprise standard | `intr` is ignored since kernel 2.6.25 | nfs(5) |
 | Process memory areas are always in `mm.mmap` | Replaced by the maple tree `mm.mm_mt` in v6.1 | include/linux/mm_types.h at tags v6.0 and v6.1 |
+| Oops headline quoted as `BUG: unable to handle kernel paging request` everywhere | The wording depends on the base kernel: 4.18 renders `BUG: unable to handle kernel paging request at` with `paging request` as a run-time argument, 5.14 and later say `BUG: unable to handle page fault for address`. The card now says so in Pitfalls. | arch/x86/mm/fault.c at tags v4.18 and v5.14, found by `tools/check-kmsg` (`dev/logs/kmsg-check-2026-11-30.md`) |

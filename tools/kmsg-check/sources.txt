@@ -1,0 +1,36 @@
+# Message family -> the kernel source file that formats it.
+#
+# Format: match | path | note
+# `match` is a literal, case-insensitive substring of the quoted message, and
+# the LONGEST match wins, so a specific entry beats a general one.
+# Only kernel-tree files: text from vendor drivers or out-of-tree modules cannot
+# be checked and must be tagged unverified by the reviewer.
+#
+# A message with no entry here is reported not-checkable. Add a line when a card
+# quotes a new family; that is the point where a human confirms the file.
+
+Killed process | mm/oom_kill.c | OOM kill line
+Out of memory: Killed process | mm/oom_kill.c | OOM kill line as printed with the prefix
+segfault at | arch/x86/mm/fault.c | user-space page fault line
+BUG: unable to handle | arch/x86/mm/fault.c | kernel page fault (newer wording)
+unable to handle | arch/x86/mm/fault.c | kernel page fault, any punctuation (older and newer wording)
+general protection fault | arch/x86/kernel/traps.c | general protection fault
+kernel BUG at | kernel/panic.c | BUG macro report
+Call Trace | arch/x86/kernel/dumpstack.c | stack dump header
+blocked for more than | kernel/hung_task.c | hung task detector
+soft lockup | kernel/watchdog.c | soft lockup detector
+hard LOCKUP | kernel/watchdog.c | hard lockup detector
+RCU Stall | kernel/rcu/tree_stall.h | RCU stall report
+watchdog: BUG | kernel/watchdog.c | watchdog report prefix
+NETDEV WATCHDOG | net/sched/sch_generic.c | transmit queue timeout
+nf_conntrack: table full | net/netfilter/nf_conntrack_core.c | connection tracking table full
+martian source | net/ipv4/fib_frontend.c | reverse path filter drop
+TCP: request_sock_TCP | net/ipv4/tcp_minisocks.c | SYN queue overflow
+blk_update_request | block/blk-mq.c | block layer I/O error
+I/O error, dev | block/blk-core.c | block device I/O error
+EXT4-fs error | fs/ext4/super.c | ext4 error report
+XFS ( | fs/xfs/xfs_message.c | XFS message prefix
+device-mapper: | drivers/md/dm.c | device mapper message
+nvme nvme | drivers/nvme/host/core.c | NVMe controller message
+mpt3sas | drivers/scsi/mpt3sas/mpt3sas_scsih.c | SAS HBA message (in-tree driver)
+DMAR: | drivers/iommu/intel/iommu.c | IOMMU fault

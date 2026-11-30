@@ -1,0 +1,22 @@
+# Supported release -> the upstream tag its kernel is based on.
+#
+# Format: release | tag | note
+# These are the bases the cards claim to cover. They are NOT read from the
+# target host: confirm each with the package manager on a real host
+# (`dnf info kernel`, `apt-cache policy linux-image-$(uname -m)`,
+# `zypper info kernel-default`, or the release notes). The report prints this
+# table so a reader can see what was assumed.
+#
+# A base tag is the start of the branch: distros carry patches on top, so a
+# missing message at the base means "look again on the host", not "impossible".
+
+rhel8 | v4.18 | RHEL 8 base
+rhel9 | v5.14 | RHEL 9 base
+rhel10 | v6.12 | RHEL 10 base
+sles15sp6 | v6.4 | SLES 15 SP6 base
+sles15sp7 | v6.4 | SLES 15 SP7 base
+sles16 | v6.12 | SLES 16 base
+debian12 | v6.1 | Debian 12 base
+debian13 | v6.12 | Debian 13 base
+ubuntu2204 | v5.15 | Ubuntu 22.04 base
+ubuntu2404 | v6.8 | Ubuntu 24.04 base

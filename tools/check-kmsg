@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""Check quoted log messages against upstream kernel source, per release base.
+
+Do for messages what tools/check-man does for commands: show whether the text a
+card quotes exists in the kernel source of each release it claims to cover, and
+whether the wording changed.
+
+Usage:
+  tools/check-kmsg                 dry run over deck/cards, write the report
+  tools/check-kmsg --fetch         download the mapped source files first
+  tools/check-kmsg --offline       use only the cache under dev/cache/kmsg-check
+  tools/check-kmsg --message TEXT  check one message given on the command line
+  tools/check-kmsg --cards-dir DIR check another card tree
+  tools/check-kmsg --out PREFIX    report path without extension
+
+Result classes per message and tag:
+  found          the quoted wording is in the mapped source file
+  changed        a message starts the same way but the ending differs
+  absent         the mapping matches the message family, the wording is not there
+  not-checkable  no source mapping, or no cached source for the tag
+
+The report states its own limits; read them before trusting a verdict.
+Standard library only.
+"""
+
+import argparse
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+MIRROR = "https://raw.githubusercontent.com/torvalds/linux/{tag}/{path}"
+HERE = Path(__file__).resolve().parent
+SOURCES = HERE / "kmsg-check" / "sources.txt"
+RELEASES = HERE / "kmsg-check" / "releases.txt"
+CACHE = lib.ROOT / "dev" / "cache" / "kmsg-check"
+
+# A span that starts like a command is not a message, even if a card backticks it.
+COMMAND_STARTS = (
+    "/", "#", "sudo", "su ", "systemctl", "journalctl", "dmesg", "crash", "gdb",
+    "drgn", "cat ", "ls ", "grep ", "awk ", "sed ", "find ", "mount ", "umount",
+    "xfs_", "btrfs", "nvme", "ip ", "ethtool", "ss ", "nstat", "sar ", "vmstat",
+    "pidstat", "iostat", "smartctl", "multipath", "pcs ", "crm ", "corosync",
+    "sbd ", "dlm_tool", "aa-", "ausearch", "auditctl", "semodule", "sssctl",
+    "chronyc", "resolvectl", "tcpdump", "strace", "ltrace", "echo ", "modprobe",
+    "insmod", "rmmod", "dracut", "grub", "update-grub", "kdumpctl", "makedumpfile",
+    "readelf", "nm ", "objdump", "addr2line", "decode_stacktrace", "faddr2line",
+    "from ", "import ", "for ", "while ", "print", "sh ", "python3", "podman",
+    "docker", "perf ", "bpftrace", "numactl", "sysctl", "rm ", "mv ", "cp ",
+)
+
+TIMESTAMP_PREFIXES = (
+    re.compile(r"^\[\s*\d+\.\d+\]\s*"),                    # dmesg -T off, monotonic
+    re.compile(r"^\[\s*[A-Z][a-z]{2}\s+\d+\s+\d+:\d+:\d+\]\s*"),  # dmesg -T
+    re.compile(r"^[A-Z][a-z]{2}\s+\d+\s+\d+:\d+:\d+\s+\S+\s+(kernel:\s*)?"),  # syslog
+    re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:?\d{2})?\s+\S*\s*"),
+    re.compile(r"^(?:kernel|dmesg):\s*", re.I),
+)
+
+VARIABLE = (
+    re.compile(r"^<[^>]+>$"),          # <PID>, <N>, <ADDR>
+    re.compile(r"^0x[0-9a-fA-F]+$"),
+    re.compile(r"^[0-9a-fA-F]{6,}$"),
+    re.compile(r"^\d+$"),
+    re.compile(r"^\d+\.\d+$"),
+    re.compile(r"^\(null\)$"),
+    re.compile(r"^\d+:\d+$"),
+)
+
+
+class CheckError(Exception):
+    pass
+
+
+def read_table(path, columns):
+    """Parse a `a | b | c` table with # comments into a list of dicts."""
+    rows = []
+    if not path.is_file():
+        raise CheckError(f"{path} is missing")
+    for number, raw in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        cells = [cell.strip() for cell in line.split("|")]
+        if len(cells) < columns:
+            raise CheckError(f"{path}:{number}: expected {columns} cells")
+        rows.append(cells)
+    return rows
+
+
+def load_sources():
+    return [{"match": cells[0], "path": cells[1], "note": cells[2] if len(cells) > 2 else ""}
+            for cells in read_table(SOURCES, 2)]
+
+
+def load_releases():
+    return [{"release": cells[0], "tag": cells[1], "note": cells[2] if len(cells) > 2 else ""}
+            for cells in read_table(RELEASES, 2)]
+
+
+def strip_prefix(text):
+    out = text.strip()
+    for _ in range(3):
+        before = out
+        for pattern in TIMESTAMP_PREFIXES:
+            out = pattern.sub("", out)
+        if out == before:
+            break
+    return out.strip()
+
+
+def is_message(text):
+    """A quoted span is a message when it reads like log text, not like a command."""
+    s = strip_prefix(text)
+    words = s.split()
+    if len(s) < 12 or len(words) < 3:
+        return False
+    low = s.lower()
+    if low.startswith(COMMAND_STARTS):
+        return False
+    if any(ch in s for ch in "|><") or " -> " in s:
+        return False
+    has_colon = re.search(r"[\w)\]]:\s", s) is not None
+    has_format = "%" in s
+    has_keyword = re.search(
+        r"\b(BUG|WARNING|INFO|RIP|segfault|panic|Oops|Tainted|blocked|error|fault|"
+        r"not responding|reset|timeout|watchdog|denied|Killed process|Call Trace)\b",
+        s) is not None
+    return (has_colon and has_keyword) or has_format or (has_keyword and len(words) >= 4)
+
+
+def signature(text):
+    """The literal head of a message, cut at the first variable token."""
+    s = strip_prefix(text)
+    kept = []
+    for word in s.split():
+        if any(pattern.match(word) for pattern in VARIABLE):
+            break
+        kept.append(word)
+        if len(kept) >= 8:
+            break
+    sig = " ".join(kept).rstrip(":,;-")
+    return sig if len(sig) >= 12 else None
+
+
+def tail_tokens(text, limit=3):
+    """The field labels at the end of a message, used to detect wording drift.
+
+    Only the label before a colon counts ("oom_score_adj:0" gives
+    "oom_score_adj"), because the value and the process name are runtime data.
+    A message with no labelled fields has no usable tail and skips the check.
+    """
+    labels = []
+    for word in reversed(strip_prefix(text).split()):
+        if any(pattern.match(word) for pattern in VARIABLE):
+            continue
+        if word.startswith("(") or word.endswith(")") or word.endswith(","):
+            continue
+        if ":" in word:
+            label = word.split(":", 1)[0]
+            if len(label) > 2:
+                labels.append(label)
+        if len(labels) >= limit:
+            break
+    return list(reversed(labels))
+
+
+def pick_source(message, sources):
+    """Longest mapped family that matches the message, or None."""
+    low = message.lower()
+    hits = [row for row in sources if row["match"].lower() in low]
+    if not hits:
+        return None
+    return max(hits, key=lambda row: len(row["match"]))
+
+
+def normalize_source(text):
+    """Join adjacent string literals and flatten escapes, so a split printk matches."""
+    text = re.sub(r'"\s*"', "", text)
+    text = text.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ")
+    return re.sub(r"[ \t]+", " ", text)
+
+
+def norm_text(text):
+    """Lowercase and drop punctuation, so a shorthand quote can match source."""
+    text = text.lower()
+    text = re.sub(r"[:;,]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def window_containing(text, needle, span=260):
+    """A slice of text around the first occurrence of needle, or None."""
+    index = text.find(needle)
+    if index == -1:
+        return None
+    return text[max(0, index - span):index + span]
+
+
+def check_message(message, source, tag, offline):
+    """Return (result, detail) for one message against one tag."""
+    if source is None:
+        return "not-checkable", "no source mapping; add the message family to tools/kmsg-check/sources.txt"
+    cached = CACHE / tag / source["path"]
+    if not cached.is_file():
+        if offline:
+            return "not-checkable", f"no cached source for {tag}: {source['path']} (run --fetch)"
+        try:
+            fetch(tag, source["path"])
+        except CheckError as exc:
+            return "not-checkable", str(exc)
+    text = normalize_source(cached.read_text(encoding="utf-8", errors="replace"))
+
+    sig = signature(message)
+    if sig is None:
+        return "not-checkable", "the message is too generic to have a signature"
+
+    flat = norm_text(text)
+    head = norm_text(sig)[:40]
+    family = " ".join(norm_text(sig).split()[:3])
+
+    window = window_containing(flat, head[:24]) or window_containing(flat, family)
+    if window is None:
+        return "absent", f"neither '{family}' nor the full quote is in {source['path']} at {tag}"
+
+    if head not in window:
+        index = window.find(family)
+        snippet = window[max(0, index - 30):index + 120]
+        return "changed", f"the same family now reads: ...{snippet}..."
+
+    missing = [label for label in tail_tokens(message) if norm_text(label) not in window]
+    if missing:
+        return "changed", f"starts the same, but '{', '.join(missing)}' is missing at {tag}"
+    return "found", f"{source['path']} at {tag}"
+
+
+def fetch(tag, path):
+    url = MIRROR.format(tag=tag, path=path)
+    target = CACHE / tag / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            target.write_bytes(response.read())
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise CheckError(f"cannot fetch {url}: {exc}")
+
+
+def card_candidates(cards):
+    """Messages a card quotes: every symptom, and backticked spans that read like log text."""
+    found = []
+    for card in cards:
+        for phrase in card.fm.get("symptoms") or []:
+            text = str(phrase)
+            if is_message(text):
+                found.append({"id": card.fm["id"], "where": "symptoms", "text": text})
+        for span in re.findall(r"`([^`\n]+)`", card.body):
+            if is_message(span):
+                found.append({"id": card.fm["id"], "where": "body", "text": span})
+    unique, seen = [], set()
+    for item in found:
+        key = (item["id"], item["text"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
+
+
+def render_markdown(records, messages, images):
+    out = ["# kmsg-check report " + date.today().isoformat(), "",
+           "Generated by `tools/check-kmsg` in dry-run mode; no card was changed.", "",
+           "## Summary", ""]
+    total = sum(len(record["checks"]) for record in records)
+    counts = {}
+    for record in records:
+        for check in record["checks"]:
+            counts[check["result"]] = counts.get(check["result"], 0) + 1
+    out.append(f"- {len(records)} messages from {len({r['id'] for r in records})} cards, "
+               f"{total} message-tag checks.")
+    for name in ("found", "changed", "absent", "not-checkable"):
+        if name in counts:
+            out.append(f"- {name}: {counts[name]}")
+    out += ["", "## Release bases", "", "| Release | Tag | Note |", "| - | - | - |"]
+    out += [f"| {row['release']} | {row['tag']} | {row['note']} |" for row in images]
+    out += ["", "## Messages", "",
+            "| Card | Quote | Tag | Result | Detail |", "| - | - | - | - | - |"]
+    for record in records:
+        for check in record["checks"]:
+            quote = record["text"].replace("|", "/")[:60]
+            detail = check["detail"].replace("|", "/")[:80]
+            out.append(f"| {record['id']} | `{quote}` | {check['tag']} | {check['result']} | {detail} |")
+    out += ["", "## Limits", "",
+            "- Release bases come from `tools/kmsg-check/releases.txt`, not from the packages "
+            "installed on the target host. They are the upstream tags the enterprise kernels "
+            "are based on; confirm them with the package manager on a real host.",
+            "- A match is evidence that the wording exists in that source file, not that the "
+            "message appears on a given configuration.",
+            "- A message whose words come from a `%s` argument is reported `changed`, "
+            "because the argument renders at run time (the x86 fault headline is one: "
+            "`paging request` is an argument on 4.18, a literal on 5.14 and later). Read "
+            "the snippet before deciding.",
+            "- Changelog lines, vendor driver text and messages built from `%s` tables are "
+            "`not-checkable` and go to the reviewer.",
+            ""]
+    return "\n".join(out)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--cards-dir", type=Path, default=None, help="card tree (default: deck/cards)")
+    parser.add_argument("--message", action="append", default=[], metavar="TEXT",
+                        help="check this message too (repeatable)")
+    parser.add_argument("--offline", action="store_true", help="use the cache only, never the network")
+    parser.add_argument("--fetch", action="store_true", help="download the mapped files for every tag first")
+    parser.add_argument("--out", type=Path, default=None, help="report path without extension")
+    args = parser.parse_args(argv)
+
+    try:
+        sources = load_sources()
+        releases = load_releases()
+    except CheckError as exc:
+        print(f"check-kmsg: {exc}", file=sys.stderr)
+        return 2
+
+    if args.cards_dir:
+        cards = lib.load_cards(args.cards_dir)
+    else:
+        cards = lib.load_cards()
+    if not cards and not args.message:
+        print("check-kmsg: no cards found", file=sys.stderr)
+        return 2
+
+    messages = card_candidates(cards)
+    for text in args.message:
+        messages.append({"id": "(command line)", "where": "argument", "text": text})
+    if not messages:
+        print("check-kmsg: no quoted log messages found in the cards", file=sys.stderr)
+        return 0
+
+    if args.fetch:
+        # Only the files the quoted messages actually need, once per tag.
+        needed = set()
+        for message in messages:
+            source = pick_source(strip_prefix(message["text"]), sources)
+            if source is not None:
+                for row in releases:
+                    needed.add((row["tag"], source["path"]))
+        for tag, path in sorted(needed):
+            try:
+                fetch(tag, path)
+            except CheckError as exc:
+                print(f"check-kmsg: {exc}", file=sys.stderr)
+        print(f"fetched {len(needed)} files", file=sys.stderr)
+
+    records = []
+    for message in messages:
+        source = pick_source(strip_prefix(message["text"]), sources)
+        checks = []
+        for row in releases:
+            result, detail = check_message(message["text"], source, row["tag"], args.offline)
+            checks.append({"tag": row["tag"], "result": result, "detail": detail})
+        records.append({"id": message["id"], "where": message["where"],
+                        "text": message["text"], "source": source["path"] if source else None,
+                        "checks": checks})
+
+    out = args.out or (lib.ROOT / "dev" / "logs" / f"kmsg-check-{date.today().isoformat()}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.with_suffix(".json").write_text(
+        json.dumps({"date": date.today().isoformat(), "releases": releases,
+                    "messages": records}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.with_suffix(".md").write_text(render_markdown(records, messages, releases), encoding="utf-8")
+    print(f"wrote {out}.json and {out}.md")
+    print(f"{len(records)} messages, "
+          f"{sum(len(r['checks']) for r in records)} message-tag checks")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
