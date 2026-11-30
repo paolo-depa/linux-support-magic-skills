@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0004
+amended_by: 0006
 ---
 # Vocabulary from a card-collection analogy: deck, card, record, symptom, type
 
@@ -23,7 +24,7 @@ The game's own terms are not self-explaining to someone who has never played, so
 7. **Errata and rulings** are informal aliases only: errata is `dev/AUDIT.md`, a ruling is a line in `Pitfalls`. No new fields, no new files.
 8. **Topics are renamed** to say which data the card works on, one to one, so no card ID changes:
    `kernel-dump` to `vmcore`; `kernel-evidence` to `kernel-log`; `user-core` to `process-core`; `reverse-engineering` to `binary-analysis`; `debug-build` to `debug-artifacts`; `support-data` to `support-bundles`.
-9. **Project name and paths that depend on it stay**: `linux4AI`, the remote, the license files and `skills/`. The README gains one line that says what the repository is.
+9. **Project name and paths that depend on it stay**: `linux4AI`, the remote, the license files and `skills/`. The README gains one line that says what the repository is. *(The name part was replaced by ADR 0006; the README line and `skills/` stand.)*
 
 ## Considered options
 

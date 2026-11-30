@@ -1,6 +1,6 @@
 # AGENTS.md
 
-linux4AI is a deck of debugging cards and a set of agent skills. They help human L3 engineers, through an AI-assisted tool, to inspect post-mortem data (kernel vmcore, user-space cores), to reverse engineer applications and the kernel, and to build debug artifacts. A wrong card becomes a wrong action on a customer's system, so correctness and safety outrank coverage. Target is x86_64; other architectures are postponed.
+linux-support-magic-skills is a deck of debugging cards and a set of agent skills. They help human L3 engineers, through an AI-assisted tool, to inspect post-mortem data (kernel vmcore, user-space cores), to reverse engineer applications and the kernel, and to build debug artifacts. A wrong card becomes a wrong action on a customer's system, so correctness and safety outrank coverage. Target is x86_64; other architectures are postponed.
 
 Before any change, read `dev/GLOSSARY.md`, every accepted file in `dev/adr/`, `dev/card-spec.md` and `dev/backlog/PROTOCOL.md`. Use glossary terms exactly. ADR 0004 supersedes ADR 0002; ADR 0003 stays with "runbook" read as "card".
 

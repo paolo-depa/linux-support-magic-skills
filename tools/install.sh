@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install linux4AI skills for an agent tool by copying real files (no symlinks, works offline).
+# Install linux-support-magic-skills skills for an agent tool by copying real files (no symlinks, works offline).
 set -euo pipefail
 
 usage() {
@@ -9,7 +9,7 @@ Usage: install.sh --tool <tool> [--scope user|project] [--from <dir|tarball>] [-
 
   --tool    target tool (see --list-tools)
   --scope   user (default, under $HOME) or project (under the current directory)
-  --from    folder holding skill folders, or a linux4ai-skills.tar.gz (default: ../skills next to this script)
+  --from    folder holding skill folders, or a linux-support-magic-skills.tar.gz (default: ../skills next to this script)
   --skill   install only this skill; repeat for several (default: all)
   --dest    override the destination skills directory
   --dry-run print what would be done
@@ -85,8 +85,8 @@ trap cleanup EXIT
 if [ -f "$from" ]; then
   tmp="$(mktemp -d)"
   tar -xzf "$from" -C "$tmp"
-  src="$(find "$tmp" -type d -name skills -path '*/linux4ai/skills' | head -n 1)"
-  [ -n "$src" ] || die "no linux4ai/skills folder inside $from"
+  src="$(find "$tmp" -type d -name skills -path '*/linux-support-magic-skills/skills' | head -n 1)"
+  [ -n "$src" ] || die "no linux-support-magic-skills/skills folder inside $from"
 elif [ -d "$from" ]; then
   src="$from"
 else

@@ -6,8 +6,8 @@ Skills follow the [Agent Skills](https://agentskills.io/specification.md) format
 
 | Situation | Command |
 | - | - |
-| Online, any tool | `npx skills@latest add <owner>/linux4AI -a <agent>` (needs Node.js 22.20+; `--copy` if symlinks fail) |
-| Offline or air-gapped | `scripts/install.sh --tool <tool> --scope user --from linux4ai-skills.tar.gz` |
+| Online, any tool | `npx skills@latest add <owner>/linux-support-magic-skills -a <agent>` (needs Node.js 22.20+; `--copy` if symlinks fail) |
+| Offline or air-gapped | `scripts/install.sh --tool <tool> --scope user --from linux-support-magic-skills.tar.gz` |
 | From a checkout | `scripts/install.sh --tool <tool> --scope project` |
 | Open WebUI | upload `dist/zips/<skill>.zip` in Workspace > Skills |
 
@@ -75,8 +75,8 @@ Context floor for this Library: 64k for agent harnesses, 32k for Open WebUI prom
 ## Air-gapped sites
 
 1. On a connected host: `scripts/build.py --dist dist`.
-2. Move `dist/linux4ai-skills.tar.gz` (and `dist/zips/` for Open WebUI) inside.
-3. Run `tar -xzf linux4ai-skills.tar.gz`, then `linux4ai/scripts/install.sh --tool <tool> --scope user --from linux4ai-skills.tar.gz`.
+2. Move `dist/linux-support-magic-skills.tar.gz` (and `dist/zips/` for Open WebUI) inside.
+3. Run `tar -xzf linux-support-magic-skills.tar.gz`, then `linux-support-magic-skills/scripts/install.sh --tool <tool> --scope user --from linux-support-magic-skills.tar.gz`.
 
 ## Check the install
 

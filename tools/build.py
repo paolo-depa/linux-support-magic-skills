@@ -58,7 +58,7 @@ def render_json(runbooks):
 
 def render_llms(runbooks):
     out = [
-        "# linux4AI",
+        "# linux-support-magic-skills",
         "",
         "> Advanced Linux debugging runbooks for L3 engineers on RHEL, SLES and Debian/Ubuntu "
         "enterprise releases. One symptom per runbook; commands are given per distro family.",
@@ -127,13 +127,13 @@ def write_dist(dist):
     dist.mkdir(parents=True, exist_ok=True)
     zips = dist / "zips"
     zips.mkdir(exist_ok=True)
-    tar_path = dist / "linux4ai-skills.tar.gz"
+    tar_path = dist / "linux-support-magic-skills.tar.gz"
     with tarfile.open(tar_path, "w:gz") as tar:
         for extra in ["LICENSE", "LICENSES", "scripts/install.sh", "docs/INSTALL.md"]:
             if (lib.ROOT / extra).exists():
-                tar.add(lib.ROOT / extra, arcname=f"linux4ai/{extra}")
+                tar.add(lib.ROOT / extra, arcname=f"linux-support-magic-skills/{extra}")
         for sd in skill_dirs():
-            tar.add(sd, arcname=f"linux4ai/skills/{sd.name}")
+            tar.add(sd, arcname=f"linux-support-magic-skills/skills/{sd.name}")
     for sd in skill_dirs():
         with zipfile.ZipFile(zips / f"{sd.name}.zip", "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(sd.rglob("*")):

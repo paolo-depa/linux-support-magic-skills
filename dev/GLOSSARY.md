@@ -1,4 +1,4 @@
-# linux4AI
+# linux-support-magic-skills
 
 A **deck of debugging cards** for Linux, plus agent skills, that help human L3 engineers work post-mortem data (vmcores, process cores), reverse engineer applications and the kernel, and build the debug artifacts needed to read either. The card-and-deck vocabulary comes from a card-collection analogy; decisions in `adr/0005-deck-vocabulary.md`.
 

@@ -1,12 +1,12 @@
 # Backlog
 
-Rules in `PROTOCOL.md`; decisions in `dev/adr/0004` and `dev/adr/0005` (vocabulary). Tier L/M/H, points 1/2/3/5. Target x86_64. Deliverables: a deck of cards and skills. "Reshape" = convert an existing runbook into cards.
+Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`, `0005` (vocabulary) and `0006` (project name). Tier L/M/H, points 1/2/3/5. Target x86_64. Deliverables: a deck of cards and skills. "Reshape" = convert an existing runbook into cards.
 
 ## Epics
 
 | Epic | Name | Pts L / M / H |
 | - | - | - |
-| E0 | Repo restructure, naming, rules and skill-set decision | 4 / 0 / 13 |
+| E0 | Repo restructure, naming, rules and skill-set decision | 4 / 0 / 15 |
 | E1 | Card format, tooling and man-check | 1 / 12 / 6 |
 | E14 | Cost control and pilot gate | 0 / 5 / 5 |
 | E2 | Kernel crash dumps (pilot) | 0 / 11 / 8 |
@@ -41,6 +41,7 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T006 | Skill-set decision: map each existing skill to keep, rework or delete; name new skills; list runbooks and skills to delete | H | 2 | T001 | decision list, human approves |
 | T007 | ADR 0005: deck vocabulary from the card-collection analogy; topic renaming; keep the project name | H | 2 | T001 | ADR 0005 accepted, human approves |
 | T008 | Apply ADR 0005: `corpus/` to `deck/`, chunk to record, `signals` to `symptoms`, `kind` to `type`, rename the six topics; update the tools and re-run their tests | H | 3 | T007 T011-T019 | validator, export, eval, tests and man-check all pass on the new names |
+| T009 | Rename the project to `linux-support-magic-skills`: ADR 0006, repo files, upstream repository, origin URL | H | 2 | T007 | ADR 0006 accepted, repo renamed upstream, old URL redirects |
 | T010 | Card spec: schema, 120-700 token limit, metadata header, per-command tags, stable ids, x86_64 field, record rules | H | 3 | T001 | `dev/card-spec.md` with 3 worked cards |
 | T011 | Adapt validator to cards | M | 3 | T010 | passes examples, fails 5 seeded defects |
 | T012 | Index export tool: one JSONL record per card, context header, deterministic | M | 3 | T010 | rerun gives identical bytes |
@@ -142,4 +143,4 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 
 ## Totals
 
-106 tasks. Points: H 103 (31 tasks), M 160 (63 tasks), L 11 (9 tasks), human 4 (3 tasks).
+107 tasks. Points: H 105 (32 tasks), M 160 (63 tasks), L 11 (9 tasks), human 4 (3 tasks).

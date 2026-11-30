@@ -1,4 +1,4 @@
-# linux4AI
+# linux-support-magic-skills
 
 Advanced Linux debugging runbooks and [Agent Skills](https://agentskills.io) for **L3 engineers** on enterprise **RHEL, SLES and Debian/Ubuntu**, written so that small, locally hosted LLMs can follow them.
 
@@ -20,9 +20,9 @@ Each runbook covers one symptom, stays near 1,500 tokens, and gives every comman
 Install the skills into your agent tool:
 
 ```bash
-npx skills@latest add paolo-depa/linux4AI -a <agent>      # online
+npx skills@latest add paolo-depa/linux-support-magic-skills -a <agent>      # online
 scripts/install.sh --tool <tool> --scope user              # from a checkout
-scripts/install.sh --tool <tool> --from linux4ai-skills.tar.gz   # air-gapped
+scripts/install.sh --tool <tool> --from linux-support-magic-skills.tar.gz   # air-gapped
 ```
 
 Per-tool folders, explicit invocation syntax, local-model setups and the air-gapped procedure are in [docs/INSTALL.md](docs/INSTALL.md).

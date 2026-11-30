@@ -1,6 +1,6 @@
 # Security policy
 
-linux4AI contains runbooks that agents and engineers execute on production Linux systems. A wrong or unsafe command is a security and availability issue here.
+linux-support-magic-skills contains runbooks that agents and engineers execute on production Linux systems. A wrong or unsafe command is a security and availability issue here.
 
 ## Report privately
 
