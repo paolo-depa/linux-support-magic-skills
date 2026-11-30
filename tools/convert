@@ -47,6 +47,7 @@ AREA_TOPIC = {
     "memory": "kernel-log",    # memory evidence belongs with the kernel
 }
 CATEGORY_TOPIC = {
+    "systemd_diagnostics": "system-log",  # research category seen in 06_*
     "crash_dumps": "vmcore",   # research category seen in 05_*
     "crash_dump": "vmcore",
 }
@@ -77,6 +78,7 @@ ARTIFACT_BY_TOPIC = {
     "vmcore": ["vmcore", "vmlinux", "debuginfo"],
     "support-bundles": ["sosreport", "supportconfig"],
     "kernel-log": ["kernel-log"],
+    "system-log": ["kernel-log"],
     "process-core": ["core", "binary"],
     "binary-analysis": ["binary", "source"],
     "debug-artifacts": ["vmlinux", "debuginfo", "build"],

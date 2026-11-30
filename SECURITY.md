@@ -1,26 +1,26 @@
 # Security policy
 
-linux-support-magic-skills contains runbooks that agents and engineers execute on production Linux systems. A wrong or unsafe command is a security and availability issue here.
+linux-support-magic-skills contains commands that agents and engineers run on production Linux systems. A wrong or unsafe command is a security and availability issue here, and so is content that could make an agent act on attacker-controlled text.
 
 ## Report privately
 
-Use GitHub's private vulnerability reporting (Security tab, "Report a vulnerability") for:
+Open a private advisory at <https://github.com/paolo-depa/linux-support-magic-skills/security/advisories/new>, or contact the maintainer if you cannot. Do not open a public issue for a dangerous command.
 
-- a command or procedure that can cause data loss, an outage, privilege escalation or information disclosure and is presented as safe (for example a destructive step missing its `CONFIRM WITH HUMAN:` gate, or a wrong `risk` level);
-- prompt-injection paths: runbook or skill text that would cause an agent to follow instructions found in logs, dumps or command output;
-- a script in `scripts/` that mishandles paths, archives or permissions;
-- customer data accidentally committed to the repository.
+Please include the card id, the command or line, the family and release, and what happens when it runs.
 
-Expect an acknowledgment within a week. Fixes land as normal commits with the reason recorded in `AUDIT.md`.
+## What counts
 
-## Report publicly
+- A command presented as read-only that changes state, loses data or needs a reboot.
+- A step that can disconnect a remote host without a `CONFIRM WITH HUMAN:` warning.
+- A quoted log line or vendor message that would make an agent run something: log text is data, and a card that treats it as an instruction is a bug.
+- A skill that routes a user into a destructive action with no warning.
+- Customer data committed by mistake.
 
-Ordinary factual errors (wrong flag, wrong path, outdated release behavior) go to a normal issue with the runbook ID and a primary-source URL.
+## What does not
 
-## Supported versions
+- A command tagged `unverified` that turned out to be slightly different on one release. That is a normal bug: open an issue with a source.
+- A missing topic.
 
-Only the `main` branch is maintained.
+## Handling
 
-## What is not covered
-
-No claim here is a guarantee of correctness. Commands tagged `unverified` are explicitly unchecked, and no runbook is human-reviewed unless its front matter says `reviewed: true`.
+Dangerous content is fixed in the card first, then in the rules or the tool that should have caught it, and the correction is recorded in `dev/AUDIT.md`. Cards and skills are not removed from history; a card that must not be used is deprecated, keeping its id.

@@ -1,5 +1,5 @@
 name: Incorrect or outdated content
-description: A runbook command, claim, path or release difference is wrong
+description: A card command, message, path or release difference is wrong
 labels: ["accuracy"]
 body:
   - type: markdown
@@ -7,10 +7,10 @@ body:
       value: |
         Dangerous errors (a command presented as safe that can cause data loss or an outage) go through the Security tab, not here.
   - type: input
-    id: runbook
+    id: card
     attributes:
-      label: Runbook ID
-      placeholder: kdump-enable-verify
+      label: Card ID
+      placeholder: kernel-taint-flags-decode
     validations:
       required: true
   - type: dropdown

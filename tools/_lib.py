@@ -15,7 +15,7 @@ AREAS = [
     "storage", "network", "hardware", "cluster", "tracing",
 ]
 TOPICS = [
-    "vmcore", "kernel-log", "process-core",
+    "vmcore", "kernel-log", "system-log", "process-core",
     "binary-analysis", "debug-artifacts", "support-bundles",
 ]
 TYPES = ["concept", "howto", "reference", "pitfall", "decode"]

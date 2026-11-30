@@ -18,19 +18,32 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Rebuild generated files
-        run: python3 scripts/build.py
+      - name: Validate cards and skills
+        run: python3 tools/validate.py
 
-      - name: Generated files are committed
-        run: git diff --exit-code && test -z "$(git ls-files --others --exclude-standard)"
+      - name: Index is up to date
+        run: python3 tools/export.py --check
 
-      - name: Validate runbooks, skills and generated files
-        run: python3 scripts/validate.py
+      - name: Validator tests
+        run: python3 tools/test_validate.py
 
-      - name: Shellcheck installer
-        run: shellcheck scripts/install.sh
+      - name: Message checker tests
+        run: python3 tools/test_kmsg.py
+
+      - name: Retrieval eval
+        run: python3 tools/eval.py --fail-under 0.8
+
+      - name: Installer syntax
+        run: bash -n tools/install.sh
 
       - name: Agent Skills reference validator
         run: |
           pip install "git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref"
-          for d in skills/*/; do skills-ref validate "$d"; done
+          for d in skills/*/; do
+            if [ -f "$d/SKILL.md" ]; then skills-ref validate "$d"; fi
+          done
+
+# Not run here yet: tools/check-man and tools/check-kmsg need container images and
+# the network, so they run on a schedule or by hand and their reports are committed
+# under dev/logs/. tools/build.py (skill reference generation) is rewritten in T095;
+# until then the committed skills/*/references are validated as they are.

@@ -1,18 +1,18 @@
-name: Runbook or skill request
-description: Propose a missing symptom, runbook or skill
+name: Card or skill request
+description: Propose a missing card, symptom or skill
 labels: ["content"]
 body:
   - type: input
     id: symptom
     attributes:
       label: Symptom
-      description: The phrase an L3 engineer would search for.
+      description: The phrase or log line an L3 engineer would paste.
     validations:
       required: true
   - type: dropdown
     id: area
     attributes:
-      label: Area
+      label: Topic
       options: [collection, platform, boot, kernel, memory, storage, network, hardware, cluster, tracing]
     validations:
       required: true

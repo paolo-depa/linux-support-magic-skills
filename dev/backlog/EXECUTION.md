@@ -2,6 +2,12 @@
 
 Goal: fewest context loads and widest same-tier parallelism. A **run** is one session on one tier. Inside a run, **lanes** are parallel subagents on that same tier. A **wave** is a set of lanes that start together; the next wave waits for the previous one. Runs of different tiers may overlap in time only as separate sessions. Points per run come from `INDEX.md`.
 
+## Status (2026-11-30)
+
+Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014). G1, G2 and G7 approved; T171 postponed.
+Next in the critical path: M2 (T020-T023), then M3 (T095, T090), then H2 (T060, T079) as the pilot gate.
+Logs carry the per-task verdict; this section is a pointer, not the record.
+
 ## Runs
 
 | Run | Tier | Pts | Lanes and waves | Starts when | Gate after |
@@ -32,7 +38,7 @@ Goal: fewest context loads and widest same-tier parallelism. A **run** is one se
 | L4 | L | 1 | T067 (re-run validate, man-check, export, eval; report) | M10 done | G6 human spot-check (T068) and push (T080) |
 | L5 | L | 2 | T081 then T082 | G6 | |
 
-Totals check: L 11, M 193, H 136, human 6 (the table is checked by script against `INDEX.md`: every task appears once, in a run of its own tier).
+Totals: 129 tasks; L 11, M 193, H 136, human 6 (checked by script against `INDEX.md`: every task in exactly one run of its own tier).
 
 Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets (approved 2026-11-30); T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3, G4, G5 approvals; G6 spot-check, push, deletions.
 

@@ -1,19 +1,21 @@
 ## What changes
 
-<!-- Runbook IDs or skill names touched. One runbook per PR is easiest to review. -->
+<!-- Card ids or skill names touched. One card per PR is easiest to review. -->
 
 ## Checklist
 
 - [ ] Wording is original; no copied man page, vendor doc or kernel `Documentation/` text
-- [ ] Every command and claim cites a primary source in `sources:`
+- [ ] Every command is real and tagged (`man` or `unverified`); I did not set `lab` or `lab_record`
 - [ ] Rows cover `rhel`, `sles` and `debian` (or `all`, or `n/a: <reason>`), release differences checked
-- [ ] Verification tags are honest (`man` or `unverified`); I did not set `lab` or `reviewed`
-- [ ] Intrusive or disruptive steps sit behind `CONFIRM WITH HUMAN:` and `risk` matches
-- [ ] `python3 scripts/build.py` run and generated files committed
-- [ ] `python3 scripts/validate.py` reports 0 errors
-- [ ] No customer data (dumps, sosreports, hostnames, addresses)
+- [ ] Version differences are in `Pitfalls` or per-release rows, not stated as universal
+- [ ] Steps that change state sit behind `CONFIRM WITH HUMAN:` and `risk` matches
+- [ ] A quoted log message has a `tools/check-kmsg` report, or the reason it is not checkable
+- [ ] `python3 tools/validate.py` reports 0 errors
+- [ ] `python3 tools/export.py --check` is clean and `deck/index.jsonl` is committed
+- [ ] `python3 tools/test_validate.py` and `tools/test_kmsg.py` pass
+- [ ] No customer data (dumps, cores, sosreports, real logs, hostnames, addresses)
 
 ## Needs maintainer approval (ADR required)
 
 - [ ] Not applicable
-- [ ] Changes supported releases, license, copyright policy, template/schema, top-level folders, personas or skill set
+- [ ] Changes supported releases, license, copyright policy, card schema, topics, top-level folders, personas or the skill set

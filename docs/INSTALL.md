@@ -1,17 +1,17 @@
 # Installing the L3 skills
 
-Skills follow the [Agent Skills](https://agentskills.io/specification.md) format: a folder with `SKILL.md`, here with runbooks in `references/`. Facts below come from each tool's official docs (checked 2026-11-27); `UNCONFIRMED` marks what the docs did not settle. Prefer the tool's own docs if they disagree with this page.
+Skills follow the [Agent Skills](https://agentskills.io/specification.md) format: a folder with `SKILL.md`, here with cards in `references/`. Facts below come from each tool's official docs (checked 2026-11-27); `UNCONFIRMED` marks what the docs did not settle. Prefer the tool's own docs if they disagree with this page.
 
 ## Quick path
 
 | Situation | Command |
 | - | - |
 | Online, any tool | `npx skills@latest add <owner>/linux-support-magic-skills -a <agent>` (needs Node.js 22.20+; `--copy` if symlinks fail) |
-| Offline or air-gapped | `scripts/install.sh --tool <tool> --scope user --from linux-support-magic-skills.tar.gz` |
-| From a checkout | `scripts/install.sh --tool <tool> --scope project` |
+| Offline or air-gapped | `tools/install.sh --tool <tool> --scope user --from linux-support-magic-skills.tar.gz` |
+| From a checkout | `tools/install.sh --tool <tool> --scope project` |
 | Open WebUI | upload `dist/zips/<skill>.zip` in Workspace > Skills |
 
-`scripts/install.sh --list-tools` prints the supported tool names and target folders. It copies real files, replaces an existing copy of the same skill, and never uses symlinks. Build the archives with `scripts/build.py --dist dist`.
+`tools/install.sh --list-tools` prints the supported tool names and target folders. It copies real files, replaces an existing copy of the same skill, and never uses symlinks. Build the archives with `tools/build.py --dist dist`.
 
 `npx skills` sends anonymous telemetry; set `DISABLE_TELEMETRY=1` or `DO_NOT_TRACK=1` to disable it. Review skills before installing them.
 
@@ -70,13 +70,13 @@ Small models pick skills poorly on their own; name the skill.
 | Gemini CLI, Copilot, Cursor, Amp | local endpoint UNCONFIRMED | |
 | Ollama, LM Studio, llama.cpp alone | no skills loader | model servers only; pair with a client above |
 
-Context floor for this Library: 64k for agent harnesses, 32k for Open WebUI prompt injection (each skill body is about 1,000 tokens or less, each runbook about 1,500).
+Context floor: 64k for agent harnesses, 32k for Open WebUI prompt injection (each skill body is about 1,000 tokens or less; a card is 120 to 700).
 
 ## Air-gapped sites
 
-1. On a connected host: `scripts/build.py --dist dist`.
+1. On a connected host: `tools/build.py --dist dist`. (Until T095 rewrites the skill build for cards, this still steps over the old runbook tree; build the archive from a checkout that has it, or copy `skills/` by hand.)
 2. Move `dist/linux-support-magic-skills.tar.gz` (and `dist/zips/` for Open WebUI) inside.
-3. Run `tar -xzf linux-support-magic-skills.tar.gz`, then `linux-support-magic-skills/scripts/install.sh --tool <tool> --scope user --from linux-support-magic-skills.tar.gz`.
+3. Run `tar -xzf linux-support-magic-skills.tar.gz`, then `linux-support-magic-skills/tools/install.sh --tool <tool> --scope user --from linux-support-magic-skills.tar.gz`.
 
 ## Check the install
 
