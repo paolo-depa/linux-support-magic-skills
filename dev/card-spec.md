@@ -59,7 +59,7 @@ H1 equal to the title, then these H2 sections in this order. `Summary` and `Deta
 ## The index (T012)
 
 `deck/index.jsonl` holds one **record** per card, never split (cards are under 700 tokens), sorted by `id`, LF endings, no timestamps. Fields: `id`, `text`, `meta`, `tokens`, `hash`.
-- `text` is a context header line plus the body: `[<topic> | <type> | <families> | <releases> | <tools>] <title>`, a newline, then the body without front matter.
+- `text` is a context header line, a `Symptoms:` line, then the body: `[<topic> | <type> | <families> | <releases> | <tools>] <title>`, a newline, `Symptoms: <phrase>, <phrase>, ...` and a newline, then the body without front matter. The symptoms are in the text on purpose: a user pastes a log line, and the symptoms are the closest match to it. A card without symptoms has no `Symptoms:` line.
 - `meta` is the full front matter as a JSON object.
 - `tokens` uses the same estimate as the validator (characters divided by 3.5, rounded up).
 - `hash` is the SHA-256 of `text`. Rerunning without card changes must give byte-identical output.

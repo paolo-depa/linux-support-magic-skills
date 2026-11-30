@@ -60,7 +60,11 @@ def render_text(card, rel):
             header.append(value)
         else:
             header.append(render_items(value, field, rel))
-    return "[" + " | ".join(header) + "] " + card.fm["title"] + "\n" + strip_blank_lines(card.body)
+    symptoms = card.fm.get("symptoms")
+    lines = "[" + " | ".join(header) + "] " + card.fm["title"] + "\n"
+    if symptoms:
+        lines += "Symptoms: " + render_items(symptoms, "symptoms", rel) + "\n"
+    return lines + strip_blank_lines(card.body)
 
 
 def render():
