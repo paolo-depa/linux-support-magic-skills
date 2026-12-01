@@ -2,10 +2,11 @@
 
 Goal: fewest context loads and widest same-tier parallelism. A **run** is one session on one tier. Inside a run, **lanes** are parallel subagents on that same tier. A **wave** is a set of lanes that start together; the next wave waits for the previous one. Runs of different tiers may overlap in time only as separate sessions. Points per run come from `INDEX.md`.
 
-## Status (2026-11-30)
+## Status (2026-12-01)
 
-Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014), M2 (T020-T023, 13 cards), M3 (T095, T090). G1, G2 and G7 approved; T171 postponed.
-Next in the critical path: H2 (T060 review, then T079 pilot gate). Note for T060: the E2 cards were written at the high tier, so T060 cannot be a fair review by the same session; run it in a fresh session or use the human spot-check, and say so in the T079 report.
+Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014), M2 (T020-T023, 13 cards), M3 (T095, T090), H2 (T060, T079). G1, G2, G3 and G7 approved; T171 postponed.
+G3 approved 2026-12-01 with these decisions: (a) full review of every weaker-tier card until the E15 eval stop; (b) the skill skeleton is generated and the workflow written by hand; (c) E15 first. The review rule in `PROTOCOL.md` carries them.
+Next in the critical path: L-P0, M-P0 and H-P0, then H3-E15 and M4-E15, with H-S then M-S beside them; H4-E15 and H5-E15 and the E15 eval stop follow.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
 ## Runs
@@ -20,12 +21,21 @@ Logs carry the per-task verdict; this section is a pointer, not the record.
 | M2 | M | 11 | wave a: T020, T021, T022; wave b: T023 | M1 done | |
 | M3 | M | 5 | T095 then T090 | M2 and H1 done | |
 | H2 | H | 7 | T060 then T079 | M3, M1, H1 done | G3 pilot go or no-go |
-| H3 | H | 36 | wave a: T153, T156, T161, T162, T032, T034, T040, T043, T124; wave b: T035 | G3, G7, M1b done; wave b after M4 wave a | |
-| M4 | M | 49 | wave a: T154, T155, T157, T158, T159, T160, T030, T031, T033, T037, T041, T042, T044, T051, T052, T054; wave b: T036, T166 | G3, G7, M1b done | |
+| L-P0 | L | 2 | lanes: T174, T175 | G3 approved 2026-12-01 | |
+| M-P0 | M | 4 | lanes: T176, T178 | G3 approved 2026-12-01 | |
+| H-P0 | H | 2 | T177 | G3 approved 2026-12-01, T163 done | |
+| H3-E15 | H | 14 | lanes: T153, T156, T161, T162 | G3, G7, M1b and T177 done | |
+| M4-E15 | M | 21 | batch 1: T154, T155, T157, T158, T159; batch 2: T160, T166 | G3, G7, M1b and T177 done | |
+| H-S | H | 2 | T172 (skill skeleton design) | G3 approved 2026-12-01 | |
+| M-S | M | 3 | T173 (skill skeleton tool) | H-S done; may run beside H3-E15 | |
+| H3 | H | 22 | wave a: T032, T034, T040, T043, T124; wave b: T035 | G3, G7, M1b done; wave b after M4 wave a | |
+| M4 | M | 28 | wave a: T030, T031, T033, T037, T041, T042, T044, T051, T052, T054; wave b: T036 | G3, G7, M1b done | |
 | L3 | L | 3 | lanes: T050, T053 | G3 | |
-| H4 | H | 17 | lanes: T169, T061, T062, T063 (each starts with a `tools/check-man` run; T169 also uses the `tools/check-kmsg` report) | H3, M4, L3 done | |
+| H4-E15 | H | 5 | T169 (fresh-session lanes by topic group; uses the `tools/check-kmsg` report, needs T176 and T177) | H3-E15, M4-E15, T176 and T177 done | |
+| H4 | H | 12 | lanes: T061, T062, T063 (each starts with a `tools/check-man` run) | H3, M4, L3 done | |
 | M5 | M | 3 | T064 (E2-E5 questions) | H4 done | |
-| H5 | H | 7 | lanes: T065 (baseline run, misses, fix list), T167 (log-inspection evaluation at three levels) | M5 done, T166 done | G4 core checkpoint, including the log-eval report |
+| H5-E15 | H | 4 | T167 (log-inspection evaluation at three levels), after T169 | H4-E15 done, T165 and T166 done | E15 eval stop: human decides E3 |
+| H5 | H | 3 | lanes: T065 (baseline run, misses, fix list) | M5 done, T166 done | G4 core checkpoint, including the log-eval report |
 | M6 | M | 48 | wave a: T101, T103, T106, T120, T121, T122, T123, T130, T131, T132, T133, T140, T142; wave b: T102, T104, T105 | G4; wave b also needs T100 | |
 | H6 | H | 16 | lanes: T072, T073, T074, T075 | M6 done | |
 | M7 | M | 3 | T066 pass 1 (cards rejected in H4 and H6) | H4, H5, H6 done | |
@@ -38,13 +48,13 @@ Logs carry the per-task verdict; this section is a pointer, not the record.
 | L4 | L | 1 | T067 (re-run validate, man-check, export, eval; report) | M10 done | G6 human spot-check (T068) and push (T080) |
 | L5 | L | 2 | T081 then T082 | G6 | |
 
-Totals: 129 tasks; L 11, M 193, H 136, human 6 (checked by script against `INDEX.md`: every task in exactly one run of its own tier).
+Totals: 136 tasks; L 13, M 200, H 140, human 6, recounted from the `INDEX.md` rows by script. Every task of a tier sits in exactly one run of that tier, except T066 (pass 1 in M7, pass 2 in M10 by design) and the tasks no run row names: T001, T006, T010, T015, and the human tasks T100, T068, T080 and T171, which the Human steps line and the L4 gate carry.
 
-Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets (approved 2026-11-30); T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3, G4, G5 approvals; G6 spot-check, push, deletions.
+Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets (approved 2026-11-30); T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3 (approved 2026-12-01), G4, G5 approvals; the E15 eval stop after T167, where you decide on E3; G6 spot-check, push, deletions.
 
 ## Critical path
 
-G1 > L1 > M1 > M1b > M2 > M3 > H2 > G3 > H3/M4 > H4 > M5 > H5 > G4 > M6 > H6 > M7 > H7 > G5 > M8 > H8/M9 > H9 > M10 > L4 > G6. Overlap that saves wall time: H1 beside M1; M2 beside H1; M4, H3 and L3 together; H8 beside M9.
+G1 > L1 > M1 > M1b > M2 > M3 > H2 > G3 > L-P0, M-P0 and H-P0 > H3-E15 and M4-E15 > H4-E15 > H5-E15 > E15 eval stop > H3/M4 > L3 > H4 > M5 > H5 > G4 > M6 > H6 > M7 > H7 > G5 > M8 > H8/M9 > H9 > M10 > L4 > G6. Overlap that saves wall time: H1 beside M1; M2 beside H1; H-S then M-S beside H3-E15 and M4-E15; H3, M4 and L3 together; H4-E15 beside H4; H8 beside M9.
 
 ## Lane rules
 

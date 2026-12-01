@@ -6,11 +6,11 @@ Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`, `0005` (vocabulary) and `00
 
 | Epic | Name | Pts L / M / H |
 | - | - | - |
-| E0 | Repo restructure, naming, rules and skill-set decision | 4 / 0 / 15 |
-| E1 | Card format, tooling and man-check | 1 / 12 / 6 |
-| E14 | Cost control and pilot gate | 0 / 5 / 5 |
+| E0 | Repo restructure, naming, rules and skill-set decision | 6 / 0 / 15 |
+| E1 | Card format, tooling and man-check | 1 / 14 / 6 |
+| E14 | Cost control and pilot gate | 0 / 7 / 5 |
 | E2 | Kernel crash dumps (pilot) | 0 / 11 / 8 |
-| E15 | Log inspection (the daily work) | 0 / 33 / 31 |
+| E15 | Log inspection (the daily work) | 0 / 33 / 33 |
 | E3 | User-space cores and reverse engineering | 0 / 13 / 11 |
 | E4 | Debug-artifact building expertise (no artifacts committed) | 0 / 8 / 8 |
 | E5 | Evidence interpretation | 3 / 7 / 0 |
@@ -18,7 +18,7 @@ Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`, `0005` (vocabulary) and `00
 | E11 | Platform services and forensics | 0 / 22 / 3 |
 | E12 | Network, storage, NFS and cluster | 0 / 20 / 0 |
 | E13 | Hardware and vendor | 0 / 8 / 0 |
-| E9 | Skill map and skills over the cards | 0 / 17 / 2 |
+| E9 | Skill map and skills over the cards | 0 / 20 / 4 |
 | E6 | Verification | 1 / 9 / 45 |
 | E7 | Leftover research triage | 0 / 0 / 2 |
 | E8 | Close-out | 2 / 0 / 0 |
@@ -28,7 +28,7 @@ Optional input for H-heavy cards (T024 T025 T032 T034 T035 T040 T043 T124): huma
 
 ## Pilot and priority
 
-Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabulary rename (T007, T008) landed before the pilot cards were written, so no card task starts on the old names. T090 is exempt from needing T078. After the pilot, T079 is a stop/go gate: E3, E4, E5, E10-E13 and the E15 card tasks also need T079. After T079 run epics in this order: E15 (log inspection, the daily work), E3, E4, E5, then E10, E11, E12, E13 (E13 last); stop for an eval after E15 and E3. E15 is specified in `dev/log-inspection.md` and needs ADR 0007 approved first. Idea held for T079 to decide: sampled review of low-risk M cards and generated skill skeletons.
+Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabulary rename (T007, T008) landed before the pilot cards were written, so no card task starts on the old names. T090 is exempt from needing T078. After the pilot, T079 is a stop/go gate: E3, E4, E5, E10-E13 and the E15 card tasks also need T079. After T079 run epics in this order: E15 (log inspection, the daily work), E3, E4, E5, then E10, E11, E12, E13 (E13 last); stop for an eval after E15 and E3. E15 is specified in `dev/log-inspection.md` and needs ADR 0007 approved first. Idea held for T079: settled at G3 on 2026-12-01 as full review of every weaker-tier card until the E15 eval stop, then the human re-decides on sampling; the skill skeleton is generated and the workflow written by hand (T172, T173).
 
 ## Tasks
 
@@ -138,9 +138,16 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T166 | Fixtures: 20 synthetic incident logs with expectation files (5 noise-only, 5 multi-subsystem, 2 with injected instructions); lines verified by check-kmsg | M | 3 | T163 | fixtures pass the checker |
 | T167 | Evaluate log inspection at three levels, run triage on the fixtures with the small model, grade by rubric, write `dev/log-eval-report.md` | H | 4 | T165 T166 T153-T162 | targets met or a fix list logged |
 | T168 | New skill `log-triage` | M | 2 | T151 T078 | validates, `skills-ref` ok |
-| T169 | Review E15 cards (same scope as T060, plus the check-kmsg report) | H | 5 | T016 T163 T153-T162 | verdict per card logged |
+| T169 | Review E15 cards (same scope as T060, plus the check-kmsg report) | H | 5 | T016 T163 T153-T162 T176 T177 | verdict per card logged |
 | T170 | Review skill `log-triage` (same scope as T069) | H | 2 | T168 | verdict logged |
 | T171 | Human, optional and **postponed** (2026-11-30): list your 20 most frequent log lines or patterns; a few redacted real logs kept outside git | human | 2 | - | list saved in `dev/research/` |
+| T172 | Design `tools/skeleton`: what is generated into a skill's SKILL.md (front matter, the list of dealt cards, the standard rules lines for CONFIRM and unverified) and what stays by hand; rule that Gotchas point to card ids and never restate card facts; write `dev/skeleton.md` | H | 2 | T079 | design written, human reads |
+| T173 | Implement `tools/skeleton` and `tools/test_skeleton.py` from T172 | M | 3 | T172 | output validates, tests pass |
+| T174 | Remove the stale `reviewed: true` rule and two stale Gotchas from the kernel-hang-analysis and kernel-crash-analysis SKILL.md | L | 1 | T079 | no `reviewed:` text in any skill |
+| T175 | Correct two worked-example lines in `dev/card-spec.md` (one human-authorized edit) | L | 1 | T079 | two lines changed, validator unchanged |
+| T176 | `tools/check-man`: match subcommand flags only inside that subcommand's help; add `tools/test_man.py` | M | 2 | T016 | zypper search -s no longer confirmed, tests pass |
+| T177 | Extend `tools/kmsg-check/sources.txt` for the E15 message families and list the files for the human's `--fetch` | H | 2 | T163 | entries added, fetch list written, tests pass |
+| T178 | Update PROTOCOL.md (review decisions) and EXECUTION.md (E15 runs); register T172 to T178 | M | 2 | T079 | docs consistent, totals recounted |
 | T060 | Review E2 cards: facts, version traps, safety, commands the man-check could not confirm; log a verdict | H | 5 | T016 T020-T025 | verdict per card logged |
 | T061 | Review E3 cards (same scope as T060) | H | 5 | T016 T030-T037 | verdict per card logged |
 | T062 | Review E4 cards (same scope as T060) | H | 4 | T016 T040-T044 | verdict per card logged |
@@ -166,4 +173,4 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 
 ## Totals
 
-129 tasks. Points: H 136 (42 tasks), M 193 (74 tasks), L 11 (9 tasks), human 6 (4 tasks).
+136 tasks. Points: H 140 (44 tasks), M 200 (77 tasks), L 13 (11 tasks), human 6 (4 tasks).

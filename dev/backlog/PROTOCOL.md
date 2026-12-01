@@ -30,7 +30,7 @@ An L or M worker must write `BLOCKED_TOO_COMPLEX` instead of guessing when any o
 2. A needed fact is not in the listed inputs.
 3. Inputs conflict, or a version- or release-specific claim is uncertain.
 4. A step must be classified for risk (changes state, loses data, reboots).
-5. A card stays over its token limit after two trims.
+5. A card stays over its token limit after two trims. The cap stays at 700 and a long card is split at design time; a worker who would have to cut sourced content to fit stops here instead of cutting.
 6. The task needs files beyond its listed inputs.
 
 Escalation: a blocked task moves up one tier, with its log. Each tier gets at most two attempts. Nothing moves down.
@@ -41,9 +41,11 @@ Each task log records `cost: in=<tokens> out=<tokens>` (approximate, from the pr
 
 ## Review rule
 
-Every card and skill written by L or M is reviewed by H before it enters the deck. The reviewer approves, fixes or rejects, and writes the verdict (`approved`, `fixed`, `rejected`) to the task log. Only `approved` or `fixed` work is merged. Work from H is spot-checked by a human when asked.
+Every card and skill written by L or M is reviewed by H before it enters the deck. Until the E15 eval stop the strongest tier reviews every card written by a weaker tier, in a fresh session (a new subagent or session with no memory of the writing); the human then re-decides between full review and sampling. Cards written by the strongest tier also get an independent review by a fresh session with local tool evidence.
 
-Command tags: `man` (checked against the tool's man page or `--help` for that family), `unverified`, `lab` (human only). Review tasks use the man-check report and examine only commands it could not confirm.
+The reviewer approves, fixes or rejects, and writes the verdict (`approved`, `fixed`, `rejected`) to the task log. Only `approved` or `fixed` work is merged. The verdict and the merge are the same commit: a card enters the deck in the commit that follows its verdict, never before. A card rejected in review is removed from `deck/cards` and from the index until its rewrite is reviewed. Work from H is spot-checked by a human when asked.
+
+Command tags: `man` (checked against the tool's man page or `--help` for that family), `unverified`, `lab` (human only). The man-check report is a start, not the whole check: the reviewer also checks each command's meaning against the tool's own local help (for example `crash -h <cmd>`), not only its flags. Tag `man` only for a plain tool-and-flags row; a row that names a path, a `crash> ` session command or a subcommand stays `unverified` unless the tool confirmed that subcommand's own flags.
 
 ## Parallelism
 
@@ -61,4 +63,4 @@ T002 deletes only what T006 lists as not needed, plus `scripts/github-setup.sh` 
 
 ## Hard stops
 
-No deleting or moving outside a task's listed paths. No `lab` or `reviewed` markers set by any worker.
+No deleting or moving outside a task's listed paths. No `lab` or `reviewed` markers set by any worker. No task, worker or review does a remote action: no network, download, install, image pull or push. Network use is a human decision, recorded in the task log; the one decision so far is the human running `tools/check-kmsg --fetch` himself.
