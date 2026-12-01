@@ -295,3 +295,138 @@ Corrected claims found by the fresh-session review; sources marked "not re-run" 
 | Enterprise kernels know fewer bits than upstream | Cut as a general claim; now "distro kernels may add or drop flags; no supported release checked" | not checkable locally |
 | Bit 16 `X` set by the distributor | Table name is `AUX`; card says "auxiliary" and leaves the distributor meaning to vendor documentation | cached kernel/panic.c, `TAINT_AUX` (comment in panic.h not cached) |
 | `kernel-chktaint` lives under `tools/debugging`; some distros ship it in a kernel tools package | Cut. The script is not cached and no local file proves name, path, shell or packaging; row is `sh <CHKTAINT>`, unverified | `tools/man-check/packages.txt` says only "kernel source tree"; script not read |
+
+## T061 review of the E3 cards
+
+Corrected claims found by the fresh-session review; evidence is one host plus cached man texts; sources marked "not re-run" were not repeated.
+
+### Lane R1
+
+| Card | Old claim | Finding | Source |
+| - | - | - | - |
+| core-dump-gates-rlimit-and-core-pattern | pipe: "the handler may keep no file" | no source; core(5) says the dump goes to stdin instead of a file. Now "the kernel writes no file itself" | core(5) on host, "Piping core dumps to a program" |
+| core-dump-gates-rlimit-and-core-pattern | `ulimit -c` in bash (1024-byte blocks) | true in default mode; 512-byte blocks in POSIX mode | `bash --posix -c 'ulimit -c 1; grep core /proc/self/limits'` gave 512 bytes; `help ulimit` |
+| core-dump-gates-rlimit-and-core-pattern | default is `core` (plain) | core(5) says the default value is core; a host may hold another value; reworded | core(5), `cat /proc/sys/kernel/core_pattern` on host shows a pipe (host fact, not used in card) |
+| core-dump-gates-rlimit-and-core-pattern | `%C` present at v6.4, v6.8, v6.12; absent at v4.18 to v6.1; `%f` absent at v4.18 | derived only from core(5) "since" marks; the kernel cache has no fs/coredump.c. Reworded as "core(5) marks ... since" | find dev/cache/kmsg-check -name coredump.c: none |
+| core-dump-gates-rlimit-and-core-pattern | (missing) | added pitfall: `bash -c 'ulimit -c'` shows the new shell's limit, not the crashed process's | run: limits are per process (/proc/self/limits) |
+| core-dump-gates-rlimit-and-core-pattern | `suid_dumpable=2` line | cut for size; claim is in core(5) (since 3.6), not contradicted | core(5) |
+| core-file-not-written-checklist | a pipe "ignores RLIMIT_CORE only" | core(5) says only that RLIMIT_CORE is ignored for a pipe; whether RLIMIT_FSIZE applies to a pipe is not in core(5). Reworded, FSIZE-with-pipe "not checked" | core(5) "RLIMIT_CORE ... will be ignored if the system is configured to pipe" |
+| core-file-not-written-checklist | frames reading as invalid -> excluded mappings, not a damaged file | unsupported and universal; replaced with core(5)'s statement that RLIMIT_CORE is an upper limit on core size, plus excluded mappings | core(5) intro paragraph (soft RLIMIT_CORE places an upper limit on the core size) |
+| core-file-not-written-checklist | "Check them in order" | core(5) gives an unordered list; wording removed | core(5) |
+| core-file-not-written-checklist | "The list above ..." | card rule: no "above"; reworded | card-spec Rules |
+| coredumpctl-find-and-extract-a-core | coredumpctl extracts cores "even after the file is gone" | wrong for a `missing` entry or a file-only core: list/info keep metadata, dump/debug need the core. Reworded | coredumpctl(1) COREFILE values (`missing`: stored in a file since removed), systemd-coredump(8) |
+| coredumpctl-find-and-extract-a-core | COREFILE `-` = "no signal" | man page: `-` = not available (e.g. not terminated by a signal); reworded "not available" | coredumpctl(1) |
+| coredumpctl-find-and-extract-a-core | `debug` starts gdb (plain) | gdb is the default; --debugger= and $SYSTEMD_DEBUGGER change it | coredumpctl(1) debug, ENVIRONMENT |
+| coredumpctl-find-and-extract-a-core | (missing) which entry dump/debug take with several matches | man page: last; `--help`: first; unresolved, card states the conflict | coredumpctl(1) and `coredumpctl --help` on host, systemd 262 |
+| coredumpctl-find-and-extract-a-core | list columns without a version or the man-page name | header line printed by systemd 262 is `SIG`, man page says SIGNAL; labelled as systemd 262 | `coredumpctl list --no-pager` run on host |
+| coredumpctl-find-and-extract-a-core | CONFIRM line: path has free space | added that the core is an image of process memory (may hold secrets) | systemd-coredump(8) "an image of the memory contents of the process" |
+| gdb-open-a-core-and-read-the-crash-frame | rows `gdb -batch -ex "x/i $pc"` and `-ex "p $_siginfo"` (double quotes) | the shell empties `$pc` and `$_siginfo`: gdb printed `Argument required (starting display address).` and `The history is empty.`; single quotes give the instruction and the siginfo. Rows changed to single quotes, pitfall added | own test program /tmp/opencode/t061-R1/crash, gdb 17.2, core from `generate-core-file` |
+| gdb-open-a-core-and-read-the-crash-frame | `-iex "set debuginfod enabled off"` without version note | command exists in gdb 17.2 docs; the version where it appeared is not in local NEWS; card now says older gdb not checked | gdb.info (gdb 17.2) "set debuginfod enabled"; /usr/share/doc/packages/gdb/NEWS |
+| gdb-open-a-core-and-read-the-crash-frame | row `gdb -q <BIN> <CORE>` unverified | man (plain tool and flag) | dev/cache/man-check/{almalinux_10,debian_13,registry.suse.com_bci_bci-base_15.6}/gdb.help: `-q, --quiet, --silent` |
+| gdb-core-threads-and-frames | pitfall: a missing library can end a stack with `Backtrace stopped: frame did not save the PC` | reproduced with a shared library moved away (m2 test); a sysroot without libraries instead gave `??` at odd addresses ending at 0x0. Card now states both endings, one host | own programs, gdb 17.2, `-iex 'set sysroot <empty dir>'` and a moved libfoo.so |
+| gdb-core-threads-and-frames | `Target Id` is `LWP <TID>` | with libthread_db: `Thread 0x... (LWP n)`; without: `LWP n`. Reworded "shows" | same run, both forms seen |
+| gdb-core-threads-and-frames | `No frame at level 1.` -> gdb ended the backtrace at main | one cause stated as the rule; now: stack shorter, `bt` shows depth, main ends it unless past-main on | `help set backtrace past-main` in gdb 17.2; run: `frame 5` gave `No frame at level 5.` |
+| gdb-core-missing-libraries-and-sysroot | copies in a directory fix the problem only if the setting comes first | contradicted for `set solib-search-path` (worked as `-ex` after load) and for `set sysroot` (a later `bt` resolved; only the opening lines stayed `??`). Reworded: set before loading is the safe order | own libfoo test, gdb 17.2: `-ex 'set solib-search-path ...'` and `-ex 'set sysroot ...'` runs |
+| gdb-core-missing-libraries-and-sysroot | `set sysroot` given after the core was open loaded nothing | not reproduced; replaced by "the opening lines still showed ??; -iex avoids that" | same runs |
+| gdb-core-missing-libraries-and-sysroot | build-id debug file found only with -iex | reproduced (stripped exe: -iex resolved f and main, -ex left ?? frames) | own stripped-exe test, gdb 17.2 |
+| strace-output-line-formats | `(core dumped)` when a core was written | the kernel's WCOREDUMP flag; seen with `ulimit -c 0` and a pipe core_pattern, so no file is implied | own program under strace 7.3 with `ulimit -c 0`; core(5) (RLIMIT_CORE ignored for a pipe) |
+| strace-output-line-formats | pair `<unfinished ...>` and resumed lines by call name | with several processes the `[pid]` prefix must match as well | strace(1) example (`[pid 28772] select ... <unfinished ...>`), own run with -f |
+| strace-output-line-formats | line shapes changed across strace releases (no source) | tied to strace NEWS ("Changed error number output format" etc.); which shapes of this card changed not checked | /usr/share/doc/packages/strace/NEWS lines ~1054, 1246, 1438 |
+| strace-last-syscalls-before-a-crash | closing line `exited with 0` -> no crash in this run | wrong with -ff: the parent file ended `exited with 1` while the child file had `killed by SIGSEGV (core dumped)`. Now per process | own program, `strace -ff -o pre -tt -y ./st x`, strace 7.3 |
+| strace-last-syscalls-before-a-crash | Yama `ptrace_scope` "default 1" | ptrace(2) marks 1 as default only where Yama is configured; dropped the default | ptrace(2) on host, section /proc/sys/kernel/yama/ptrace_scope |
+| strace-last-syscalls-before-a-crash | failed openat as a lead | normal runs also show failures (ENOENT for /etc/ld.so.preload); hedge added | own strace run line 9 of the trace |
+| strace-last-syscalls-before-a-crash | CONFIRM line: capture writes files and slows the program | a capture also starts the program again; added | the command rows run `<PROG> <ARGS>` |
+| strace-last-syscalls-before-a-crash | row `strace -f -ff -o ...` | `-f` redundant: -ff = --follow-forks --output-separately; row now `strace -ff -o ...` (ran it) | strace(1) -ff text; own run |
+| strace-last-syscalls-before-a-crash | `-c` totals "one total under -f" | strace(1): "only aggregate totals for all traced processes are kept"; reworded | strace(1) -c |
+| core-file-not-written-checklist | rows `df -h <CORE_DIR>`, `df -i <CORE_DIR>` unverified | man (plain tool and flags) | cached df.help: `-h, --human-readable`, `-i, --inodes` in almalinux_10, debian_13, SLE BCI 15.6 |
+
+### Lane R2a
+
+| Old claim | Finding | Source |
+| - | - | - |
+| build-id-links: "A build-id is a note the linker writes" | the linker writes it only when asked; plain `ld -e main` wrote none here, `gcc` passed `--build-id` itself on this host | ld(1) host; own run |
+| build-id-links: "sha1 (default)" | sha1 is used when `--build-id` names no style | ld(1) host |
+| build-id-links: "tools read one per module from a core" | only `eu-unstrip -n --core` was run; claim narrowed to it | own run, eu-unstrip --help |
+| build-id-links: "if two files show one build-id -> one link made them" | md5/sha1/xx are only almost certainly unique; uuid and chosen ids prove nothing; now "derive from one link output" | ld(1) host |
+| build-id-links: debug file column `-` only | `.` means the file itself holds the debug data | eu-unstrip --help host |
+| build-id-links: CRC mismatch = "content differs from what the debug link recorded" | the debug link holds a CRC32 checksum of the debug file | gdb.info 17.2 "Separate Debug Files"; own run |
+| debuginfod-lookup: a server gets 90 s "to connect or start delivering" | server is skipped if it fails to connect or to deliver at least 100K within the timeout; defaults are generic and a client may override | debuginfod-find(1) elfutils 0.196, host |
+| debuginfod-lookup: failures remembered 600 s (plain statement) | control file `cache_miss_s` default 600, page calls it generic | debuginfod-find(1) host |
+| debuginfod-lookup: "nothing was sent" when URLS unset | only observed: message and exit 1; no server configured | own run |
+| debuginfod-lookup: sources sourceware.org/elfutils/Debuginfod.html | removed, page not opened (named only in gdb.info) | gdb.info 17.2 |
+| debuginfod-urls: gdb 17.2 reports `ask` by default | gdb.info: default `ask` for interactive sessions, `off` for non-interactive; a -batch run here printed `ask` (conflict stated) | gdb.info 17.2 "Debuginfod Settings"; own run |
+| debuginfod-urls: gdb queries servers (no build condition) | only a gdb built with libdebuginfod (`--with-debuginfod`) | gdb.info 17.2 Configure Options |
+| debuginfod-urls: readelf follows debug links by default and may query servers | default follows the binutils configure option; servers are contacted only in a build with debuginfod support; host readelf 2.47 has none (`-wE` unrecognised) although its man page documents it | readelf(1) host; own run |
+| debuginfod-urls: option listed "only on the AlmaLinux 10 image" | true for `--help`; the cached readelf man pages of Debian 13 and SLE BCI 15.6 also describe -wD/-wE | dev/cache/man-check/*/readelf.help and readelf.man |
+| debuginfod-urls: "NEWS 0.178: libdwfl tools may fall back to debuginfod" | NEWS says libdwfl "will try to use debuginfod when installed as fallback"; "tools" was an extrapolation; eu-unstrip untested | /usr/share/doc/packages/elfutils/NEWS |
+| debuginfod-urls: "Exporting it in a profile file makes every later call query" | advice without a source, cut | none |
+
+### Lane R2b
+
+| Old claim | Finding | Source |
+| - | - | - |
+| dwarf: "if the linked file is absent -> gdb found no symbols (host run)" | Imprecise. gdb prints `(No debugging symbols found in <file>)` when no debug file is found by link or build-id; names from `.symtab` remain after `--strip-debug`, only a full `strip` removes them (`Function "main" not defined`). Reworded to the printed message | own run, gdb 17.2, openSUSE Tumbleweed host |
+| dwarf: "its stripped copy had none" | Kept, split into `strip` and `strip --strip-debug` (both checked); added that `--only-keep-debug` leaves `<BIN>` unchanged | own run, objcopy 2.47, objcopy(1) |
+| elf-headers: "`DYN` with an `INTERP` segment is a PIE, `DYN` without one a shared library" | Wrong on the host: libc.so.6 is a shared object with an INTERP segment; a static-pie has no INTERP. Readelf labels a PIE `DYN (Position-Independent Executable file)` and the dynamic section has `FLAGS_1 Flags: PIE`. Card now says INTERP does not separate them and labels this a host run | own run, binutils 2.47, readelf -l/-d/-h on test binaries and /lib64/libc.so.6 |
+| elf-headers: "in a binary the `.note.gnu.build-id` note" | A binary has also `.note.gnu.property` and `.note.ABI-tag` (`NT_GNU_ABI_TAG`); added | own run, `readelf -n` |
+| elf-headers: "the `-n` help text differs ... the flag is the same" | The help texts differ (checked: "core notes" almalinux_10; "contents of note sections" debian_13, SLE BCI 15.6, host). "The flag is the same" is not shown by any local text; replaced by "effect of the older wording: not checked" | dev/cache/man-check/*/readelf.help |
+| symbols: "`addr2line -f -e <FILE> <ADDR>` gives function, file and line from debug info" | Function name also comes from `.symtab` without `-g` (printed `main`, line `??:?`); with `-g` `main` and `t.c:5`; fully stripped copy `??` and `??:0`. Card reworded | own run, binutils 2.47, addr2line on test binaries |
+| symbols: rows `nm -n`, `nm --defined-only`, `nm -C` | Merged into `nm -C -n --defined-only <FILE>` (size limit); run checked: `nm -C` shows `ns::A::f(int)`, `--defined-only` removes `U` entries, `-n` sorts by address | own run, nm 2.47, `nm --help`, nm(1) |
+
+### Lane R3
+
+| Old claim | Finding | Source |
+| - | - | - |
+| gdb at function entry showed the 7th argument at `x/gx $rsp+8` | true only at the first instruction (`break *<FUNC>`); after the prologue (`break <FUNC>`) it was `$rsp+16` | own run, gdb 17.2, objdump -d, gcc 16.2.1 -O0 |
+| `-O0` reuses the argument register; read `x/gx $rbp-0x18` | slots were -0x8/-0x10(%rbp) in the test; fault used rax/rdx; rdi/rsi unchanged there; offset depends on the listing | own run |
+| 7th argument at 16(%rbp) | `-O0` only; `-O1` read 8(%rsp) | own objdump |
+| function kept a value across calls pushed rbx | seen at `-O1`, not at `-O0` | own objdump |
+| rcx equalled rip and r11 was 0x206 after the call; neither holds its earlier value | rcx/r11 overwritten demonstrated on own run (kernel 7.3.5): rcx = next instruction address, r11 0x206 or 0x202 per run; syscall(2) only says other registers may be clobbered | own inline-asm test; man syscall(2) |
+| EBADF is 9 in errno(3) | errno(3) man page lists no numbers; replaced by observed errno 9 `Bad file descriptor` | own run, man errno(3) |
+| no memory operand means the instruction itself is the cause | false for a call through a NULL function pointer (pc 0, si_code 1, si_addr 0); `hlt` gave si_code 128, si_addr 0 | own runs, gdb 17.2 |
+| si_code 128 and si_addr 0 when the result is nonzero and non-canonical | also a misaligned `movaps` (canonical address) gave si_code 128 and si_addr 0; condition widened to "result not 0" | own run; /usr/include/asm-generic/siginfo.h (SI_KERNEL 0x80) |
+| si_code 1 means the instruction used an unmapped address | si_code 2 (permission) also matches the computed address (store into a string literal) | own run; siginfo.h |
+| a start inside an instruction: both tools printed `add %al,(%rax)` twice for the tail of a movq | not reproduced; start +2 gave a valid `movl $0x1,0x10(%rax)`, +4 gave `add %eax,(%rax)`; reworded to "plausibly wrong" | own run gdb 17.2, objdump 2.47 |
+| a wrong build of the binary gives a clean, wrong listing | gdb printed "core file may not match specified executable file."; objdump listing of other build included `(bad)` | own run |
+| info symbol gave `walk + 20` | own output `crash + 11 in section .text of <path>` | own run |
+| munmap_chunk(): invalid pointer after free() of a stack buffer | free of a stack buffer gave `double free or corruption (out)` (-O0, 4 contents), `free(): invalid size` (b+16, static), `free(): invalid pointer` (&int), `munmap_chunk(): invalid pointer` only at -O1 with uninitialised b | own runs, glibc 2.44 |
+| the line names the call that noticed the damage, normally later than the cause | softened to "can be later" | own runs |
+| free message means a write or second free came earlier | also a bad (offset) pointer | own runs |
+| Address line shown only as "N bytes inside a block ... alloc'd" | overflow reads print "N bytes after a block of size 64 alloc'd"; freed block "inside ... free'd"; added | own valgrind 3.27.1 runs |
+| --error-exitcode: ends run with that status when an error was seen | leak with --leak-check=full also gave status 9 (own run) | own run, valgrind --help |
+
+### Lane R4
+
+## pie-address-to-file-offset-in-a-core
+
+| Old claim | Finding | Source |
+| - | - | - |
+| if the first LOAD row has Offset 0 and VirtAddr 0 -> FADDR = IP - BASE; if the mapping of IP has a nonzero offset -> use both steps | A nonzero mapping Offset is normal for code (0x1000 seen) and IP - BASE still gave the right address. The formula needs the first LOAD VirtAddr added: a shared object with first VirtAddr 0x10000000 mapped at 0x10000000 gave IP = FADDR (subtracting BASE alone wrong). Card now: FADDR = IP - BASE + first LOAD VirtAddr (DYN) | own PIE core and own libhi.so core, gdb 17.2, readelf 2.47 (one host) |
+| seen BASE 0x564f3cde2000, IP 0x...3145 -> 0x1145; EXEC IP 0x401162 | not reproducible; replaced by own numbers 0x1135, EXEC IP 0x401142 | own runs |
+
+## stripped-binary-crash-without-symbols
+
+| Old claim | Finding | Source |
+| - | - | - |
+| A named frame in a stripped library is only its nearest exported name | Not what gdb did: a static function placed after exported lib_crash printed `?? ()`, not lib_crash. Now: a named frame under an `?? ()` frame is the caller | own libs3.so core, gdb 17.2 (one host) |
+| .dynsym survives: gdb named exported lib_crash and printed ?? for the hidden helper | kept, wording with own names (lib_go, static function after an exported one) | own libs.so/libs3.so cores |
+| gdb can look the file up from a .build-id tree; setting must come first | re-run: -iex gave named frame and line, -ex after load gave ?? () | own run, gdb 17.2 |
+
+## siginfo-si-code-names-and-values
+
+| Old claim | Finding | Source |
+| - | - | - |
+| A core keeps the siginfo of the fatal signal (NT_SIGINFO) | seen in gdb-made cores only; kernel-written core not checked; core(5) here has no NT_SIGINFO text | own cores; man core (host) |
+| SI_TKILL -6 (tgkill; seen from raise and abort) | raise re-run (-6), abort not re-run; sigaction(2) says "tkill(2) or tgkill(2)" | own run; sigaction(2) |
+| si_addr is the fault address for SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP | si_addr was 0 with si_code 128 (int3, GP fault, hlt); sigaction(2) BUGS: not always meaningful | own runs; sigaction(2) |
+| seen 0x3e800042cf0 = uid 1000 and pid 0x42cf0 | shape confirmed with own values (0x3e80004b63c for kill, 0x3e80004b649 raise, 0x3e80004b658 sigqueue; pid in the low 32 bits, uid high); `_kill` of the same record printed pid and uid; header union layout | own runs, gdb 17.2; asm-generic/siginfo.h (host) |
+| second gdb row and readelf row | removed for size (first row prints the whole record) | own run |
+
+## x86-fault-to-signal-and-si-code
+
+| Old claim | Finding | Source |
+| - | - | - |
+| SIGSEGV code 128 and addr 0 -> general protection fault; seen with pointer 0x0123456789abcdef | also seen with hlt (no pointer): added; hedge kept (128 host-seen only, signal.c not cached) | own runs gdb 17.2; traps.c at 7 tags; sigaction(2) BUGS |
+| SIGTRAP with 128 -> int3 (seen) | now only "seen for int3: addr 0, rip after it" | own run |
+| ILL_ILLOPN at all seven tags; ILL_ILLOPC from v6.1, extended-state path | confirmed by grep (0 hits v4.18 v5.14 v5.15; 1 hit v6.1 v6.4 v6.8 v6.12; v6.1 context -EPERM after xfd_enable_feature) | dev/cache/kmsg-check traps.c |
+| from source, not run: SEGV_PKUERR, BUS_MCEERR_AR, BUS_ADRALN | present in source at all seven tags; still not reproduced | dev/cache/kmsg-check fault.c, traps.c |
