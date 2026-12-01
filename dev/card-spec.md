@@ -109,7 +109,7 @@ After a kernel panic captured by kdump, the dump file is not always called `vmco
 ## Details
 - if the host is RHEL or SLES -> the dump is a file named `vmcore` inside a timestamped folder under `/var/crash`.
 - if the host is Debian or Ubuntu (package kdump-tools) -> the dump is `dump.<TS>` next to `dmesg.<TS>` inside `/var/crash/<TS>`; a file named `dump-incomplete` means the save did not finish.
-- if SLES 16 -> the folder also holds `dmesg` and a `README.txt` with kernel version and dump level.
+- if SLES -> the folder also holds `dmesg` and a `README.txt` (checked on SLES 15 SP6; SLES 16 not checked).
 
 ## Pitfalls
 - Tools that expect the name `vmcore` still accept a `dump.<TS>` file when given its path.
@@ -141,7 +141,7 @@ Before opening a vmcore, find which kernel produced it. The debug symbols must m
 
 ## Details
 - `<VMCORE>` is the path of the dump file.
-- if the release string equals the debuginfo package version -> the symbols match.
+- if the release string differs from `<KVER>` of the debug package -> the symbols do not match; an equal release alone does not prove the same build, so compare the build-id too.
 - if `--build-id` fails -> the crash build is older than 9.0.2 or the kernel is older than 5.9; compare release strings.
 
 ## Commands
