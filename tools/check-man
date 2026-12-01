@@ -520,6 +520,14 @@ def has_flag(flag, text):
     return False
 
 
+def subcommand_help(image, tool, subcommand):
+    """Return the cached `--help` text of one subcommand, or None."""
+    path = cache_dir(image.name) / f"{tool}.{subcommand}.help"
+    if not path.exists():
+        return None
+    return normalize(path.read_text(encoding="utf-8", errors="replace"))
+
+
 def docs_source(unit, man_text, help_text):
     """Say which document supplied the evidence for this unit."""
     if not man_text.strip():
@@ -543,6 +551,25 @@ def check_unit(image, unit):
                 "tool": unit.tool, "docs": "none", "result": "not-checkable", "missing": [],
                 "reason": f"no cached result for {unit.tool} in {image.name}"}
     docs = docs_source(unit, man_text, help_text)
+    if unit.subcommands:
+        # A subcommand's flags are documented in that subcommand's own help,
+        # never in the tool's global options; without that help nothing in the
+        # row can be confirmed.
+        bodies, absent = [], []
+        for word in unit.subcommands:
+            body = subcommand_help(image, unit.tool, word)
+            if body is None:
+                absent.append(word)
+            else:
+                bodies.append(body)
+        if absent:
+            return {"image": image.name, "proxy": image.proxy, "command": unit.command,
+                    "tool": unit.tool, "docs": docs, "result": "not-checkable",
+                    "missing": [],
+                    "reason": "; ".join(f"no cached help for {unit.tool} {word}"
+                                        for word in absent)}
+        text = "\n".join(bodies)
+        docs = "help-only"
     missing = [flag for flag in unit.flags if not has_flag(flag, text)]
     if missing:
         return {"image": image.name, "proxy": image.proxy, "command": unit.command,

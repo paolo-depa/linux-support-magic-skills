@@ -35,6 +35,7 @@ The report records the exact image and marks results from proxies as `proxy`. A 
    - `tool-missing`: not installable from the image's repositories.
    - `flag-missing` or `subcommand-missing`: names the missing token.
    - `not-checkable`: interactive sessions (`crash>`, `gdb`), kernel paths, sysctl keys, pipelines.
+   A row that names a subcommand is checked only against that subcommand's own help text, so a flag found only in the tool's global options is not enough and a missing subcommand help makes the row `not-checkable`.
 6. Propose `man` only when every needed image gives `confirmed`. Mixed results propose `unverified` plus a suggestion to split the row by family.
 
 ## Out of scope
