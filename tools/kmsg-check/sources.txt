@@ -34,3 +34,191 @@ device-mapper: | drivers/md/dm.c | device mapper message
 nvme nvme | drivers/nvme/host/core.c | NVMe controller message
 mpt3sas | drivers/scsi/mpt3sas/mpt3sas_scsih.c | SAS HBA message (in-tree driver)
 DMAR: | drivers/iommu/intel/iommu.c | IOMMU fault
+
+# ---- T177: families for epic E15 (log-line cards) ----
+# Every line below was written from memory of the kernel tree, NOT from a local
+# copy, so each note says "path not yet confirmed". After the first
+# `tools/check-kmsg --fetch`, a fetch error or an `absent` result on EVERY tag
+# for one of these lines means a wrong path or wording in this table (fix the
+# mapping), not a wrong card. Some files moved between the release bases
+# (v4.18 ... v6.12); a file missing at one tag only is a move, not an error:
+#   - x86 machine check: arch/x86/kernel/cpu/mcheck/mce.c at v4.18
+#   - Intel IOMMU: drivers/iommu/dmar.c at v4.18; AMD IOMMU: drivers/iommu/amd_iommu.c at v4.18
+#   - RCU stall text: kernel/rcu/tree.c at v4.18 (tree_stall.h appears later)
+#   - the existing DMAR: entry has the same move
+# Left out on purpose, so such lines stay not-checkable:
+#   - per-driver text with no single file ("Link is Up", "NIC Link is Up/Down",
+#     "Detected Hardware Unit Hang", HBA and NIC driver resets, vendor FC/iSCSI drivers)
+#   - text assembled at run time: the Oops header ("Oops: 0000 [#1] SMP" comes from
+#     die(str)), blk_update_request error names, "Modules linked in:", RIP and Code lines
+#   - the "[Hardware Error]:" prefix alone, "Mem-Info:" and "pages RAM" (file moved
+#     between bases)
+#   - systemd, journald, rsyslog, openssh, sudo, audit userspace: not kernel source
+
+# SCSI sense and sd errors
+Sense Key | drivers/scsi/constants.c | SCSI sense key line; path not yet confirmed
+Add. Sense: | drivers/scsi/constants.c | SCSI additional sense line; path not yet confirmed
+hostbyte= | drivers/scsi/constants.c | SCSI result line (host byte); path not yet confirmed
+CDB: | drivers/scsi/constants.c | SCSI command bytes line; path not yet confirmed
+tag# | drivers/scsi/scsi_logging.c | scmd_printk prefix with the block tag; path not yet confirmed
+Unhandled sense code | drivers/scsi/sd.c | sd completion path; path not yet confirmed
+Medium access timeout failure | drivers/scsi/sd.c | disk offlined after medium timeouts; path not yet confirmed
+Attached SCSI disk | drivers/scsi/sd.c | disk attach line; path not yet confirmed
+Synchronizing SCSI cache | drivers/scsi/sd.c | sd shutdown or remove line; path not yet confirmed
+Stopping disk | drivers/scsi/sd.c | sd shutdown line; path not yet confirmed
+timing out command, waited | drivers/scsi/scsi_lib.c | command retried until timeout; path not yet confirmed
+rejecting I/O to offline device | drivers/scsi/scsi_lib.c | I/O to an offlined SCSI device; path not yet confirmed
+Device offlined - not ready after error recovery | drivers/scsi/scsi_error.c | error handler offlines a device; path not yet confirmed
+alua: | drivers/scsi/device_handler/scsi_dh_alua.c | ALUA device handler prefix; path not yet confirmed
+rdac: | drivers/scsi/device_handler/scsi_dh_rdac.c | RDAC device handler prefix; path not yet confirmed
+
+# NVMe timeout and reset (PCIe transport; fabrics text is split over several files and left out)
+timeout, aborting | drivers/nvme/host/pci.c | NVMe command timeout, abort sent; path not yet confirmed
+timeout, reset controller | drivers/nvme/host/pci.c | NVMe command timeout, controller reset; path not yet confirmed
+timeout, completion polled | drivers/nvme/host/pci.c | NVMe timeout where the completion was found by polling; path not yet confirmed
+Abort status: | drivers/nvme/host/pci.c | NVMe abort result; path not yet confirmed
+controller is down; will reset | drivers/nvme/host/pci.c | NVMe controller down; path not yet confirmed
+Device not ready; aborting reset | drivers/nvme/host/pci.c | NVMe reset gave up; path not yet confirmed
+Removing after probe failure | drivers/nvme/host/pci.c | NVMe controller removed after failed reset; path not yet confirmed
+
+# ext4 beyond "EXT4-fs error"
+EXT4-fs warning | fs/ext4/super.c | ext4 warning prefix; path not yet confirmed
+EXT4-fs ( | fs/ext4/super.c | ext4_msg prefix with the device; path not yet confirmed
+Remounting filesystem read-only | fs/ext4/super.c | ext4 error behavior remount; path not yet confirmed
+Journal has aborted | fs/ext4/super.c | errno text in ext4 error lines; path not yet confirmed
+error count since last fsck | fs/ext4/super.c | daily error summary; path not yet confirmed
+first error time | fs/ext4/super.c | daily error summary; path not yet confirmed
+Aborting journal on device | fs/jbd2/journal.c | jbd2 abort line; path not yet confirmed
+Detected aborted journal | fs/ext4/ext4_jbd2.c | ext4 sees an aborted journal; path not yet confirmed
+Delayed block allocation failed | fs/ext4/inode.c | delayed allocation failure; path not yet confirmed
+unable to read itable block | fs/ext4/inode.c | inode table read failure; path not yet confirmed
+iget: checksum invalid | fs/ext4/inode.c | inode checksum failure; path not yet confirmed
+writing to inode | fs/ext4/page-io.c | ext4_end_bio write error warning; path not yet confirmed
+deleted inode referenced | fs/ext4/namei.c | directory points at a deleted inode; path not yet confirmed
+reading directory lblock | fs/ext4/namei.c | directory block read failure; path not yet confirmed
+
+# XFS shutdown and corruption
+Metadata corruption detected | fs/xfs/xfs_error.c | verifier failure; path not yet confirmed
+Metadata CRC error detected | fs/xfs/xfs_error.c | verifier failure (checksum); path not yet confirmed
+Unmount and run xfs_repair | fs/xfs/xfs_error.c | repair advice after corruption; path not yet confirmed
+Internal error xfs_ | fs/xfs/xfs_error.c | corruption error report (older wording has upper-case XFS_); path not yet confirmed
+force_shutdown( | fs/xfs/xfs_fsops.c | shutdown caller line (xfs_do_force_shutdown or xfs_force_shutdown); path not yet confirmed
+Shutting down filesystem | fs/xfs/xfs_fsops.c | shutdown reason line; path not yet confirmed
+Please unmount the filesystem | fs/xfs/xfs_fsops.c | shutdown advice; path not yet confirmed
+xfs_log_force: error | fs/xfs/xfs_log.c | log force failure; path not yet confirmed
+
+# Buffer I/O errors
+Buffer I/O error on dev | fs/buffer.c | buffer head read or write error; path not yet confirmed
+lost page write due to I/O error | fs/buffer.c | page write lost after an I/O error; path not yet confirmed
+
+# multipath and device-mapper (DM_MSG_PREFIX decides the file; longer than the generic device-mapper: entry)
+device-mapper: multipath: | drivers/md/dm-mpath.c | multipath target message; path not yet confirmed
+device-mapper: table: | drivers/md/dm-table.c | table load message; path not yet confirmed
+device-mapper: ioctl: | drivers/md/dm-ioctl.c | ioctl interface message; path not yet confirmed
+device-mapper: raid: | drivers/md/dm-raid.c | dm-raid message; path not yet confirmed
+device-mapper: thin: | drivers/md/dm-thin.c | thin provisioning message; path not yet confirmed
+device-mapper: crypt: | drivers/md/dm-crypt.c | dm-crypt message; path not yet confirmed
+device-mapper: verity: | drivers/md/dm-verity-target.c | dm-verity message; path not yet confirmed
+Failing path | drivers/md/dm-mpath.c | multipath path failure; path not yet confirmed
+Reinstating path | drivers/md/dm-mpath.c | multipath path restored; path not yet confirmed
+
+# bonding, bridge and link messages (per-NIC "Link is Up" is NOT mapped: see the header)
+link status definitely | drivers/net/bonding/bond_main.c | bond slave link state change; path not yet confirmed
+Enslaving | drivers/net/bonding/bond_main.c | bond slave added; path not yet confirmed
+Releasing backup interface | drivers/net/bonding/bond_main.c | bond slave removed; path not yet confirmed
+the new active one | drivers/net/bonding/bond_main.c | bond active slave change; path not yet confirmed
+ADDRCONF(NETDEV | net/ipv6/addrconf.c | IPv6 link ready or not ready; path not yet confirmed
+entered promiscuous mode | net/core/dev.c | promiscuous mode on; path not yet confirmed
+left promiscuous mode | net/core/dev.c | promiscuous mode off; path not yet confirmed
+entered forwarding state | net/bridge/br_stp.c | bridge port state; path not yet confirmed
+entered blocking state | net/bridge/br_stp.c | bridge port state; path not yet confirmed
+entered disabled state | net/bridge/br_stp.c | bridge port state; path not yet confirmed
+neighbor table overflow | net/core/neighbour.c | neighbour cache full; path not yet confirmed
+
+# TCP memory pressure
+consider tuning tcp_mem | include/net/tcp.h | tcp_check_oom inline helper (may be in net/ipv4/tcp.c); path not yet confirmed
+too many orphaned sockets | include/net/tcp.h | tcp_check_oom inline helper (may be in net/ipv4/tcp.c); path not yet confirmed
+time wait bucket table overflow | net/ipv4/tcp_minisocks.c | TIME_WAIT table full; path not yet confirmed
+
+# OOM variants, memory-cgroup kills, allocation failures
+Memory cgroup out of memory: Kill process | mm/oom_kill.c | cgroup kill line, older wording; path not yet confirmed
+Memory cgroup out of memory: Killed process | mm/oom_kill.c | cgroup kill line, newer wording; path not yet confirmed
+Out of memory: Kill process | mm/oom_kill.c | global kill line, older wording (v4.18); path not yet confirmed
+Memory cgroup out of memory | mm/memcontrol.c | cgroup OOM reason passed to the killer; path not yet confirmed
+Memory cgroup stats for | mm/memcontrol.c | cgroup OOM statistics header; path not yet confirmed
+memory: usage | mm/memcontrol.c | cgroup OOM usage and limit line; path not yet confirmed
+killed as a result of limit of | mm/memcontrol.c | cgroup OOM header, older wording; path not yet confirmed
+oom-kill:constraint= | mm/oom_kill.c | OOM summary line; path not yet confirmed
+invoked oom-killer | mm/oom_kill.c | OOM report header; path not yet confirmed
+Tasks state (memory values in pages) | mm/oom_kill.c | OOM task table header; path not yet confirmed
+Out of memory and no killable processes | mm/oom_kill.c | OOM panic; path not yet confirmed
+panic_on_oom is enabled | mm/oom_kill.c | OOM panic by sysctl; path not yet confirmed
+oom_reaper: | mm/oom_kill.c | OOM reaper result; path not yet confirmed
+page allocation failure | mm/page_alloc.c | allocation failure report; path not yet confirmed
+page allocation stalls for | mm/page_alloc.c | slow allocation report; path not yet confirmed
+
+# printk rate limit, dropped messages, sysrq, backtraces
+callbacks suppressed | lib/ratelimit.c | ratelimit helper line (the function name before it is a run-time word); path not yet confirmed
+printk messages dropped | kernel/printk/printk.c | console or log buffer overrun; path not yet confirmed
+Trigger a crash | drivers/tty/sysrq.c | sysrq c; path not yet confirmed
+Show Blocked State | drivers/tty/sysrq.c | sysrq w; path not yet confirmed
+Show backtrace of all active CPUs | drivers/tty/sysrq.c | sysrq l; path not yet confirmed
+Emergency Sync | drivers/tty/sysrq.c | sysrq s; path not yet confirmed
+Emergency Remount R/O | drivers/tty/sysrq.c | sysrq u; path not yet confirmed
+Manual OOM execution | drivers/tty/sysrq.c | sysrq f; path not yet confirmed
+Changing Loglevel | drivers/tty/sysrq.c | sysrq 0 to 9; path not yet confirmed
+This sysrq operation is disabled | drivers/tty/sysrq.c | sysrq masked by kernel.sysrq; path not yet confirmed
+Showing busy workqueues | kernel/workqueue.c | workqueue state dump; path not yet confirmed
+workqueue lockup | kernel/workqueue.c | workqueue watchdog; path not yet confirmed
+NMI backtrace for cpu | lib/nmi_backtrace.c | all-CPU backtrace; path not yet confirmed
+Sending NMI from CPU | lib/nmi_backtrace.c | all-CPU backtrace request; path not yet confirmed
+
+# panic, warning and taint lines (the Oops header itself is left out: see the header)
+Kernel panic - not syncing | kernel/panic.c | panic headline; path not yet confirmed
+Tainted: | kernel/panic.c | taint string in the CPU line; path not yet confirmed
+Not tainted | kernel/panic.c | taint string when clean; path not yet confirmed
+---[ end trace | kernel/panic.c | end marker (removed in newer kernels); path not yet confirmed
+WARNING: CPU: | kernel/panic.c | WARN report header; path not yet confirmed
+Rebooting in | kernel/panic.c | panic timeout countdown; path not yet confirmed
+Hardware name: | lib/dump_stack.c | machine line in the stack dump header; path not yet confirmed
+Kernel Offset: | arch/x86/kernel/setup.c | KASLR offset line on panic; path not yet confirmed
+Fatal exception | arch/x86/kernel/dumpstack.c | panic reason after an oops; path not yet confirmed
+BUG: kernel NULL pointer dereference | arch/x86/mm/fault.c | kernel page fault, newer wording; same file as the unable to handle entry; path not yet confirmed
+invalid opcode: | arch/x86/kernel/traps.c | invalid opcode trap; path not yet confirmed
+divide error: | arch/x86/kernel/traps.c | divide error trap; path not yet confirmed
+double fault | arch/x86/kernel/traps.c | double fault; path not yet confirmed
+Uhhuh. NMI received | arch/x86/kernel/nmi.c | unknown NMI; path not yet confirmed
+Dazed and confused | arch/x86/kernel/nmi.c | unknown NMI follow-up; path not yet confirmed
+NMI handler ( | arch/x86/kernel/nmi.c | NMI handler too slow; path not yet confirmed
+
+# audit backlog and audit text printed by the kernel
+audit_backlog | kernel/audit.c | audit queue over its limit; path not yet confirmed
+audit_lost= | kernel/audit.c | audit records lost; path not yet confirmed
+audit: type= | kernel/audit.c | audit record echoed to the console; path not yet confirmed
+
+# RCU, hung task, watchdog variants not listed above
+hung_task_timeout_secs | kernel/hung_task.c | hung task advice line; path not yet confirmed
+Future hung task reports are suppressed | kernel/hung_task.c | hung task warning budget used up; path not yet confirmed
+hung_task: blocked tasks | kernel/hung_task.c | panic on hung task; path not yet confirmed
+softlockup: hung tasks | kernel/watchdog.c | panic on soft lockup; path not yet confirmed
+Watchdog detected hard LOCKUP | kernel/watchdog_hld.c | hard lockup text lives in the perf-based detector, longer than the hard LOCKUP entry; path not yet confirmed
+self-detected stall on CPU | kernel/rcu/tree_stall.h | RCU stall, self-detected; path not yet confirmed
+detected stalls on CPUs/tasks | kernel/rcu/tree_stall.h | RCU stall, detected by another CPU; path not yet confirmed
+kthread starved for | kernel/rcu/tree_stall.h | RCU grace-period thread starved; path not yet confirmed
+expedited stalls | kernel/rcu/tree_exp.h | expedited RCU stall; path not yet confirmed
+
+# machine check, EDAC, PCIe AER, IOMMU (T051 later)
+Machine Check Exception | arch/x86/kernel/cpu/mce/core.c | x86 machine check report; path not yet confirmed
+Machine check events logged | arch/x86/kernel/cpu/mce/core.c | corrected events pending for mcelog; path not yet confirmed
+Uncorrected hardware memory error | arch/x86/kernel/cpu/mce/core.c | memory error in user space access; path not yet confirmed
+Memory failure: | mm/memory-failure.c | poisoned page handling; path not yet confirmed
+due to hardware memory corruption | mm/memory-failure.c | process killed for a poisoned page; path not yet confirmed
+EDAC MC | drivers/edac/edac_mc.c | EDAC memory controller message prefix; path not yet confirmed
+Hardware error from APEI Generic Hardware Error Source | drivers/acpi/apei/ghes.c | firmware-first error report; path not yet confirmed
+[Hardware Error]: event severity: | drivers/firmware/efi/cper.c | CPER severity line; path not yet confirmed
+PCIe Bus Error: severity= | drivers/pci/pcie/aer.c | AER report header; path not yet confirmed
+error status/mask= | drivers/pci/pcie/aer.c | AER status and mask line; path not yet confirmed
+containment event | drivers/pci/pcie/dpc.c | PCIe downstream port containment; path not yet confirmed
+handling fault status reg | drivers/iommu/intel/dmar.c | Intel IOMMU fault interrupt; path not yet confirmed
+Request device [ | drivers/iommu/intel/dmar.c | Intel IOMMU fault detail; path not yet confirmed
+IO_PAGE_FAULT | drivers/iommu/amd/iommu.c | AMD IOMMU page fault event; path not yet confirmed
