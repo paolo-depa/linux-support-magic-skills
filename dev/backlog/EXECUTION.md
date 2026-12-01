@@ -2,11 +2,12 @@
 
 Goal: fewest context loads and widest same-tier parallelism. A **run** is one session on one tier. Inside a run, **lanes** are parallel subagents on that same tier. A **wave** is a set of lanes that start together; the next wave waits for the previous one. Runs of different tiers may overlap in time only as separate sessions. Points per run come from `INDEX.md`.
 
-## Status (2026-12-01)
+## Status (2026-12-02)
 
 Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014), M2 (T020-T023, 13 cards), M3 (T095, T090), H2 (T060, T079). G1, G2, G3 and G7 approved; T171 postponed.
 G3 approved 2026-12-01 with these decisions: (a) full review of every weaker-tier card until the E15 eval stop; (b) the skill skeleton is generated and the workflow written by hand; (c) E15 first. The review rule in `PROTOCOL.md` carries them.
-Next in the critical path: L-P0, M-P0 and H-P0, then H3-E15 and M4-E15, with H-S then M-S beside them; H4-E15 and H5-E15 and the E15 eval stop follow.
+2026-12-02: E15 and E3 written, reviewed and committed; the workflow v2 tasks T190 to T196 are in progress.
+Next in the critical path: the workflow v2 runs W-v2a and W-v2b, then the two-pass review trial T193 on the next writing epic, with H-S then M-S beside them.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
 ## Runs
@@ -47,19 +48,22 @@ Logs carry the per-task verdict; this section is a pointer, not the record.
 | M10 | M | 0 | T066 pass 2 (fixes from H8 and H9) | H8, H9 done | |
 | L4 | L | 1 | T067 (re-run validate, man-check, export, eval; report) | M10 done | G6 human spot-check (T068) and push (T080) |
 | L5 | L | 2 | T081 then T082 | G6 | |
+| W-v2a | H + M | 10 | T190, T191 (H) and T194, T196 (M), in parallel as separate sessions per tier | G3; T165 done for T196 | |
+| W-v2b | M | 5 | lanes: T192, T195 | T191 done | |
+| H-2P | H | 3 | T193 two-pass review trial: an M-tier runner executes every command of a claims table on the fixture kit and logs the output, an H-tier reviewer judges only the disagreements | T192 and T194 done, and the next writing epic chosen | cost comparison with the single-pass reviews logged |
 
-Totals: 136 tasks; L 13, M 200, H 140, human 6, recounted from the `INDEX.md` rows by script. Every task of a tier sits in exactly one run of that tier, except T066 (pass 1 in M7, pass 2 in M10 by design) and the tasks no run row names: T001, T006, T010, T015, and the human tasks T100, T068, T080 and T171, which the Human steps line and the L4 gate carry.
+Totals: 143 tasks; L 13, M 211, H 147, human 6, recounted from the `INDEX.md` rows by script. Every task of a tier sits in exactly one run of that tier, except T066 (pass 1 in M7, pass 2 in M10 by design), W-v2a (a planned parallel group that holds H and M lanes which run as separate sessions per tier), and the tasks no run row names: T001, T006, T010, T015, and the human tasks T100, T068, T080 and T171, which the Human steps line and the L4 gate carry.
 
 Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets (approved 2026-11-30); T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3 (approved 2026-12-01), G4, G5 approvals; the E15 eval stop after T167, where you decide on E3; G6 spot-check, push, deletions.
 
 ## Critical path
 
-G1 > L1 > M1 > M1b > M2 > M3 > H2 > G3 > L-P0, M-P0 and H-P0 > H3-E15 and M4-E15 > H4-E15 > H5-E15 > E15 eval stop > H3/M4 > L3 > H4 > M5 > H5 > G4 > M6 > H6 > M7 > H7 > G5 > M8 > H8/M9 > H9 > M10 > L4 > G6. Overlap that saves wall time: H1 beside M1; M2 beside H1; H-S then M-S beside H3-E15 and M4-E15; H3, M4 and L3 together; H4-E15 beside H4; H8 beside M9.
+G1 > L1 > M1 > M1b > M2 > M3 > H2 > G3 > L-P0, M-P0 and H-P0 > H3-E15 and M4-E15 > H4-E15 > H5-E15 > E15 eval stop > H3/M4 > L3 > H4 > M5 > H5 > G4 > M6 > H6 > M7 > H7 > G5 > M8 > H8/M9 > H9 > M10 > L4 > G6, with E15 and E3 recorded complete on 2026-12-02. The workflow v2 runs W-v2a and W-v2b and the H-2P trial (T193) run beside the next writing epic. Overlap that saves wall time: H1 beside M1; M2 beside H1; H-S then M-S beside H3-E15 and M4-E15; W-v2a and W-v2b beside the next writing epic; H3, M4 and L3 together; H4-E15 beside H4; H8 beside M9.
 
 ## Lane rules
 
 1. A lane owns the files named in its task; no two lanes in a run write the same file. Cards go to `deck/cards/<topic>/<id>.md`, the index to `deck/index.jsonl`.
-2. No lane commits. The run's closing step (one L-tier session or the run owner) runs `tools/validate`, `tools/export` and commits once per task with the task id.
+2. No lane commits. The run's closing step (one L-tier session or the run owner) runs `tools/validate.py`, `tools/export.py` and commits once per task with the task id.
 3. Cap parallelism at 5 lanes per batch if the provider rate-limits; M4, M6 and M8 simply run in batches.
 4. Every lane starts from `tools/task <id>` output (available after T019). Before that, the prompt is the task row, `PROTOCOL.md` and `card-spec.md`.
 5. Every lane ends with one STATUS line and a cost line in `dev/logs/<id>.md`.
@@ -70,7 +74,7 @@ Lanes that end `BLOCKED_TOO_COMPLEX` in an L or M run are collected by the run o
 
 ## Start prompt for any lane
 
-"You are a <tier> worker. Read `AGENTS.md`, `dev/backlog/PROTOCOL.md`, `dev/card-spec.md` and the output of `tools/task <ID>`. Do only that task. Finish with exactly one STATUS line and a cost line in `dev/logs/<ID>.md`. If any trigger in PROTOCOL applies, write BLOCKED_TOO_COMPLEX instead of guessing."
+"You are a <tier> worker. Read `dev/worker-brief.md`, the matching template under `dev/backlog/templates/`, and the output of `tools/task <ID>`. Do only that task. Finish with exactly one STATUS line and a cost line in `dev/logs/<ID>.md`. If any trigger in `PROTOCOL.md` applies, write BLOCKED_TOO_COMPLEX instead of guessing."
 
 ## Handoff line
 

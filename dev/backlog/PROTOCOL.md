@@ -35,27 +35,47 @@ An L or M worker must write `BLOCKED_TOO_COMPLEX` instead of guessing when any o
 
 Escalation: a blocked task moves up one tier, with its log. Each tier gets at most two attempts. Nothing moves down.
 
+## Worker prompts
+
+A worker reads `dev/worker-brief.md` and the matching template under `dev/backlog/templates/` (`writer.md`, `reviewer.md`, `survey.md`, `commit.md`) instead of receiving the rules pasted into its prompt. The dispatcher adds only the task-specific lines: task id, lane, goal, files it may change, fact sources and acceptance. Do not restate this file in a prompt.
+
+## Card definition of done
+
+A card is done when it has two retrieval questions in `deck/eval/questions.jsonl`, reviewed in the same review as the card: one prose question and, for a card about log lines, one log-class question. Paraphrase the question text; never copy the card title.
+
 ## Cost log
 
-Each task log records `cost: in=<tokens> out=<tokens>` (approximate, from the provider's usage view) and the tier that ran it. T079 reads these to compare tiers and decide the review policy.
+Each task log records `cost: in=<tokens> out=<tokens>` (approximate, from the provider's usage view) and the tier that ran it. T079 reads these to compare tiers and decide the review policy. Record the provider's usage figure when a human supplies it; otherwise write an estimate and mark it as one (`(estimate)`).
 
 ## Review rule
 
 Every card and skill written by L or M is reviewed by H before it enters the deck. Until the E15 eval stop the strongest tier reviews every card written by a weaker tier, in a fresh session (a new subagent or session with no memory of the writing); the human then re-decides between full review and sampling. Cards written by the strongest tier also get an independent review by a fresh session with local tool evidence.
 
-The reviewer approves, fixes or rejects, and writes the verdict (`approved`, `fixed`, `rejected`) to the task log. Only `approved` or `fixed` work is merged. The verdict and the merge are the same commit: a card enters the deck in the commit that follows its verdict, never before. A card rejected in review is removed from `deck/cards` and from the index until its rewrite is reviewed. Work from H is spot-checked by a human when asked.
+The reviewer approves, fixes or rejects, and writes the verdict (`approved`, `fixed`, `rejected`) to the task log. Only `approved` or `fixed` work is merged. In practice the verdict and the merge are separate commits, so the rule is: a card enters the deck only in a commit that follows the commit of its verdict, never before. The verdict commit comes first, then the card commits, then the index. A card rejected in review is removed from `deck/cards` and from the index until its rewrite is reviewed. Work from H is spot-checked by a human when asked.
 
 Command tags: `man` (checked against the tool's man page or `--help` for that family), `unverified`, `lab` (human only). The man-check report is a start, not the whole check: the reviewer also checks each command's meaning against the tool's own local help (for example `crash -h <cmd>`), not only its flags. Tag `man` only for a plain tool-and-flags row; a row that names a path, a `crash> ` session command or a subcommand stays `unverified` unless the tool confirmed that subcommand's own flags.
+
+## Retrieval eval
+
+After an epic's cards are added, `tools/eval.py` must not fall below the previous per-topic recall; a drop needs a reason logged in the task log.
 
 ## Parallelism
 
 - Run tasks of the same tier in parallel; a tier lane shares one provider.
 - Run different tiers in parallel only as separate subagent sessions on that tier's provider. Otherwise run them in sequence.
 - A task never edits files owned by another task in the same wave. No task commits generated files; the epic's integrate task does.
+- At most two high-tier lanes at once: the provider's token-per-minute quota returned repeated 429 errors in the pilot.
+- Keep a fresh reviewer's reading list short: the brief and the cards under review, nothing earlier.
+- Pipeline: review a finished writer group while medium writers continue.
+- After a quota stop, resume a session once; if it stops again, split the run into smaller lanes.
+
+## Standing approval
+
+One epic plan, approved once by a human, covers that epic's tasks. The approval carries explicit stop conditions; a worker stops and asks when any holds: a failed check, an unexpected file in the change set, an `ESCALATE`, a `BLOCKED`, any remote action, or a new human-only decision. The plan must name every remote action it needs; an unnamed one is not covered.
 
 ## Commits
 
-One commit per task, message starts with the task id. Push only on a human's request.
+One commit per task, message starts with the task id. Push only on a human's request. The mechanical steps - merging lane logs and audit tables, staging, committing - move to `tools/taskcommit` once T192 is done. Until then a commit worker uses `dev/backlog/templates/commit.md`.
 
 ## Deletions
 

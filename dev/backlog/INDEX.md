@@ -8,9 +8,9 @@ Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`, `0005` (vocabulary) and `00
 | - | - | - |
 | E0 | Repo restructure, naming, rules and skill-set decision | 6 / 0 / 15 |
 | E1 | Card format, tooling and man-check | 1 / 14 / 6 |
-| E14 | Cost control and pilot gate | 0 / 7 / 5 |
+| E14 | Cost control and pilot gate | 0 / 15 / 12 |
 | E2 | Kernel crash dumps (pilot) | 0 / 11 / 8 |
-| E15 | Log inspection (the daily work) | 0 / 33 / 33 |
+| E15 | Log inspection (the daily work) | 0 / 36 / 33 |
 | E3 | User-space cores and reverse engineering | 0 / 13 / 11 |
 | E4 | Debug-artifact building expertise (no artifacts committed) | 0 / 8 / 8 |
 | E5 | Evidence interpretation | 3 / 7 / 0 |
@@ -170,7 +170,14 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T080 | Push; set repo description and topics with `gh` (one-off, no script kept) | human | 1 | T067 | remote updated |
 | T081 | Remove `dev/research` after the port, with a human's yes | L | 1 | T080 | folder gone |
 | T082 | Remove `runbooks/` once all cards are approved, with a human's yes | L | 1 | T067 | folder gone, no card or skill references it |
+| T190 | Worker brief and four prompt templates (`dev/worker-brief.md`, `dev/backlog/templates/`) | H | 2 | T079 | files written, human reads |
+| T191 | Design of `tools/taskcommit` (`dev/taskcommit.md`) | H | 2 | T079 | design written, human reads |
+| T192 | Implement `tools/taskcommit` and `tools/test_taskcommit.py` | M | 3 | T191 | tests pass on temporary repositories |
+| T193 | Two-pass review trial: an M runner executes the claims table of an epic on the fixture kit, an H reviewer judges the disagreements; compare cost with the single-pass reviews | H | 3 | T192 T194 and the next card epic | cost comparison logged |
+| T194 | Fixture kit `tools/fixtures/` for tiny test programs and cores | M | 3 | T079 | kit builds on a host with gcc, tests pass |
+| T195 | Update `PROTOCOL.md` and `EXECUTION.md`, register T190 to T196, add `dev/decisions.md` | M | 2 | T190 T191 | docs consistent, totals recounted |
+| T196 | Retrieval questions for every card without one (E15, E3 and pilot cards) and a recall report | M | 3 | T165 | questions validate, recall reported per topic and class |
 
 ## Totals
 
-136 tasks. Points: H 140 (44 tasks), M 200 (77 tasks), L 13 (11 tasks), human 6 (4 tasks).
+143 tasks. Points: H 147 (47 tasks), M 211 (81 tasks), L 13 (11 tasks), human 6 (4 tasks).
