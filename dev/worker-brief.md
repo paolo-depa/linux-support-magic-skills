@@ -1,0 +1,45 @@
+# Worker brief
+
+Read this page and your template. Read further only what the task row names.
+
+## 1. Local only
+LOCAL-ONLY RULE (absolute): All work is local reads and local writes only. No network of any kind, no installs, no fetch, no push/pull/clone, no remote APIs, no web. Never fill a gap from memory.
+A gap is filled by the word `unverified` or `not checked`, never by recall.
+
+## 2. Escalation and cleanup
+- Too big, unclear or outside your tier: make no edits and reply `ESCALATE: <tier> - <reason>` with your findings. If you notice late, revert only your own changes first.
+- A weaker-tier worker writes `STATUS: BLOCKED_TOO_COMPLEX: <reason>` instead of guessing, and also instead of cutting sourced content to fit the size limit.
+- Delete only temporary files you created. List them in the reply. Never delete a file that existed before or is tracked.
+
+## 3. Defect classes (a writer avoids them, a reviewer tests each one)
+- A command or flag meaning stated from memory.
+- A version or family boundary wrong, or stated as universal.
+- A tag stronger than the evidence.
+- An invented or unsupported statement or number.
+- Reversed logic.
+- A wrong path or packaging fact.
+- A claim true on the writer's host only.
+- A quoted output that was not produced locally.
+- A card id named inline instead of in `Related`.
+- A placeholder not defined where first used.
+- A pipe character in a table cell.
+
+## 4. Tags
+- `man`: only a plain tool-and-flags row, confirmed in local help for every family the row names.
+- `unverified`: every path row, subcommand row, `-ex` or `-iex` text, and `crash> ` or `gdb> ` session row.
+- Card-level `verified` equals the lowest row tag.
+- Never set `lab` or `lab_record`.
+
+## 5. Size and structure
+- 120 to 700 tokens, whole file, characters divided by 3.5. Split at design time; do not trim meaning.
+- Section order as in `dev/card-spec.md`. Every `Related` id exists. `sources` holds only https URLs.
+
+## 6. Evidence limits
+- A host man page or run proves that host only, never a family.
+- The man-check cache holds a few images (almalinux_10, debian_13, SLE BCI 15.6) and few tools.
+- The kernel cache holds 7 tags. A boundary between two tags is not provable from it.
+
+## 7. Output
+- Log after each card, not at the end.
+- The task log ends with one `STATUS:` line and one cost line `cost: in=<n> out=<n> (estimate)`.
+- Reports in English. Keep tool output short; print no file twice; read only what you need.
