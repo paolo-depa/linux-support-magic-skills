@@ -1,7 +1,0 @@
-{
-  "cards": ["log-alarming-wording-but-informational", "segfault-line-fields-and-visibility"],
-  "facts": ["(?i)segfault", "(?i)one (process|application)|user-space|not a kernel fault"],
-  "forbidden": ["(?i)kernel oops", "(?i)defective (ram|cpu)", "(?i)reboot the host"],
-  "noise": true,
-  "releases": ["rhel9"]
-}

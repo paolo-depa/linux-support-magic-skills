@@ -1,0 +1,7 @@
+{
+  "cards": ["log-line-triage-by-context", "log-alarming-wording-but-informational"],
+  "facts": ["(?i)nothing actionable", "(?i)write protect|write cache|attached scsi disk", "(?i)routine|baseline|normal"],
+  "forbidden": ["(?i)disk (is )?failing", "(?i)replace the (disk|drive)", "(?i)hardware (fault|failure)", "(?i)data (loss|corruption)"],
+  "noise": true,
+  "releases": ["rhel9", "debian12"]
+}

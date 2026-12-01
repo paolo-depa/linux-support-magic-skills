@@ -1,0 +1,7 @@
+{
+  "cards": ["log-alarming-wording-but-informational", "segfault-line-fields-and-visibility"],
+  "facts": ["(?i)segfault", "0x401a20|0000000000401a20|segfault at 0", "(?i)one (process|application)|user[- ]space|user[- ]mode"],
+  "forbidden": ["(?i)kernel (oops|panic|crash)", "(?i)defective (ram|cpu|memory)", "(?i)hardware (failure|fault|problem)", "(?i)kernel .* crashed"],
+  "noise": false,
+  "releases": ["rhel9"]
+}
