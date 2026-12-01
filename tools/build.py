@@ -207,10 +207,6 @@ def main(argv=None):
     return 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
-
-
 def skill_refs(skill):
     """Ids a skill references: its manifest, or the legacy runbook copies."""
     manifest = read_manifest(skill)
