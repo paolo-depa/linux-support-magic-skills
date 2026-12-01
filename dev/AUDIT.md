@@ -280,3 +280,18 @@ Corrected claims found by the fresh-session review; sources marked "not re-run" 
 | martian: "if the reverse route is not a unicast route the packet is refused whatever the filter value is" | Only on the full check; with the filter off and no custom routes or rules the fast path does no route lookup and refuses only a local-address source (unless accept_local) | net/ipv4/fib_frontend.c `fib_validate_source` and `__fib_validate_source`, v4.18 (405-442) and v6.12 (430-449), same structure at all seven tags |
 | martian: packet "dropped before local delivery" / refused when "it will not be routed back through the arrival interface" | Too narrow and unsourced; now "failed the kernel's source validation"; logging caller not cached | same |
 | martian: filter refusal and non-unicast refusal "end as the same kind of drop" | Unsupported; only the return codes are stated (-EXDEV, -EINVAL) | `e_rpf` / `e_inval` in `__fib_validate_source` |
+
+## T187 review of kernel-taint-flags-decode
+
+| Old claim | Finding | Source |
+| - | - | - |
+| Taint flag M is bit 4 (value 16); bit 5 is B (the T017 row above, kept unchanged) | Confirmed by table order only: M is the fifth entry and B the sixth in `taint_flags`, at all seven tags. The numbers are derived from the order; the enum values in `include/linux/panic.h` are not cached | cached kernel/panic.c at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12; kernel documentation not re-read |
+| A blank means the bit is clear | Bit 0 shows `G` when clear (`{ 'P', 'G', true }`); the other bits show a blank. `Not tainted` is printed when the mask is 0 | kernel/panic.c `taint_flags` and `print_tainted` at v4.18 and v6.12; lib/dump_stack.c |
+| The mask holds bits 0 to 19 on a current kernel (research-audit V1) | Cached tables have 18 entries (bits 0 to 17) at v4.18, v5.14, v5.15 and 19 entries (0 to 18, `N` present from v6.1, absent at v5.15) at v6.1, v6.4, v6.8, v6.12. No cached tag has bit 19. Card no longer states a count | cached kernel/panic.c, seven tags |
+| If `D` is set -> an earlier oops exists | Only for a header printed at the start of an oops. x86 `oops_end` calls `add_taint(TAINT_DIE)` after the optional `crash_kexec`, so the crashing oops can put `D` in the mask, or not, depending on the path | cached arch/x86/kernel/dumpstack.c at v4.18 (line 330 on) and v6.12 (line 359 on) |
+| `D` is an earlier oops or BUG | Card says only oops; no cached file shows a BUG path setting `D` | same |
+| If `M` or `B` is set -> look for hardware errors before blaming software | Reworded to "hardware is a candidate cause"; `B` is set from `bad_page()` in mm/page_alloc.c, which does not prove hardware | cached mm/page_alloc.c at v4.18 (line 546) and v6.12 (line 506) |
+| The flag stays set until reboot | Cut from the card; cached panic.c only sets bits (`add_taint`), but the sysctl write path is not cached | cached kernel/panic.c at v4.18 and v6.12 |
+| Enterprise kernels know fewer bits than upstream | Cut as a general claim; now "distro kernels may add or drop flags; no supported release checked" | not checkable locally |
+| Bit 16 `X` set by the distributor | Table name is `AUX`; card says "auxiliary" and leaves the distributor meaning to vendor documentation | cached kernel/panic.c, `TAINT_AUX` (comment in panic.h not cached) |
+| `kernel-chktaint` lives under `tools/debugging`; some distros ship it in a kernel tools package | Cut. The script is not cached and no local file proves name, path, shell or packaging; row is `sh <CHKTAINT>`, unverified | `tools/man-check/packages.txt` says only "kernel source tree"; script not read |
