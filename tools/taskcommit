@@ -1,0 +1,968 @@
+#!/usr/bin/env python3
+"""Merge lane logs and audit tables, run the checks, make one commit per task.
+
+Design: dev/taskcommit.md. It replaces the language-model commit workers.
+A dry run is the default: every action is printed and nothing is written.
+`--apply` writes the merges, runs the check chain, commits each entry in
+manifest order and only then deletes the lane files that live inside the
+repository. It never pushes and never runs a git subcommand outside a small
+whitelist.
+
+Usage:
+  tools/taskcommit MANIFEST              print every planned action, change nothing
+  tools/taskcommit MANIFEST --apply      write, check, commit, delete lane files
+  tools/taskcommit MANIFEST --root DIR   work on another repository (tests)
+
+Exit codes: 0 done or a clean dry run; 1 refusal; 2 manifest or usage error;
+3 a check failed; 4 a git command failed. Standard library only.
+"""
+
+import argparse
+import fnmatch
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# Git runs through this whitelist; a forbidden argument is never passed.
+GIT_ALLOWED = ("status", "diff", "add", "commit", "rev-parse", "ls-files", "log")
+GIT_FORBIDDEN = {
+    "--no-verify", "--amend", "--all", "--include-untracked", "--no-all",
+    "-a", "-A", "-u", "-n",
+}
+
+TOP_KEYS = ("batch", "protected-file", "pre-staged")
+ENTRY_KEYS = {
+    "subject", "body", "path", "log", "verdict-log", "allow-status",
+    "allow-protected", "merge-logs", "log-title", "log-intro", "log-lane",
+    "log-status", "log-cost", "merge-audit", "audit-heading", "audit-sentence",
+    "audit-lane", "generated",
+}
+FLAGS = {"merge-logs", "merge-audit", "generated", "allow-status"}
+
+AUDIT_OUTPUT = "dev/AUDIT.md"
+GENERATED_PATH = "deck/index.jsonl"
+GENERATED_RE = re.compile(r"^skills/[^/]+/references/.+$")
+DEBUG_GLOBS = ("vmcore*", "vmlinux*", "core", "core.*", "*.debug")
+STATUS_PREFIX = "STATUS: "
+COST_PREFIX = "cost: "
+STATUS_DONE = "STATUS: DONE"
+
+CHECK_FILES = ("tools/export.py", "tools/build.py")
+CHECK_ALL = [
+    ["tools/export.py"],
+    ["tools/build.py"],
+    ["tools/validate.py"],
+    ["tools/export.py", "--check"],
+    ["tools/build.py", "--check"],
+    ["tools/eval.py", "--fail-under", "0.8"],
+]
+
+
+class ManifestError(Exception):
+    """The manifest or the command line cannot be read: exit 2."""
+
+
+class Refusal(Exception):
+    """A safety rule rejected the run: exit 1."""
+
+
+class CheckFailed(Exception):
+    """A command of the check chain failed: exit 3."""
+
+
+class GitError(Exception):
+    """A git command failed or was not allowed: exit 4."""
+
+
+@dataclass
+class Lane:
+    id: str
+    raw: str
+    path: Path
+    inside_repo: bool
+    relative: str = None
+
+
+@dataclass
+class Entry:
+    number: int
+    id: str
+    subject: str = ""
+    body: list = field(default_factory=list)
+    path_specs: list = field(default_factory=list)     # [(raw, is_dir)]
+    log: str = None
+    verdict_log: str = None
+    allow_status: bool = False
+    allow_protected: list = field(default_factory=list)
+    merge_logs: bool = False
+    log_title: str = None
+    log_intro: str = None
+    log_lane_specs: list = field(default_factory=list)  # [(id, raw)]
+    log_status: str = None
+    log_cost: str = None
+    merge_audit: bool = False
+    audit_heading: str = None
+    audit_sentence: str = None
+    audit_lane_specs: list = field(default_factory=list)
+    generated: bool = False
+    # filled while the paths are resolved
+    files: list = field(default_factory=list)
+    dirs: list = field(default_factory=list)
+    log_lanes: list = field(default_factory=list)
+    audit_lanes: list = field(default_factory=list)
+
+
+@dataclass
+class Manifest:
+    path: Path = None
+    batch: str = None
+    protected_file: str = "dev/backlog/protected.txt"
+    pre_staged: list = field(default_factory=list)
+    entries: list = field(default_factory=list)
+
+
+@dataclass
+class Merge:
+    entry_index: int
+    output: str
+    text: str
+    write: bool
+    kind: str                      # "logs" or "audit"
+    lanes: int = 0
+
+
+# --- manifest ---------------------------------------------------------------
+
+
+def parse_manifest(path):
+    """Read and validate the manifest; raise ManifestError (exit 2)."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ManifestError(f"{path}: {exc}")
+    if "\r" in text:
+        raise ManifestError(f"{path}: holds a CR; the manifest is LF only")
+
+    manifest = Manifest(path=path)
+    current = None
+    for number, raw in enumerate(text.split("\n"), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if ":" in line:
+            key, _, value = line.partition(":")
+            key, value = key.strip(), value.strip()
+        else:
+            key, value = line, ""
+            if key not in FLAGS:
+                raise ManifestError(f"{path}:{number}: expected `key: value`")
+
+        if key in TOP_KEYS:
+            if current is not None:
+                raise ManifestError(f"{path}:{number}: top-level `{key}` after an entry")
+            if key == "batch":
+                manifest.batch = value
+            elif key == "protected-file":
+                if not value:
+                    raise ManifestError(f"{path}:{number}: `protected-file` needs a path")
+                manifest.protected_file = value
+            else:
+                if not value:
+                    raise ManifestError(f"{path}:{number}: `pre-staged` needs a path")
+                manifest.pre_staged.append(value)
+            continue
+
+        if key == "commit":
+            if not value:
+                raise ManifestError(f"{path}:{number}: `commit` needs a task id")
+            current = Entry(number=number, id=value)
+            manifest.entries.append(current)
+            continue
+
+        if key not in ENTRY_KEYS:
+            raise ManifestError(f"{path}:{number}: unknown key `{key}`")
+        if current is None:
+            raise ManifestError(f"{path}:{number}: entry key `{key}` before any `commit`")
+        if key in FLAGS and value:
+            raise ManifestError(f"{path}:{number}: `{key}` takes no value")
+        set_entry_key(current, key, value, path, number)
+
+    finalize_manifest(manifest, path)
+    return manifest
+
+
+def set_entry_key(entry, key, value, path, number):
+    """One `key: value` line of an entry."""
+    if key == "subject":
+        entry.subject = value
+    elif key == "body":
+        entry.body.append(value)
+    elif key == "path":
+        if not value:
+            raise ManifestError(f"{path}:{number}: `path` needs a value")
+        entry.path_specs.append((value, value.endswith("/")))
+    elif key == "log":
+        entry.log = value
+    elif key == "verdict-log":
+        entry.verdict_log = value
+    elif key == "allow-status":
+        entry.allow_status = True
+    elif key == "allow-protected":
+        if not value:
+            raise ManifestError(f"{path}:{number}: `allow-protected` needs a path")
+        entry.allow_protected.append(value)
+    elif key == "merge-logs":
+        entry.merge_logs = True
+    elif key == "log-title":
+        entry.log_title = value
+    elif key == "log-intro":
+        entry.log_intro = value
+    elif key == "log-lane":
+        entry.log_lane_specs.append(split_lane(value, path, number))
+    elif key == "log-status":
+        entry.log_status = value
+    elif key == "log-cost":
+        entry.log_cost = value
+    elif key == "merge-audit":
+        entry.merge_audit = True
+    elif key == "audit-heading":
+        entry.audit_heading = value
+    elif key == "audit-sentence":
+        entry.audit_sentence = value
+    elif key == "audit-lane":
+        entry.audit_lane_specs.append(split_lane(value, path, number))
+    elif key == "generated":
+        entry.generated = True
+
+
+def split_lane(value, path, number):
+    """`<id> <file>`: split at the first run of whitespace."""
+    parts = value.split(None, 1)
+    if len(parts) != 2 or not parts[0] or not parts[1]:
+        raise ManifestError(f"{path}:{number}: a lane reads `<id> <file>`")
+    return parts[0], parts[1].strip()
+
+
+def finalize_manifest(manifest, path):
+    if not manifest.entries:
+        raise ManifestError(f"{path}: no `commit` entry")
+    for index, entry in enumerate(manifest.entries):
+        where = f"{path}:{entry.number}"
+        if not entry.subject:
+            raise ManifestError(f"{where}: entry {entry.id} has no `subject`")
+        if not entry.subject.startswith(f"{entry.id}:"):
+            raise ManifestError(
+                f"{where}: the subject of {entry.id} must start with `{entry.id}:`")
+        if entry.generated and entry.path_specs:
+            raise ManifestError(f"{where}: `generated` replaces `path`")
+        if entry.generated and index != len(manifest.entries) - 1:
+            raise ManifestError(f"{where}: a `generated` entry must be the last one")
+        if not entry.generated and not entry.path_specs:
+            raise ManifestError(f"{where}: entry {entry.id} has no `path`")
+        if entry.merge_logs and not entry.log:
+            raise ManifestError(f"{where}: `merge-logs` needs a `log`")
+        if entry.merge_logs:
+            if entry.log not in {raw for raw, _ in entry.path_specs}:
+                raise ManifestError(f"{where}: the merge output `{entry.log}` is not a `path`")
+            for name in ("log_title", "log_intro", "log_status", "log_cost"):
+                if getattr(entry, name) is None:
+                    raise ManifestError(f"{where}: `merge-logs` needs `{name.replace('_', '-')}`")
+            if not entry.log_lane_specs:
+                raise ManifestError(f"{where}: `merge-logs` names no `log-lane`")
+            if not entry.log_status.startswith(STATUS_PREFIX):
+                raise ManifestError(f"{where}: `log-status` must start with `STATUS: `")
+            if not entry.log_cost.startswith(COST_PREFIX):
+                raise ManifestError(f"{where}: `log-cost` must start with `cost: `")
+        if entry.merge_audit:
+            if AUDIT_OUTPUT not in {raw for raw, _ in entry.path_specs}:
+                raise ManifestError(f"{where}: `merge-audit` needs `path: {AUDIT_OUTPUT}`")
+            for name in ("audit_heading", "audit_sentence"):
+                if getattr(entry, name) is None:
+                    raise ManifestError(f"{where}: `merge-audit` needs `{name.replace('_', '-')}`")
+            if not entry.audit_lane_specs:
+                raise ManifestError(f"{where}: `merge-audit` names no `audit-lane`")
+
+
+# --- paths ------------------------------------------------------------------
+
+
+def split_relative(raw):
+    """A manifest path as (value without the trailing slash, parts, is_dir)."""
+    if raw.startswith(("/", "~")) or re.match(r"^[A-Za-z]:[/\\]", raw):
+        raise Refusal(f"{raw}: an absolute path is refused")
+    if any(char in raw for char in "*?["):
+        raise Refusal(f"{raw}: a glob is refused")
+    is_dir = raw.endswith("/")
+    value = raw[:-1] if is_dir else raw
+    parts = value.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise Refusal(f"{raw}: `.`, `..` and empty components are refused")
+    if parts[0] == ".git":
+        raise Refusal(f"{raw}: a path inside `.git/` is refused")
+    if is_dir and len(parts) < 2:
+        raise Refusal(f"{raw}: a folder path needs two or more components")
+    return value, parts, is_dir
+
+
+def real_path(root, parts, raw):
+    """Refuse a symlink on the way and return the real target."""
+    current = root
+    for part in parts:
+        current = current / part
+        if current.is_symlink():
+            raise Refusal(f"{raw}: a symlink is refused")
+    return Path(os.path.realpath(root.joinpath(*parts)))
+
+
+def is_inside(base, path):
+    return path == base or base in path.parents
+
+
+def debug_name(name):
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in DEBUG_GLOBS)
+
+
+def resolve_paths(manifest, root, input_root):
+    """Check and normalise every path and lane of every entry."""
+    owners = {}
+    for entry in manifest.entries:
+        for raw, is_dir in entry.path_specs:
+            value, parts, is_dir = split_relative(raw)
+            if value in owners:
+                raise Refusal(f"{value}: named by {owners[value]} and {entry.id}")
+            owners[value] = entry.id
+            real = real_path(root, parts, raw)
+            if not is_inside(root, real) or real == root:
+                raise Refusal(f"{raw}: outside the repository")
+            if debug_name(parts[-1]):
+                raise Refusal(f"{raw}: a debug artifact name is refused")
+            target = entry.dirs if is_dir else entry.files
+            if value not in target:
+                target.append(value)
+    for entry in manifest.entries:
+        for lane_id, raw in entry.log_lane_specs:
+            entry.log_lanes.append(resolve_lane(root, input_root, raw, lane_id))
+        for lane_id, raw in entry.audit_lane_specs:
+            entry.audit_lanes.append(resolve_lane(root, input_root, raw, lane_id))
+    for entry in manifest.entries:
+        for lane in entry.log_lanes + entry.audit_lanes:
+            if lane.inside_repo and git_ls_files(root, lane.relative):
+                raise Refusal(f"{lane.raw}: a lane file inside the repository must be untracked")
+
+
+def resolve_lane(root, input_root, raw, lane_id):
+    """A lane file lives inside the repository or under the input root.
+
+    Outside lane files are named by an absolute path, as in the manifest example.
+    """
+    if raw.startswith("/"):
+        real = Path(os.path.realpath(raw))
+        inside = is_inside(root, real)
+        if not inside and not is_inside(input_root, real):
+            raise Refusal(f"{raw}: a lane file must be inside the repository or {input_root}")
+        relative = real.relative_to(root).as_posix() if inside else None
+        return Lane(id=lane_id, raw=raw, path=real, inside_repo=inside, relative=relative)
+    value, parts, _ = split_relative(raw)
+    real = real_path(root, parts, raw)
+    inside = is_inside(root, real)
+    if not inside and not is_inside(input_root, real):
+        raise Refusal(f"{raw}: a lane file must be inside the repository or {input_root}")
+    return Lane(id=lane_id, raw=raw, path=real,
+                inside_repo=inside, relative=value if inside else None)
+
+
+# --- git --------------------------------------------------------------------
+
+
+def git(root, args, check=True):
+    """Run one whitelisted git command; raise GitError on failure."""
+    if not args or args[0] not in GIT_ALLOWED:
+        raise GitError(f"git subcommand not allowed: {args[0] if args else ''}")
+    for arg in args:
+        if arg in GIT_FORBIDDEN:
+            raise GitError(f"git argument not allowed: {arg}")
+    proc = subprocess.run(["git", *args], cwd=str(root), capture_output=True,
+                          text=True, encoding="utf-8")
+    if check and proc.returncode != 0:
+        detail = proc.stderr.strip() or proc.stdout.strip()
+        raise GitError(f"git {' '.join(args)}: {detail}")
+    return proc
+
+
+def git_stdout(root, args):
+    return git(root, args).stdout
+
+
+def git_ls_files(root, path):
+    proc = git(root, ["ls-files", "--", path], check=False)
+    return bool(proc.stdout.strip())
+
+
+def status_snapshot(root):
+    """[(code, path)] for `git status --porcelain=v1 -z --untracked-files=all`."""
+    out = git_stdout(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"])
+    records = out.split("\0")
+    result, index = [], 0
+    while index < len(records):
+        record = records[index]
+        index += 1
+        if not record:
+            continue
+        code = record[:2]
+        path = record[3:] if len(record) > 3 else ""
+        result.append((code, path))
+        if code[:1] in ("R", "C"):
+            index += 1          # the original name follows as its own record
+    return result
+
+
+# --- merged texts -----------------------------------------------------------
+
+
+def checked_text(path, label):
+    """UTF-8, LF only; raise Refusal otherwise."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as exc:
+        raise Refusal(f"{label}: {exc}")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Refusal(f"{label}: not UTF-8")
+    if "\r" in text:
+        raise Refusal(f"{label}: holds a CR; inputs are LF only")
+    return text
+
+
+def row_columns(line):
+    """(columns, pipes inside code spans) for one table row."""
+    pipes, in_code, code_pipes, escaped = [], False, [], False
+    for position, char in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\" and not in_code:
+            escaped = True
+            continue
+        if char == "`":
+            in_code = not in_code
+            continue
+        if char == "|":
+            if in_code:
+                code_pipes.append(position)
+            else:
+                pipes.append(position)
+    segments, start = [], 0
+    for position in pipes:
+        segments.append(line[start:position])
+        start = position + 1
+    segments.append(line[start:])
+    if segments and not segments[0].strip():
+        segments = segments[1:]
+    if segments and not segments[-1].strip():
+        segments = segments[:-1]
+    return len(segments), code_pipes
+
+
+def table_check(label, text):
+    """Compare every table row with its header; warn on a pipe in a code span."""
+    lines = text.split("\n")
+    fenced, run = False, []
+    for position, line in enumerate(lines, 1):
+        if line.startswith("```"):
+            if run:
+                check_table_run(label, run)
+                run = []
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if line.startswith("|"):
+            run.append((position, line))
+        elif run:
+            check_table_run(label, run)
+            run = []
+    if run:
+        check_table_run(label, run)
+
+
+def check_table_run(label, run):
+    expected, _ = row_columns(run[0][1])
+    for number, line in run:
+        columns, code_pipes = row_columns(line)
+        if code_pipes:
+            print(f"warning: {label}:{number}: a `|` inside a code span in a table row",
+                  file=sys.stderr)
+        if columns != expected:
+            raise Refusal(f"{label}:{number}: expected {expected} columns, got {columns}")
+
+
+def log_body(entry, lane, text):
+    """The lane body of a `merge-logs` lane; validate its STATUS lines."""
+    table_check(lane.raw, text)
+    lines = text.split("\n")
+    first = next((i for i, line in enumerate(lines) if line.strip()), None)
+    if first is None:
+        raise Refusal(f"{lane.raw}: an empty lane file")
+    if not lines[first].startswith("# "):
+        raise Refusal(f"{lane.raw}: the first non-blank line must be an H1")
+    status = [line for line in lines if line.startswith(STATUS_PREFIX)]
+    if len(status) > 1:
+        raise Refusal(f"{lane.raw}: {len(status)} STATUS lines; exactly one is allowed")
+    if status and status[0] != STATUS_DONE and not entry.allow_status:
+        raise Refusal(f"{lane.raw}: `{status[0]}`; only `STATUS: DONE` is accepted")
+    body = [line for line in lines[first + 1:]
+            if not line.startswith(STATUS_PREFIX) and not line.startswith(COST_PREFIX)]
+    while body and not body[0].strip():
+        body.pop(0)
+    while body and not body[-1].strip():
+        body.pop()
+    return "\n".join(body)
+
+
+def audit_body(entry, lane, text):
+    """The lane body of a `merge-audit` lane: drop the carrier H1."""
+    table_check(lane.raw, text)
+    lines = text.split("\n")
+    first = next((i for i, line in enumerate(lines) if line.strip()), None)
+    if first is None:
+        raise Refusal(f"{lane.raw}: an empty lane file")
+    body = lines[first + 1:]
+    while body and not body[0].strip():
+        body.pop(0)
+    while body and not body[-1].strip():
+        body.pop()
+    return "\n".join(body)
+
+
+def render_logs(entry, lanes):
+    blocks = [f"# {entry.log_title}", entry.log_intro]
+    for lane in lanes:
+        block = f"## Lane {lane.id}"
+        if lane.body:
+            block += "\n\n" + lane.body
+        blocks.append(block)
+    blocks.append(f"{entry.log_status}\n{entry.log_cost}")
+    text = "\n\n".join(blocks) + "\n"
+    if sum(1 for line in text.split("\n") if line.startswith(STATUS_PREFIX)) != 1:
+        raise Refusal(f"{entry.log}: the merged log must hold exactly one STATUS line")
+    return text
+
+
+def render_audit(entry, lanes, old):
+    blocks = [f"## {entry.audit_heading}", entry.audit_sentence]
+    for lane in lanes:
+        block = f"### Lane {lane.id}"
+        if lane.body:
+            block += "\n\n" + lane.body
+        blocks.append(block)
+    block = "\n\n".join(blocks)
+    if old.strip() and old.rstrip("\n").endswith(block.rstrip("\n")):
+        return old                # the block already sits at the end
+    if old.strip():
+        if old.endswith("\n\n"):
+            separator = ""
+        elif old.endswith("\n"):
+            separator = "\n"
+        else:
+            separator = "\n\n"
+    else:
+        separator = ""
+    return old + separator + block + "\n"
+
+
+@dataclass
+class LaneText:
+    id: str
+    body: str
+
+
+def plan_merges(manifest, root):
+    """Compute every merged text; raise Refusal on a rule break."""
+    plans, texts = [], {}
+    for index, entry in enumerate(manifest.entries):
+        if entry.merge_logs:
+            target = root / entry.log
+            absent = [lane for lane in entry.log_lanes if not lane.path.is_file()]
+            if absent and target.is_file():
+                # A re-run after the first apply: the inputs are gone by design.
+                old = checked_text(target, entry.log)
+                print(f"merge {entry.log}: the lane files are gone; already applied")
+                plans.append(Merge(index, entry.log, old, False, "logs", len(entry.log_lanes)))
+                texts[entry.log] = old
+            else:
+                lanes = [LaneText(lane.id, log_body(entry, lane, checked_text(lane.path, lane.raw)))
+                         for lane in entry.log_lanes]
+                merged = render_logs(entry, lanes)
+                old = checked_text(target, entry.log) if target.is_file() else None
+                if old is not None and old != merged:
+                    raise Refusal(f"{entry.log}: exists and differs from the merged result")
+                write = old is None
+                plans.append(Merge(index, entry.log, merged, write, "logs", len(lanes)))
+                texts[entry.log] = merged
+        if entry.merge_audit:
+            target = root / AUDIT_OUTPUT
+            absent = [lane for lane in entry.audit_lanes if not lane.path.is_file()]
+            if absent and target.is_file():
+                old = checked_text(target, AUDIT_OUTPUT)
+                print(f"merge {AUDIT_OUTPUT}: the lane files are gone; already applied")
+                plans.append(Merge(index, AUDIT_OUTPUT, old, False, "audit", len(entry.audit_lanes)))
+                texts[AUDIT_OUTPUT] = old
+            else:
+                lanes = [LaneText(lane.id, audit_body(entry, lane, checked_text(lane.path, lane.raw)))
+                         for lane in entry.audit_lanes]
+                old = checked_text(target, AUDIT_OUTPUT) if target.is_file() else ""
+                merged = render_audit(entry, lanes, old)
+                write = merged != old
+                plans.append(Merge(index, AUDIT_OUTPUT, merged, write, "audit", len(lanes)))
+                texts[AUDIT_OUTPUT] = merged
+    return plans, texts
+
+
+# --- safety rules -----------------------------------------------------------
+
+
+def check_prestaged(manifest, root):
+    staged = [path for path in
+              git_stdout(root, ["diff", "--cached", "--name-only", "-z"]).split("\0") if path]
+    allowed = set(manifest.pre_staged)
+    unexpected = [path for path in staged if path not in allowed]
+    if unexpected:
+        raise Refusal("staged at start but not pre-staged: " + ", ".join(sorted(unexpected)))
+
+
+def protected_list(manifest, root):
+    listed = set()
+    path = root / manifest.protected_file
+    if path.is_file():
+        for line in checked_text(path, manifest.protected_file).split("\n"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                listed.add(line.rstrip("/"))
+    return listed
+
+
+def is_protected(path, listed):
+    if path == "AGENTS.md" or path == "tools" or path.startswith("tools/"):
+        return True
+    if path.startswith("dev/adr/"):
+        return True
+    return any(path == item or path.startswith(item + "/") for item in listed)
+
+
+def check_protected(manifest, root, snapshot):
+    listed = protected_list(manifest, root)
+    allowed = {item for entry in manifest.entries for item in entry.allow_protected}
+    refused = sorted({path for _, path in snapshot
+                      if is_protected(path, listed) and path not in allowed})
+    if refused:
+        raise Refusal("a protected path changes and no entry allows it: "
+                      + ", ".join(refused))
+
+
+def entry_matches(entry, path):
+    if path in entry.files:
+        return True
+    return any(path.startswith(folder + "/") for folder in entry.dirs)
+
+
+def is_generated(path):
+    return path == GENERATED_PATH or bool(GENERATED_RE.match(path))
+
+
+def compute_changes(manifest, snapshot, plans):
+    """The changed files each entry owns, in manifest order."""
+    changes = []
+    for index, entry in enumerate(manifest.entries):
+        found = {path for _, path in snapshot if entry_matches(entry, path)}
+        if entry.generated:
+            found |= {path for _, path in snapshot if is_generated(path)}
+        for plan in plans:
+            if plan.entry_index == index and plan.write:
+                found.add(plan.output)
+        changes.append(sorted(found))
+    return changes
+
+
+def entry_log_text(entry, root, texts):
+    if entry.log in texts:
+        return texts[entry.log]
+    if not entry.log:
+        return None
+    target = root / entry.log
+    if not target.is_file():
+        raise Refusal(f"{entry.id}: log {entry.log} is missing")
+    return checked_text(target, entry.log)
+
+
+def check_log_rules(manifest, root, texts):
+    for entry in manifest.entries:
+        if not entry.log:
+            continue
+        text = entry_log_text(entry, root, texts)
+        lines = text.split("\n")
+        status = [line for line in lines if line.startswith(STATUS_PREFIX)]
+        costs = [line for line in lines if line.startswith(COST_PREFIX)]
+        if len(status) > 1:
+            raise Refusal(f"{entry.log}: {len(status)} STATUS lines; exactly one is allowed")
+        if not status:
+            if not entry.allow_status:
+                raise Refusal(f"{entry.log}: no `STATUS: ` line")
+        elif status[0] != STATUS_DONE and not entry.allow_status:
+            raise Refusal(f"{entry.log}: `{status[0]}`; only `STATUS: DONE` is accepted")
+        if len(costs) != 1:
+            raise Refusal(f"{entry.log}: {len(costs)} `cost: ` lines; exactly one is needed")
+
+
+def verdict_text(entry, vlog, root, texts, earlier, snapshot):
+    if vlog in texts:
+        return texts[vlog]
+    target = root / vlog
+    if not target.is_file():
+        raise Refusal(f"{entry.id}: verdict log {vlog} is missing")
+    if vlog not in earlier:
+        if not git_ls_files(root, vlog):
+            raise Refusal(f"{entry.id}: verdict log {vlog} is not tracked")
+        if any(path == vlog for _, path in snapshot):
+            raise Refusal(f"{entry.id}: verdict log {vlog} is modified")
+    return checked_text(target, vlog)
+
+
+def check_verdicts(manifest, root, texts, changes, snapshot):
+    earlier = set()
+    for index, entry in enumerate(manifest.entries):
+        for path in changes[index]:
+            if not path.startswith("deck/cards/") or not path.endswith(".md"):
+                continue
+            card = path.rsplit("/", 1)[-1][:-3]
+            vlog = entry.verdict_log or entry.log
+            if not vlog:
+                raise Refusal(f"{entry.id}: {path} needs a `verdict-log`")
+            text = verdict_text(entry, vlog, root, texts, earlier, snapshot)
+            approved = f"{card}: approved" in text or f"{card}: fixed" in text
+            if not approved:
+                if f"{card}: rejected" in text:
+                    raise Refusal(f"{entry.id}: {card} is rejected in {vlog}")
+                raise Refusal(f"{entry.id}: {card} has no `approved` or `fixed` verdict in {vlog}")
+        earlier |= set(entry.files)
+        earlier |= set(entry.dirs)
+        if entry.log:
+            earlier.add(entry.log)
+
+
+def check_expected(manifest, snapshot, plans, changes):
+    """Every status path must be expected; every entry must change something."""
+    allowed = set(manifest.pre_staged)
+    for entry in manifest.entries:
+        allowed |= {path for _, path in snapshot if entry_matches(entry, path)}
+        if entry.generated:
+            allowed |= {path for _, path in snapshot if is_generated(path)}
+        for lane in entry.log_lanes + entry.audit_lanes:
+            if lane.inside_repo:
+                allowed.add(lane.relative)
+    for plan in plans:
+        allowed.add(plan.output)
+    unexpected = sorted({path for _, path in snapshot} - allowed)
+    if unexpected:
+        raise Refusal("unexpected change: " + ", ".join(unexpected))
+    for index, entry in enumerate(manifest.entries):
+        if entry.generated:
+            continue
+        if not changes[index]:
+            raise Refusal(f"entry {entry.id} has no change under its paths")
+
+
+# --- writing and commits ----------------------------------------------------
+
+
+def write_plans(plans, root, dry):
+    for plan in plans:
+        if not plan.write:
+            print(f"merge {plan.output}: already up to date, skipped")
+            continue
+        if dry:
+            print(f"would write {plan.output} ({plan.lanes} lanes)")
+            continue
+        target = root / plan.output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if plan.kind == "logs":
+            with target.open("w", encoding="utf-8", newline="\n") as handle:
+                handle.write(plan.text)
+            print(f"wrote {plan.output} ({plan.lanes} lanes)")
+        else:
+            saved = target.read_bytes() if target.exists() else b""
+            with target.open("wb") as handle:
+                handle.write(plan.text.encode("utf-8"))
+            after = target.read_bytes()
+            if hashlib.sha256(after[:len(saved)]).digest() != hashlib.sha256(saved).digest():
+                target.write_bytes(saved)
+                raise Refusal(f"{plan.output}: the old bytes are not an unchanged prefix; restored")
+            print(f"appended to {plan.output} ({plan.lanes} lanes)")
+
+
+def run_checks(root, dry):
+    """Run the check chain; first failure stops (exit 3)."""
+    tests = sorted(path.relative_to(root).as_posix()
+                   for path in (root / "tools").glob("test_*.py"))
+    commands = CHECK_ALL + [[test] for test in tests]
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    for command in commands:
+        shown = "python3 " + " ".join(command)
+        is_export = command[0] == CHECK_FILES[0]
+        is_build = command[0] == CHECK_FILES[1]
+        is_check = "--check" in command
+        if dry and not (is_export or is_build):
+            print(f"check (dry run): {shown}" + ("" if is_check else " (skipped)"))
+            if not is_check:
+                continue
+        print(f"check: {shown}")
+        proc = subprocess.run([sys.executable, "-B", *command], cwd=str(root),
+                              capture_output=True, text=True, encoding="utf-8", env=env)
+        if proc.returncode != 0:
+            if dry and is_check:
+                print(f"  would regenerate: {shown}")
+                continue
+            detail = (proc.stdout or proc.stderr).strip().split("\n")[-1]
+            raise CheckFailed(f"{shown} exited {proc.returncode}: {detail}")
+    print("checks passed")
+
+
+def commit_entries(manifest, changes, root):
+    commits = []
+    for index, entry in enumerate(manifest.entries):
+        paths = changes[index]
+        if entry.generated and not paths:
+            print(f"commit {entry.id}: generated set unchanged, skipped")
+            continue
+        if not paths:
+            raise Refusal(f"entry {entry.id} has no change under its paths")
+        print(f"stage: {' '.join(paths)}")
+        git(root, ["add", "--", *paths])
+        staged = [path for path in
+                  git_stdout(root, ["diff", "--cached", "--name-only", "-z"]).split("\0") if path]
+        if sorted(staged) != sorted(paths):
+            extra = sorted(set(staged) - set(paths))
+            missing = sorted(set(paths) - set(staged))
+            raise GitError(f"{entry.id}: staged set differs (extra {extra}, missing {missing})")
+        args = ["commit", "-m", entry.subject]
+        for line in entry.body:
+            args += ["-m", line]
+        git(root, args)
+        sha = git_stdout(root, ["rev-parse", "HEAD"]).strip()
+        commits.append((sha, entry.subject))
+        print(f"commit {sha[:12]} {entry.subject}")
+    return commits
+
+
+def delete_lanes(manifest, plans, dry):
+    seen = set()
+    for plan in plans:
+        entry = manifest.entries[plan.entry_index]
+        lanes = entry.log_lanes if plan.kind == "logs" else entry.audit_lanes
+        for lane in lanes:
+            if lane.path in seen:
+                continue
+            seen.add(lane.path)
+            if not lane.inside_repo:
+                print(f"kept lane file {lane.raw} (outside the repository)")
+            elif dry:
+                print(f"would delete lane file {lane.relative}")
+            else:
+                lane.path.unlink()
+                print(f"deleted lane file {lane.relative}")
+
+
+# --- the run ----------------------------------------------------------------
+
+
+def run(manifest_path, root, input_root, apply):
+    manifest = parse_manifest(manifest_path)
+    top = Path(git_stdout(root, ["rev-parse", "--show-toplevel"]).strip()).resolve()
+    if top != root:
+        raise Refusal(f"{root} is not the top of a git repository (it is {top})")
+    print(f"batch {manifest.batch or '-'}: {'apply' if apply else 'dry run'}")
+    resolve_paths(manifest, root, input_root)
+
+    snapshot = status_snapshot(root)
+    check_prestaged(manifest, root)
+    check_protected(manifest, root, snapshot)
+
+    plans, texts = plan_merges(manifest, root)
+    changes = compute_changes(manifest, snapshot, plans)
+    check_log_rules(manifest, root, texts)
+    check_verdicts(manifest, root, texts, changes, snapshot)
+
+    write_plans(plans, root, not apply)
+    run_checks(root, not apply)
+
+    if apply:
+        snapshot = status_snapshot(root)
+        changes = compute_changes(manifest, snapshot, plans)
+    check_expected(manifest, snapshot, plans, changes)
+
+    if apply:
+        commit_entries(manifest, changes, root)
+    else:
+        for index, entry in enumerate(manifest.entries):
+            paths = changes[index]
+            if entry.generated and not paths:
+                print(f"commit {entry.id}: generated set unchanged, skipped")
+                continue
+            print(f"would stage: {' '.join(paths)}")
+            print(f"would commit {entry.subject}")
+
+    print("report:")
+    for index, entry in enumerate(manifest.entries):
+        if not entry.log:
+            continue
+        text = entry_log_text(entry, root, texts)
+        for line in text.split("\n"):
+            if line.startswith(STATUS_PREFIX) or line.startswith(COST_PREFIX):
+                print(f"log {entry.log}: {line}")
+    status = git_stdout(root, ["status", "--short"]).rstrip("\n")
+    print("git status --short:")
+    print(status if status else "(clean)")
+    delete_lanes(manifest, plans, not apply)
+    if not apply:
+        print("dry run: nothing was written")
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/taskcommit",
+        description="Merge lane logs and audit tables, run the checks and make one "
+                    "commit per task. Dry run by default; it never pushes.")
+    parser.add_argument("manifest", type=Path, help="the batch manifest")
+    parser.add_argument("--apply", action="store_true",
+                        help="write the merges, run the checks and commit")
+    parser.add_argument("--root", type=Path, default=None,
+                        help="repository root (default: parent of the tools directory)")
+    parser.add_argument("--input-root", default="/tmp/opencode",
+                        help="root of lane files outside the repository (default /tmp/opencode)")
+    args = parser.parse_args(argv)
+    root = (args.root or Path(__file__).resolve().parent.parent).resolve()
+    input_root = Path(args.input_root).expanduser().resolve()
+    try:
+        return run(args.manifest, root, input_root, args.apply)
+    except ManifestError as exc:
+        print(f"taskcommit: {exc}", file=sys.stderr)
+        return 2
+    except Refusal as exc:
+        print(f"taskcommit: refused: {exc}", file=sys.stderr)
+        return 1
+    except CheckFailed as exc:
+        print(f"taskcommit: check failed: {exc}", file=sys.stderr)
+        return 3
+    except GitError as exc:
+        print(f"taskcommit: git failed: {exc}", file=sys.stderr)
+        print("taskcommit: earlier commits stay; no rollback", file=sys.stderr)
+        return 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())
