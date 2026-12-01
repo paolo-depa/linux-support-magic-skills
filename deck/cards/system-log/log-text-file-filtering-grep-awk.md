@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [grep, awk]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [grep /var/log/messages, search syslog for a string, awk print matching lines, filter log between two timestamps]
 verified: unverified
 risk: read-only

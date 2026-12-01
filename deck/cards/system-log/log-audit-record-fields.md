@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [ausearch, aureport]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [what does auid mean, one event has several records, which user really ran the command, success field in an audit record]
 verified: unverified
 risk: read-only

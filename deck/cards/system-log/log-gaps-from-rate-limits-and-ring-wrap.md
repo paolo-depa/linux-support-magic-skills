@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [dmesg, journalctl]
-artifacts: [kernel-log]
+artifacts: [log, kernel-log]
 symptoms: [log starts in the middle of boot, expected message is missing, messages dropped]
 verified: unverified
 risk: read-only

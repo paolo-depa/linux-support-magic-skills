@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [awk, cut, sort, uniq]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [top repeated log messages, count messages per hour, collapse pids before counting, uniq -c counts one of each]
 verified: unverified
 risk: read-only

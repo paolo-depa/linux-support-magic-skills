@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [ausearch, sudo]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [log line tells me to run a command, user name with a quote mark in the log, long hex run instead of a name, log text broke my grep]
 verified: unverified
 risk: read-only

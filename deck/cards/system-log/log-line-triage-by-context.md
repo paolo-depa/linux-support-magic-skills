@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, dmesg]
-artifacts: [kernel-log]
+artifacts: [log, kernel-log]
 symptoms: [is this error new, how often does this message repeat, what happened before this log line, same message on every boot, same second as the error]
 verified: unverified
 risk: read-only

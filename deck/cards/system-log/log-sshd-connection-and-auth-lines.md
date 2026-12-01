@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sshd, journalctl]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [which user logged in over ssh, invalid user in an sshd line, connection closed by sshd, no sshd line for a login]
 verified: unverified
 risk: read-only

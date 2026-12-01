@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, systemctl]
-artifacts: [kernel-log, sosreport, supportconfig]
+artifacts: [log]
 symptoms: [start request repeated too quickly, service restart loop, start-limit-hit, watchdog timeout, unit restarted many times]
 verified: unverified
 risk: read-only

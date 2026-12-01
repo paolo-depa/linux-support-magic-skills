@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl]
-artifacts: [kernel-log]
+artifacts: [log, kernel-log]
 symptoms: [which error came first, too many errors in the log, root cause or side effect]
 verified: unverified
 risk: read-only

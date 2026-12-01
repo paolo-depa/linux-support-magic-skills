@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl]
-artifacts: [kernel-log, sosreport, supportconfig]
+artifacts: [log, kernel-log]
 symptoms: [journalctl -b -1, previous boot logs, read journal from another host, logs before the reboot]
 verified: unverified
 risk: read-only

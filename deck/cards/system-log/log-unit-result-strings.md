@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, systemctl]
-artifacts: [kernel-log, sosreport, supportconfig]
+artifacts: [log]
 symptoms: [Failed with result exit-code, start-limit-hit, unit timed out, service killed by signal, core-dump result]
 verified: unverified
 risk: read-only

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl]
-artifacts: [kernel-log, supportconfig]
+artifacts: [log, kernel-log]
 symptoms: [journalctl priority filter, filter journal by unit, kernel messages this boot, journal between two times, journal output format]
 verified: unverified
 risk: read-only

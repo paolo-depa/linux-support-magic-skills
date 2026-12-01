@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, systemctl]
-artifacts: [kernel-log, sosreport, supportconfig]
+artifacts: [log]
 symptoms: [boot drops to emergency mode, welcome to emergency mode, rescue mode after boot, boot stops with a failed mount, systemctl is-system-running maintenance]
 verified: unverified
 risk: read-only

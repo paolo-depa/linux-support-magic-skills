@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl]
-artifacts: [kernel-log, sosreport, supportconfig]
+artifacts: [log]
 symptoms: [which boot is this line from, journalctl -b -1 wrong boot, merge two journals]
 verified: unverified
 risk: read-only

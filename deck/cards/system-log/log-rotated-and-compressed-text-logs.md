@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [zgrep, zcat, xzcat, logrotate]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [rotated log files, messages-20261101.gz, grep compressed logs, log older than a week]
 verified: unverified
 risk: read-only

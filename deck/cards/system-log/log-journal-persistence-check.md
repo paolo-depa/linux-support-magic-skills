@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, systemd-analyze]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [journal lost after reboot, no persistent journal, previous boot log missing, only one boot in journal]
 verified: unverified
 risk: read-only

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, dracut]
-artifacts: [kernel-log, sosreport, supportconfig]
+artifacts: [log, kernel-log]
 symptoms: [dracut emergency shell, no root device found, switch-root failed, initramfs did not find root, early boot messages missing from journal]
 verified: unverified
 risk: read-only

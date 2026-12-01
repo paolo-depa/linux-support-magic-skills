@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [pam_faillock, faillock, sudo, journalctl]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [account locked after failed logins, faillock counter for a user, sudo command in the log, too many failed logins for root]
 verified: unverified
 risk: read-only

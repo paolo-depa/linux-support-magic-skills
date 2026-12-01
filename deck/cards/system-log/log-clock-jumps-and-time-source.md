@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, chronyc, timedatectl]
-artifacts: [kernel-log]
+artifacts: [log]
 symptoms: [log timestamps jump backwards, time jumped forward, NTP stepped the clock, log order is wrong]
 verified: unverified
 risk: read-only

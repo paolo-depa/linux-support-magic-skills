@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [journalctl, rsyslogd]
-artifacts: [sosreport, supportconfig]
+artifacts: [log]
 symptoms: [where are the logs, no /var/log/messages, var log syslog missing, journal or rsyslog]
 verified: unverified
 risk: read-only
