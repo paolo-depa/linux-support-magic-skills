@@ -15,6 +15,8 @@ files were replaced by the deck index (T012).
 """
 
 import argparse
+import importlib.machinery
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -22,6 +24,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as lib  # noqa: E402
 import build  # noqa: E402
+
+# The generated parts of a SKILL.md are checked by tools/skeleton (T173). It is
+# loaded on demand: a repository without an opted-in skill never needs it.
+SKELETON = Path(__file__).resolve().parent / "skeleton"
+_skeleton = None
 
 ID_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TOOL_RE = re.compile(r"^[a-z0-9][a-z0-9._+-]*$")
@@ -276,6 +283,38 @@ def check_skill_copies(rep, runbooks):
             rep.error(rel, "differs from its source card; run tools/build.py")
 
 
+def load_skeleton():
+    """The tools/skeleton module, loaded once per run."""
+    global _skeleton
+    if _skeleton is None:
+        loader = importlib.machinery.SourceFileLoader("skeleton_checks", str(SKELETON))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        module = importlib.util.module_from_spec(spec)
+        loader.exec_module(module)
+        _skeleton = module
+    return _skeleton
+
+
+def check_skeleton(rep, sd):
+    """Checks for a skill that opted in with `#!` manifest headers (dev/skeleton.md)."""
+    manifest = sd / "references.txt"
+    if not manifest.is_file():
+        return
+    if not any(line.startswith("#!")
+               for line in manifest.read_text(encoding="utf-8").split("\n")):
+        return
+    try:
+        module = load_skeleton()
+        errors, warnings = module.check_skill(sd)
+    except (OSError, ImportError) as exc:
+        rep.error(f"skills/{sd.name}", f"tools/skeleton checks are unavailable: {exc}")
+        return
+    for message in errors:
+        rep.error(f"skills/{sd.name}", message)
+    for message in warnings:
+        rep.warn(f"skills/{sd.name}", message)
+
+
 def resolve_dir(path):
     if path.is_absolute():
         return path
@@ -313,6 +352,7 @@ def main():
         skills = build.skill_dirs()
         for sd in skills:
             check_skill(rep, sd, known)
+            check_skeleton(rep, sd)
         check_skill_copies(rep, runbooks)
 
     for line in rep.errors + ([] if args.q else rep.warnings):
