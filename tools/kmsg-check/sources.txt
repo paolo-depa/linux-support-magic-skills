@@ -8,6 +8,7 @@
 #
 # A message with no entry here is reported not-checkable. Add a line when a card
 # quotes a new family; that is the point where a human confirms the file.
+# 2026-12-01 T179: mappings re-checked against the cache
 
 Killed process | mm/oom_kill.c | OOM kill line
 Out of memory: Killed process | mm/oom_kill.c | OOM kill line as printed with the prefix
@@ -15,7 +16,7 @@ segfault at | arch/x86/mm/fault.c | user-space page fault line
 BUG: unable to handle | arch/x86/mm/fault.c | kernel page fault (newer wording)
 unable to handle | arch/x86/mm/fault.c | kernel page fault, any punctuation (older and newer wording)
 general protection fault | arch/x86/kernel/traps.c | general protection fault
-kernel BUG at | kernel/panic.c | BUG macro report
+kernel BUG at | lib/bug.c | BUG macro report; re-pointed from kernel/panic.c on 2026-12-01 (T156 worker doubted it); path not yet confirmed
 Call Trace | arch/x86/kernel/dumpstack.c | stack dump header
 blocked for more than | kernel/hung_task.c | hung task detector
 soft lockup | kernel/watchdog.c | soft lockup detector
@@ -24,7 +25,7 @@ RCU Stall | kernel/rcu/tree_stall.h | RCU stall report
 watchdog: BUG | kernel/watchdog.c | watchdog report prefix
 NETDEV WATCHDOG | net/sched/sch_generic.c | transmit queue timeout
 nf_conntrack: table full | net/netfilter/nf_conntrack_core.c | connection tracking table full
-martian source | net/ipv4/fib_frontend.c | reverse path filter drop
+martian source | net/ipv4/fib_frontend.c | text not found in any cached file; mapping unconfirmed
 TCP: request_sock_TCP | net/ipv4/tcp_minisocks.c | SYN queue overflow
 blk_update_request | block/blk-mq.c | block layer I/O error
 I/O error, dev | block/blk-core.c | block device I/O error
@@ -56,8 +57,8 @@ DMAR: | drivers/iommu/intel/iommu.c | IOMMU fault
 #   - systemd, journald, rsyslog, openssh, sudo, audit userspace: not kernel source
 
 # SCSI sense and sd errors
-Sense Key | drivers/scsi/constants.c | SCSI sense key line; path not yet confirmed
-Add. Sense: | drivers/scsi/constants.c | SCSI additional sense line; path not yet confirmed
+Sense Key | drivers/scsi/scsi_logging.c | SCSI sense key line; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
+Add. Sense: | drivers/scsi/scsi_logging.c | SCSI additional sense line; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
 hostbyte= | drivers/scsi/constants.c | SCSI result line (host byte); path not yet confirmed
 CDB: | drivers/scsi/constants.c | SCSI command bytes line; path not yet confirmed
 tag# | drivers/scsi/scsi_logging.c | scmd_printk prefix with the block tag; path not yet confirmed
@@ -136,8 +137,8 @@ entered disabled state | net/bridge/br_stp.c | bridge port state; path not yet c
 neighbor table overflow | net/core/neighbour.c | neighbour cache full; path not yet confirmed
 
 # TCP memory pressure
-consider tuning tcp_mem | include/net/tcp.h | tcp_check_oom inline helper (may be in net/ipv4/tcp.c); path not yet confirmed
-too many orphaned sockets | include/net/tcp.h | tcp_check_oom inline helper (may be in net/ipv4/tcp.c); path not yet confirmed
+consider tuning tcp_mem | include/net/tcp.h | text not found in any cached file; mapping unconfirmed
+too many orphaned sockets | include/net/tcp.h | text not found in any cached file; mapping unconfirmed
 time wait bucket table overflow | net/ipv4/tcp_minisocks.c | TIME_WAIT table full; path not yet confirmed
 
 # OOM variants, memory-cgroup kills, allocation failures
@@ -201,7 +202,7 @@ hung_task_timeout_secs | kernel/hung_task.c | hung task advice line; path not ye
 Future hung task reports are suppressed | kernel/hung_task.c | hung task warning budget used up; path not yet confirmed
 hung_task: blocked tasks | kernel/hung_task.c | panic on hung task; path not yet confirmed
 softlockup: hung tasks | kernel/watchdog.c | panic on soft lockup; path not yet confirmed
-Watchdog detected hard LOCKUP | kernel/watchdog_hld.c | hard lockup text lives in the perf-based detector, longer than the hard LOCKUP entry; path not yet confirmed
+Watchdog detected hard LOCKUP | kernel/watchdog.c | hard lockup text in watchdog_hld.c at v4.18-v6.4 and in watchdog.c at v6.8/v6.12; confirmed in cache at v6.8, v6.12
 self-detected stall on CPU | kernel/rcu/tree_stall.h | RCU stall, self-detected; path not yet confirmed
 detected stalls on CPUs/tasks | kernel/rcu/tree_stall.h | RCU stall, detected by another CPU; path not yet confirmed
 kthread starved for | kernel/rcu/tree_stall.h | RCU grace-period thread starved; path not yet confirmed
@@ -222,3 +223,4 @@ containment event | drivers/pci/pcie/dpc.c | PCIe downstream port containment; p
 handling fault status reg | drivers/iommu/intel/dmar.c | Intel IOMMU fault interrupt; path not yet confirmed
 Request device [ | drivers/iommu/intel/dmar.c | Intel IOMMU fault detail; path not yet confirmed
 IO_PAGE_FAULT | drivers/iommu/amd/iommu.c | AMD IOMMU page fault event; path not yet confirmed
+X86_PF_PROT | arch/x86/include/asm/trap_pf.h | page-fault error code bit names (header, not a message); path not yet confirmed
