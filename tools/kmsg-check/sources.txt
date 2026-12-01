@@ -224,3 +224,14 @@ handling fault status reg | drivers/iommu/intel/dmar.c | Intel IOMMU fault inter
 Request device [ | drivers/iommu/intel/dmar.c | Intel IOMMU fault detail; path not yet confirmed
 IO_PAGE_FAULT | drivers/iommu/amd/iommu.c | AMD IOMMU page fault event; path not yet confirmed
 X86_PF_PROT | arch/x86/include/asm/trap_pf.h | page-fault error code bit names (header, not a message); path not yet confirmed
+
+# ---- T185: storage sense, timeout and shutdown text the T169 reviewers asked for ----
+# Each new match was checked with grep over every cached file at every tag: it
+# occurs in exactly one cached file per tag and in the named file on the tags in
+# the note. Existing rows above are left untouched; the older `callbacks
+# suppressed` row was confirmed too (lib/ratelimit.c, all seven tags).
+ASCQ=0x | drivers/scsi/scsi_logging.c | SCSI fallback additional sense code (ASC=0x.. ASCQ=0x..); confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
+timeout, disable controller | drivers/nvme/host/pci.c | NVMe command timeout, controller-disable variant; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
+journal superblock for | fs/jbd2/journal.c | jbd2 superblock update error, both wordings; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
+Corruption of on-disk metadata | fs/xfs/xfs_fsops.c | XFS shutdown reason, on-disk corruption; confirmed in cache at v6.1, v6.4, v6.8, v6.12
+Filesystem has been shut down due to log error | fs/xfs/xfs_log.c | XFS log-error shutdown line; confirmed in cache at v6.1, v6.4, v6.8, v6.12

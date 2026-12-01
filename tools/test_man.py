@@ -29,6 +29,16 @@ Options:
     -n, --name               search for a match in the package name
 """
 
+# Synthetic text in the shape of journalctl's options. It has no `-1` option:
+# the -1 in `journalctl -b -1` is an argument that selects an earlier boot.
+JOURNALCTL_HELP = """usage: journalctl [options] [MATCHES...]
+
+Options:
+    -b, --boot[=ID]          show messages from a specific boot
+    -p, --priority=RANGE     show messages within a priority range
+    --no-pager               do not pipe output into a pager
+"""
+
 
 class ManCheckTest(unittest.TestCase):
     def setUp(self):
@@ -90,6 +100,28 @@ class ManCheckTest(unittest.TestCase):
         _, check = self.check("rpm --build-id kernel-debuginfo-6.4.0")
         self.assertEqual(check["result"], "flag-missing", check)
         self.assertEqual(check["missing"], ["--build-id"], check)
+
+    def test_negative_number_is_an_argument_not_a_flag(self):
+        # The -1 selects an earlier boot; it is not a flag and must not be
+        # checked against the help text.
+        unit = man.parse_unit("journalctl -b -1 -p err --no-pager")
+        self.assertIsNotNone(unit)
+        self.assertEqual(unit.flags, ["-b", "-p", "--no-pager"], unit)
+        self.assertNotIn("-1", unit.flags, unit)
+        # A bare -2 is the same kind of argument.
+        self.assertEqual(man.parse_unit("journalctl -b -2").flags, ["-b"])
+
+    def test_negative_number_argument_does_not_break_confirmation(self):
+        # With -1 no longer read as a flag, the rest of the row is confirmed.
+        self.write("journalctl.help", JOURNALCTL_HELP)
+        _, check = self.check("journalctl -b -1 -p err --no-pager")
+        self.assertEqual(check["result"], "confirmed", check)
+        self.assertEqual(check["missing"], [], check)
+
+    def test_equals_form_keeps_the_flag_name(self):
+        # `--boot=-1` keeps the flag name `--boot`; only the value is negative.
+        unit = man.parse_unit("journalctl --boot=-1 --no-pager")
+        self.assertEqual(unit.flags, ["--boot", "--no-pager"], unit)
 
 
 if __name__ == "__main__":

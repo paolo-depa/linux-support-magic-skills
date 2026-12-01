@@ -27,6 +27,8 @@ python3 tools/export.py --check    # must be byte-identical on a clean tree
 python3 tools/eval.py              # recall@k over the questions
 python3 tools/test_validate.py     # validator tests
 python3 tools/test_kmsg.py         # message-checker tests
+python3 tools/test_man.py          # check-man tests
+python3 tools/test_skeleton.py     # skeleton tests
 ```
 
 For a card that quotes a log message, run `tools/check-kmsg --fetch` and attach the report, or say why the message is not checkable.

@@ -33,6 +33,12 @@ jobs:
       - name: Message checker tests
         run: python3 tools/test_kmsg.py
 
+      - name: Man checker tests
+        run: python3 tools/test_man.py
+
+      - name: Skeleton tests
+        run: python3 tools/test_skeleton.py
+
       - name: Retrieval eval
         run: python3 tools/eval.py --fail-under 0.8
 

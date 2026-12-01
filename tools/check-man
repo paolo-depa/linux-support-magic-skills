@@ -56,6 +56,9 @@ PLACEHOLDER_RE = re.compile(r"<[A-Z][A-Z0-9_]*>")
 ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SUBCOMMAND_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]*$")
 SEP_RE = re.compile(r"^-+$")
+# A negative number such as the -1 in `journalctl -b -1` is an argument, not a
+# flag: a leading `-` followed solely by digits.
+NUMERIC_ARG_RE = re.compile(r"^-\d+$")
 
 
 @dataclass(frozen=True)
@@ -269,6 +272,10 @@ def parse_unit(piece):
 
     flags, subcommands, flag_seen = [], [], False
     for word in words[index + 1:]:
+        if NUMERIC_ARG_RE.match(word):
+            # A negative number is an argument, not a flag; skip it here so it
+            # never joins the flags list (for example `-1` in `journalctl -b -1`).
+            continue
         if word.startswith("-") and word != "-":
             flag_seen = True
             flag = word.split("=", 1)[0]

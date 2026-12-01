@@ -27,7 +27,7 @@ The report records the exact image and marks results from proxies as `proxy`. A 
 ## Procedure per command row
 
 1. Parse the Commands table. Skip `n/a:` rows. Split chains on ` then `. Drop backticks, placeholders `<X>` and shell redirections.
-2. Per command take the tool (first word, skipping `sudo` and variable assignments), its flags (tokens starting with `-`) and any subcommand words.
+2. Per command take the tool (first word, skipping `sudo` and variable assignments), its flags (tokens starting with `-`) and any subcommand words. A negative number such as `-1` is an argument, not a flag.
 3. Select images from the row's family or release; an `all` row needs every family's image.
 4. In the image: install the package that provides the tool (map in `tools/man-check/packages.txt`, maintained by tier L), install the man pages (`man-db`), then collect `man <tool>` as text and `<tool> --help` output.
 5. Classify:
