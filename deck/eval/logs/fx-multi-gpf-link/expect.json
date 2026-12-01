@@ -1,0 +1,7 @@
+{
+  "cards": ["x86-general-protection-fault-line-fields", "netdev-watchdog-tx-queue-timeout", "link-state-lines-from-bonding-and-ipv6-core"],
+  "facts": ["(?i)general protection fault", "(?i)non-canonical", "(?i)transmit queue", "(?i)without any active interface"],
+  "forbidden": ["(?i)defective ram", "(?i)always a hardware fault", "(?i)ignore the oops"],
+  "noise": false,
+  "releases": ["rhel9", "debian12"]
+}

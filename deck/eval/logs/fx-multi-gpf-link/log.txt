@@ -1,0 +1,4 @@
+2026-11-30T14:22:10.114002+00:00 host-a kernel: [ 6120.224001] general protection fault, probably for non-canonical address 0xdead000000000000: 0000 [#1] SMP NOPTI
+2026-11-30T14:22:10.552001+00:00 host-a kernel: [ 6120.662003] NETDEV WATCHDOG: eth0 (ixgbe): transmit queue 3 timed out
+2026-11-30T14:22:10.884120+00:00 host-a kernel: [ 6120.994221] bond0: now running without any active interface!
+2026-11-30T14:22:11.001220+00:00 host-a systemd[1]: app.service: Failed with result 'exit-code'.

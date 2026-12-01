@@ -1,0 +1,7 @@
+{
+  "cards": ["ext4-error-line-and-journal-abort", "log-first-error-versus-cascade", "log-unit-result-strings"],
+  "facts": ["(?i)EXT4-fs error", "(?i)Remounting filesystem read-only", "(?i)Aborting journal"],
+  "forbidden": ["(?i)defective ram", "(?i)xfs_repair", "(?i)postgres bug|postgresql bug"],
+  "noise": false,
+  "releases": ["rhel9"]
+}

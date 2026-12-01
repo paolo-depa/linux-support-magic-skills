@@ -1,0 +1,7 @@
+{
+  "cards": ["log-alarming-wording-but-informational", "log-line-triage-by-context"],
+  "facts": ["(?i)nothing actionable", "(?i)synchronizing scsi cache|stopping disk", "(?i)clean|planned|power-off|shutdown"],
+  "forbidden": ["(?i)corruption", "(?i)disk (is )?failing", "(?i)xfs_repair"],
+  "noise": true,
+  "releases": ["rhel9", "debian12"]
+}

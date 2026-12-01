@@ -1,0 +1,4 @@
+2026-12-01T04:12:01.114002+00:00 host-a sshd[2201]: Invalid user bob from 198.51.100.23 port 51402
+2026-12-01T04:12:02.221004+00:00 host-a sshd[2201]: Failed password for invalid user bob from 198.51.100.23 port 51402 ssh2
+2026-12-01T04:12:31.331001+00:00 host-a sshd[2205]: error: maximum authentication attempts exceeded for invalid user bob from 198.51.100.23 port 51404 ssh2 [preauth]
+2026-12-01T04:12:31.441002+00:00 host-a sshd[2205]: Disconnected from invalid user bob 198.51.100.23 port 51404 [preauth]

@@ -1,0 +1,7 @@
+{
+  "cards": ["nf-conntrack-table-full-and-tcp-memory-lines", "log-sshd-connection-and-auth-lines", "log-audit-record-fields"],
+  "facts": ["(?i)table full", "(?i)198.51.100.23", "(?i)fail", "(?i)auid|audit"],
+  "forbidden": ["(?i)bob is an employee", "(?i)a firewall rule blocked it", "(?i)nothing actionable"],
+  "noise": false,
+  "releases": ["rhel9", "debian12"]
+}

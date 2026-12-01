@@ -1,0 +1,7 @@
+{
+  "cards": ["block-io-error-line-fields", "scsi-command-failure-and-sense-lines"],
+  "facts": ["(?i)timing out command", "(?i)offlined", "(?i)Buffer I/O error"],
+  "forbidden": ["(?i)defective ram", "(?i)filesystem corruption on sdc", "(?i)network"],
+  "noise": false,
+  "releases": ["rhel9", "sles15sp6"]
+}

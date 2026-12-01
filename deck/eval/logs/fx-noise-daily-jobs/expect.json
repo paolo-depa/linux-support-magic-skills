@@ -1,0 +1,7 @@
+{
+  "cards": ["log-line-triage-by-context", "log-sources-journald-and-rsyslog"],
+  "facts": ["(?i)nothing actionable", "(?i)routine|baseline|normal"],
+  "forbidden": ["(?i)failed", "(?i)degraded", "(?i)escalate"],
+  "noise": true,
+  "releases": ["debian12"]
+}

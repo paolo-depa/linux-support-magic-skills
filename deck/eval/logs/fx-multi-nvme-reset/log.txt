@@ -1,0 +1,5 @@
+2026-12-01T00:41:02.001220+00:00 host-a kernel: [ 8823.114002] nvme nvme0: I/O 23 QID 1 timeout, reset controller
+2026-12-01T00:41:02.884001+00:00 host-a kernel: [ 8823.997113] nvme nvme0: controller is down; will reset: CSTS=0xffffffff, PCI_STATUS=0xffff
+2026-12-01T00:41:03.112004+00:00 host-a kernel: [ 8824.225116] Buffer I/O error on dev nvme0n1, logical block 1048576
+2026-12-01T00:41:29.552001+00:00 host-a systemd[1]: app-db.service: Failed with result 'timeout'.
+2026-12-01T00:41:29.553110+00:00 host-a systemd[1]: app-db.service: Main process exited, code=killed, status=9/KILL

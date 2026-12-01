@@ -1,0 +1,3 @@
+2026-11-30T23:41:09.221004+00:00 host-a kernel: [ 9820.221004] kernel BUG at fs/ext4/inode.c:1402!
+2026-11-30T23:41:09.331001+00:00 host-a kernel: [ 9820.331001] invalid opcode: 0000 [#1] SMP NOPTI
+2026-11-30T23:41:09.551002+00:00 host-a kernel: [ 9820.551002] Kernel panic - not syncing: Fatal exception

@@ -1,0 +1,5 @@
+2026-11-30T19:00:01.114002+00:00 host-a systemd[1]: app.service: Scheduled restart job, restart counter is at 4.
+2026-11-30T19:00:01.221004+00:00 host-a systemd[1]: app.service: Main process exited, code=exited, status=1/FAILURE
+2026-11-30T19:00:01.331001+00:00 host-a systemd[1]: app.service: Failed with result 'exit-code'.
+2026-11-30T19:00:04.441002+00:00 host-a systemd[1]: app.service: Start request repeated too quickly.
+2026-11-30T19:00:04.551002+00:00 host-a systemd[1]: app.service: Failed with result 'start-limit-hit'.

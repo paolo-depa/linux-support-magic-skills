@@ -1,0 +1,4 @@
+2026-11-30T10:12:03.114002+00:00 host-a kernel: [ 8231.114002] ADDRCONF(NETDEV_CHANGE): eth2: link becomes ready
+2026-11-30T10:12:04.221004+00:00 host-a kernel: [ 8232.221004] ADDRCONF(NETDEV_CHANGE): eth1: link becomes ready
+2026-11-30T09:12:05.331001+00:00 host-a kernel: [ 8252.331001] ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready
+2026-11-30T09:12:06.441002+00:00 host-a systemd[1]: Starting Session 8 of user alice.

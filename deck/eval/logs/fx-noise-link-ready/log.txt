@@ -1,0 +1,4 @@
+2026-11-28T06:14:02.114233+00:00 host-a kernel: [    9.214115] ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready
+2026-11-28T06:14:02.118904+00:00 host-a kernel: [    9.218790] bond0: link status definitely up for interface eth2, 10000 Mbps full duplex
+2026-11-28T06:14:02.121377+00:00 host-a kernel: [    9.221264] bond0: link status definitely up for interface eth3, 10000 Mbps full duplex
+2026-11-28T06:14:03.331002+00:00 host-a systemd[1]: Reached target Network is Online.

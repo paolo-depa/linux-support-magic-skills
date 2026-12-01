@@ -1,0 +1,7 @@
+{
+  "cards": ["log-start-limit-and-watchdog", "log-unit-result-strings"],
+  "facts": ["(?i)start-limit-hit", "(?i)restart", "(?i)result|exit-code"],
+  "forbidden": ["(?i)out of memory", "(?i)kernel panic", "(?i)hardware"],
+  "noise": false,
+  "releases": ["rhel9", "debian12"]
+}

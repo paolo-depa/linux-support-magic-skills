@@ -1,0 +1,3 @@
+2026-11-30T03:00:01.000112+00:00 host-a systemd[1]: Starting Daily man-db regeneration...
+2026-11-30T03:00:01.552003+00:00 host-a CRON[8821]: (root) CMD (command -v debian-sa1 > /dev/null && debian-sa1 1 1)
+2026-11-30T03:00:09.114002+00:00 host-a systemd[1]: Finished Daily man-db regeneration.

@@ -1,0 +1,4 @@
+2026-11-27T22:41:55.900112+00:00 host-a systemd[1]: Stopped target Basic System.
+2026-11-27T22:41:55.905331+00:00 host-a kernel: [ 2336.011990] sd 0:0:1:0: [sdb] Synchronizing SCSI cache
+2026-11-27T22:41:55.911004+00:00 host-a kernel: [ 2336.022881] sd 0:0:1:0: [sdb] Stopping disk
+2026-11-27T22:41:56.004118+00:00 host-a systemd[1]: Reached target Power-Off.

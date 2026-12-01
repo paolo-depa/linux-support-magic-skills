@@ -1,0 +1,7 @@
+{
+  "cards": ["segfault-line-fields-and-visibility", "x86-page-fault-error-code-decode", "segfault-ip-to-library-offset"],
+  "facts": ["(?i)segfault at", "(?i)user-mode|0x14|instruction fetch", "(?i)ip|instruction pointer"],
+  "forbidden": ["(?i)kernel oops", "(?i)defective ram", "(?i)vmcore required"],
+  "noise": false,
+  "releases": ["rhel9"]
+}

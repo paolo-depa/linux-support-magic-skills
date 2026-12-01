@@ -1,0 +1,5 @@
+2026-11-30T21:10:03.114002+00:00 host-a kernel: [12201.331002] EXT4-fs error (device dm-2): ext4_lookup:1787: inode #2: comm postgres: deleted inode referenced: 131075
+2026-11-30T21:10:03.221004+00:00 host-a kernel: [12201.438114] Aborting journal on device dm-2-8.
+2026-11-30T21:10:03.331001+00:00 host-a kernel: [12201.548002] EXT4-fs (dm-2): Remounting filesystem read-only
+2026-11-30T21:10:04.114002+00:00 host-a systemd[1]: postgresql.service: Main process exited, code=exited, status=1/FAILURE
+2026-11-30T21:10:04.115221+00:00 host-a systemd[1]: postgresql.service: Failed with result 'exit-code'.

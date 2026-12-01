@@ -1,0 +1,4 @@
+2026-11-30T16:22:41.114002+00:00 host-a kernel: [13301.114002] sd 0:0:2:0: [sdc] tag#7 timing out command, waited 180s
+2026-11-30T16:22:42.221004+00:00 host-a kernel: [13302.221004] sd 0:0:2:0: Device offlined - not ready after error recovery
+2026-11-30T16:22:43.331001+00:00 host-a kernel: [13303.331001] sd 0:0:2:0: [sdc] tag#8 rejecting I/O to offline device
+2026-11-30T16:22:44.441002+00:00 host-a kernel: [13304.441002] Buffer I/O error on dev sdc, logical block 2048

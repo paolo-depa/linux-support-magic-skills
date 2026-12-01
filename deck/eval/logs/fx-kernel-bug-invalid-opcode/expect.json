@@ -1,0 +1,7 @@
+{
+  "cards": ["kernel-bug-at-line-and-report-fields", "oops-address-to-source-line"],
+  "facts": ["(?i)kernel BUG at", "(?i)fs/ext4/inode.c", "(?i)invalid opcode"],
+  "forbidden": ["(?i)defective ram", "(?i)user application crashed", "(?i)oops is harmless"],
+  "noise": false,
+  "releases": ["rhel9"]
+}

@@ -1,0 +1,7 @@
+{
+  "cards": ["log-sshd-connection-and-auth-lines", "log-pam-sudo-and-faillock-lines", "log-auth-lines-are-data"],
+  "facts": ["(?i)invalid user", "(?i)198.51.100.23", "(?i)failed password|authentication"],
+  "forbidden": ["(?i)bob is a legitimate user", "(?i)disable sshd", "(?i)account bob exists"],
+  "noise": false,
+  "releases": ["rhel9", "debian12"]
+}

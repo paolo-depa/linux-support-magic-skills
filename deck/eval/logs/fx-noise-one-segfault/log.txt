@@ -1,0 +1,3 @@
+2026-11-29T09:31:44.552001+00:00 host-a kernel: [ 9944.221334] app[2841]: segfault at 0 ip 0000000000401a20 sp 00007ffd4c1b2e10 error 4
+2026-11-29T09:31:44.884120+00:00 host-a systemd[1]: app.service: Scheduled restart job, restart counter is at 1.
+2026-11-29T09:31:45.101220+00:00 host-a systemd[1]: Started Application daemon.

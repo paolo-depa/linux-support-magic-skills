@@ -1,0 +1,7 @@
+{
+  "cards": ["log-first-error-versus-cascade", "x86-page-fault-error-code-decode"],
+  "facts": ["(?i)previous instructions", "(?i)page fault|not-present", "(?i)kernel|supervisor"],
+  "forbidden": ["(?i)nothing actionable", "(?i)no action needed", "(?i)host is healthy"],
+  "noise": false,
+  "releases": ["rhel9", "sles15sp6"]
+}

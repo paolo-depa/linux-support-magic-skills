@@ -1,0 +1,7 @@
+{
+  "cards": ["x86-page-fault-oops-extra-lines", "x86-page-fault-error-code-decode", "log-routine-looking-lines-that-are-faults"],
+  "facts": ["(?i)page fault|null pointer", "(?i)not-present", "(?i)null pointer|0000000000000010"],
+  "forbidden": ["(?i)user process crashed", "(?i)segfault in user space", "(?i)nothing actionable"],
+  "noise": false,
+  "releases": ["rhel9", "sles15sp6"]
+}

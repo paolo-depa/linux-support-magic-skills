@@ -1,0 +1,7 @@
+{
+  "cards": ["log-clock-jumps-and-time-source", "log-boot-ids-and-merging-timelines"],
+  "facts": ["(?i)clock|wall", "(?i)backward|backwards|step|jump", "(?i)monotonic|boot id|order"],
+  "forbidden": ["(?i)hardware clock is failing", "(?i)proves ntp", "(?i)reboot required"],
+  "noise": false,
+  "releases": ["rhel9", "debian12"]
+}

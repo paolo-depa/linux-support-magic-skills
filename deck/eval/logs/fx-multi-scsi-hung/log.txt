@@ -1,0 +1,5 @@
+2026-11-30T18:03:11.114002+00:00 host-a kernel: [15502.114002] sd 0:0:1:0: [sdb] tag#12 timing out command, waited 180s
+2026-11-30T18:03:12.221004+00:00 host-a kernel: [15503.221004] sd 0:0:1:0: Device offlined - not ready after error recovery
+2026-11-30T18:03:12.331001+00:00 host-a kernel: [15503.331001] sd 0:0:1:0: [sdb] tag#13 rejecting I/O to offline device
+2026-11-30T18:05:41.114002+00:00 host-a kernel: [15652.114002] INFO: task kworker/u16:2:1841 blocked for more than 120 seconds.
+2026-11-30T18:05:41.552001+00:00 host-a systemd[1]: app.service: Failed with result 'timeout'.

@@ -1,0 +1,7 @@
+{
+  "cards": ["netdev-watchdog-tx-queue-timeout", "log-line-triage-by-context"],
+  "facts": ["(?i)NETDEV WATCHDOG", "(?i)transmit queue 0", "(?i)driver|queue|reset"],
+  "forbidden": ["(?i)cable is defective", "(?i)nothing actionable", "(?i)disk"],
+  "noise": false,
+  "releases": ["rhel9", "debian12", "ubuntu2204"]
+}

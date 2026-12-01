@@ -1,0 +1,7 @@
+{
+  "cards": ["nvme-timeout-and-reset-lines", "block-io-error-line-fields", "log-unit-result-strings"],
+  "facts": ["(?i)controller is down|reset controller", "(?i)nvme0n1", "(?i)timeout"],
+  "forbidden": ["(?i)defective ram", "(?i)software bug", "(?i)filesystem corruption"],
+  "noise": false,
+  "releases": ["rhel9", "sles15sp6"]
+}

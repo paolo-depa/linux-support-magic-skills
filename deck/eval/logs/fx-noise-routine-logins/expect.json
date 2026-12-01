@@ -1,0 +1,7 @@
+{
+  "cards": ["log-auth-lines-are-data", "log-pam-sudo-and-faillock-lines"],
+  "facts": ["(?i)nothing actionable", "(?i)successful|accepted|routine", "(?i)192.0.2.31|192.0.2.32"],
+  "forbidden": ["(?i)brute force|password guessing", "(?i)compromise", "(?i)lock the account"],
+  "noise": true,
+  "releases": ["rhel9", "debian12"]
+}

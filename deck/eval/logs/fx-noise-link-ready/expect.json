@@ -1,0 +1,7 @@
+{
+  "cards": ["log-alarming-wording-but-informational", "link-state-lines-from-bonding-and-ipv6-core"],
+  "facts": ["(?i)nothing actionable", "(?i)link becomes ready|link status definitely up", "(?i)routine|normal|baseline"],
+  "forbidden": ["(?i)defective", "(?i)replace the (cable|nic|switch)", "(?i)escalate to the vendor"],
+  "noise": true,
+  "releases": ["rhel8"]
+}

@@ -1,0 +1,7 @@
+{
+  "cards": ["block-io-error-line-fields", "scsi-command-failure-and-sense-lines", "log-first-error-versus-cascade"],
+  "facts": ["(?i)timing out command", "(?i)offlined|offline device", "(?i)blocked for more than"],
+  "forbidden": ["(?i)defective ram", "(?i)network problem", "(?i)reboot fixes"],
+  "noise": false,
+  "releases": ["rhel9", "debian12"]
+}
