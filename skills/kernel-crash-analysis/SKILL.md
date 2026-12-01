@@ -36,6 +36,5 @@ Take a dump from "a vmcore exists" to "crash or drgn is open on matching symbols
 
 - The symbols must match the exact build, not just the version; a rebuilt kernel with the same release string answers wrongly.
 - A dump written with a high makedumpfile level has no user-space pages; do not promise process memory from it.
-- Debian and Ubuntu name the dump `dump.<TS>`, not `vmcore`.
 - A large `D` list is normal under I/O load; look for shared stack frames, not for the count.
-- `crash --build-id` needs a recent crash and kernel; otherwise compare release strings and package versions.
+- `crash --build-id` is not available everywhere; follow `references/read-kernel-release-from-vmcore.md` for the fallback.
