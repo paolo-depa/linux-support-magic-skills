@@ -14,3 +14,115 @@
 {"q": "drgn: error: 'struct task_struct' has no member named '__state'", "expect": ["task-struct-state-field-rename"], "k": 3, "topic": "vmcore", "class": "log"}
 {"q": "list_head has no member vm_next", "expect": ["drgn-walk-lists-rbtrees-and-vmas"], "k": 3, "topic": "vmcore", "class": "log"}
 {"q": "decode_stacktrace.sh: ERROR! vmlinux image for release 5.14.0 is not found", "expect": ["oops-saved-log-decode-script"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "the system hung and the dump holds dozens of tasks in uninterruptible sleep, where do they all pile up", "expect": ["crash-blocked-task-forensics"], "k": 3, "topic": "vmcore"}
+{"q": "how do I tell from the crash prompt that the symbols really fit the dump I opened", "expect": ["crash-bootstrap-and-symbol-check"], "k": 3, "topic": "vmcore"}
+{"q": "show the instruction that faulted and name the function at an address in a crash session", "expect": ["crash-disassemble-and-symbols"], "k": 3, "topic": "vmcore"}
+{"q": "which files were open, what was mounted and which sockets existed at the moment of the crash", "expect": ["crash-files-and-network"], "k": 3, "topic": "vmcore"}
+{"q": "how do I print a struct member or dump raw words at a kernel address while sitting in crash", "expect": ["crash-inspect-memory-and-structs"], "k": 3, "topic": "vmcore"}
+{"q": "a vmcore from a machine I do not know, in what order should I run things in crash and which cpu died", "expect": ["crash-triage-first-commands"], "k": 3, "topic": "vmcore"}
+{"q": "what is the second kernel that kdump boots after a panic, and why is memory set aside at boot", "expect": ["kdump-capture-chain"], "k": 3, "topic": "vmcore"}
+{"q": "kdump was configured but the panic left no vmcore, what do I check in the service and the reservation", "expect": ["kdump-failure-modes"], "k": 3, "topic": "vmcore"}
+{"q": "the dump is small and a user process is missing from it, what did the dump filter leave out", "expect": ["makedumpfile-dump-levels"], "k": 3, "topic": "vmcore"}
+{"q": "before opening a dump, how do I see the exact kernel version and build id it came from", "expect": ["read-kernel-release-from-vmcore"], "k": 3, "topic": "vmcore"}
+{"q": "get the messages that were in the kernel ring buffer at the time of the crash, out of the dump", "expect": ["vmcore-read-kernel-log"], "k": 3, "topic": "vmcore"}
+{"q": "before opening the dump, which release string and page size can readelf pull from the VMCOREINFO note", "expect": ["vmcoreinfo-note-contents"], "k": 3, "topic": "vmcore"}
+{"q": "a request failed with critical medium error on dev sda, where is that status word defined and what does it tell me", "expect": ["block-io-error-line-fields"], "k": 3, "topic": "kernel-log"}
+{"q": "blk_update_request: I/O error, dev sda, sector 2048 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0", "expect": ["block-io-error-line-fields"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "EXT4-fs error then Aborting journal, did the filesystem go read-only and which mount option decided that", "expect": ["ext4-error-line-and-journal-abort"], "k": 3, "topic": "kernel-log"}
+{"q": "EXT4-fs error (device dm-0): ext4_lookup:1234: comm ls: inode #2: Journal has aborted", "expect": ["ext4-error-line-and-journal-abort"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "the log shows a BUG at a source file and line, what does that point at in the build that crashed", "expect": ["kernel-bug-at-line-and-report-fields"], "k": 3, "topic": "kernel-log"}
+{"q": "kernel BUG at fs/ext4/inode.c:4419!", "expect": ["kernel-bug-at-line-and-report-fields"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "bonding says link status definitely down and now running without any active interface, what happened to the bond", "expect": ["link-state-lines-from-bonding-and-ipv6-core"], "k": 3, "topic": "kernel-log"}
+{"q": "bond0: link status definitely down, disabling slave", "expect": ["link-state-lines-from-bonding-and-ipv6-core"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "packets from a peer that should be reachable are dropped, what does a martian source report and what does rp_filter do", "expect": ["martian-source-and-reverse-path-drops"], "k": 3, "topic": "kernel-log"}
+{"q": "a packet from a known peer is dropped and the kernel log says martian source on a multihomed host, what do I check first", "expect": ["martian-source-and-reverse-path-drops"], "k": 3, "topic": "kernel-log"}
+{"q": "a NIC queue stopped sending and the watchdog fired, what does the transmit queue number tell me", "expect": ["netdev-watchdog-tx-queue-timeout"], "k": 3, "topic": "kernel-log"}
+{"q": "NETDEV WATCHDOG: eth0 (ixgbe): transmit queue 3 timed out", "expect": ["netdev-watchdog-tx-queue-timeout"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "new connections fail while established ones work, is the conntrack table full and which flows are dropped", "expect": ["nf-conntrack-table-full-and-tcp-memory-lines"], "k": 3, "topic": "kernel-log"}
+{"q": "nf_conntrack: table full, dropping packet", "expect": ["nf-conntrack-table-full-and-tcp-memory-lines"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "an NVMe request did not complete and the driver aborted or reset the controller, how do I tell the three actions apart", "expect": ["nvme-timeout-and-reset-lines"], "k": 3, "topic": "kernel-log"}
+{"q": "nvme nvme0: I/O 123 QID 4 timeout, aborting", "expect": ["nvme-timeout-and-reset-lines"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "a disk command failed with a host byte and a sense key, how do I read the result, sense and add. sense lines", "expect": ["scsi-command-failure-and-sense-lines"], "k": 3, "topic": "kernel-log"}
+{"q": "sd 0:0:2:0: [sdc] tag#7 timing out command, waited 180s", "expect": ["scsi-command-failure-and-sense-lines"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "dmesg shows ip inside libc.so.6 and I want the function name, what arithmetic with the maps do I need", "expect": ["segfault-ip-to-library-offset"], "k": 3, "topic": "kernel-log"}
+{"q": "app[4411]: segfault at 7f12a0001000 ip 7f12b1c3a456 sp 7ffd1c2f3a10 error 4 in libc.so.6[7f12b1be0000+155000]", "expect": ["segfault-ip-to-library-offset"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "a process died with SIGSEGV but dmesg has no segfault line, and what do addr, ip, sp and error stand for in one that exists", "expect": ["segfault-line-fields-and-visibility"], "k": 3, "topic": "kernel-log"}
+{"q": "app[3120]: segfault at 0 ip 7f00aa11bb22 sp 7ffd12345678 error 6", "expect": ["segfault-line-fields-and-visibility"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "what do the variants of the general protection fault headline say about the address, non-canonical or maybe", "expect": ["x86-general-protection-fault-line-fields"], "k": 3, "topic": "kernel-log"}
+{"q": "general protection fault, probably for non-canonical address 0xdffffc0000000000: 0000 [#1] SMP", "expect": ["x86-general-protection-fault-line-fields"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "how do I read the page fault error code bits, not-present page against permissions violation", "expect": ["x86-page-fault-error-code-decode"], "k": 3, "topic": "kernel-log"}
+{"q": "#PF: error_code(0x0011) - permissions violation", "expect": ["x86-page-fault-error-code-decode"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "why does an oops print IDT, GDT, LDTR and TR registers, and what do the NX and SMEP lines mean", "expect": ["x86-page-fault-oops-extra-lines"], "k": 3, "topic": "kernel-log"}
+{"q": "IDT: 0xfffffe0000000000 (limit=0x1fff) GDT: 0xfffffe0000001000 (limit=0x7f)", "expect": ["x86-page-fault-oops-extra-lines"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "a user process log line says trap invalid opcode with ip sp error, which signal did the process get", "expect": ["x86-user-trap-lines-ip-sp-error"], "k": 3, "topic": "kernel-log"}
+{"q": "app[2211] trap invalid opcode ip:55d0aa11 sp:7ffd1234 error:0 in app[55d00000+2000]", "expect": ["x86-user-trap-lines-ip-sp-error"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "an xfs volume logged metadata corruption and then shut down, can I still read it and does the message wording vary by kernel release", "expect": ["xfs-corruption-and-shutdown-lines"], "k": 3, "topic": "kernel-log"}
+{"q": "XFS (dm-3): Corruption detected. Unmount and run xfs_repair", "expect": ["xfs-corruption-and-shutdown-lines"], "k": 3, "topic": "kernel-log", "class": "log"}
+{"q": "a segfault line stands alone with no BUG and no Call Trace, is that a kernel fault or one process crashing", "expect": ["log-alarming-wording-but-informational"], "k": 3, "topic": "system-log"}
+{"q": "nvme_pci: 24 callbacks suppressed", "expect": ["log-alarming-wording-but-informational"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "in an audit event auid and uid differ and several records share one id, which user really ran the command", "expect": ["log-audit-record-fields"], "k": 3, "topic": "system-log"}
+{"q": "msg=audit(1116360555.329:2401771): auid=1000 uid=0 ses=3", "expect": ["log-audit-record-fields"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "a name in the auth log holds a quote mark and the line itself looks like a command, how do I quote it safely", "expect": ["log-auth-lines-are-data"], "k": 3, "topic": "system-log"}
+{"q": "I copied an audit line from ausearch and the user name looks escaped, which --escape mode was used", "expect": ["log-auth-lines-are-data"], "k": 3, "topic": "system-log"}
+{"q": "after another reboot journalctl -b -1 shows the wrong boot, how do I pick one boot and line up two journals", "expect": ["log-boot-ids-and-merging-timelines"], "k": 3, "topic": "system-log"}
+{"q": "wall clock in the journal jumped backwards while monotonic time kept rising, was it NTP, the RTC or a resume", "expect": ["log-clock-jumps-and-time-source"], "k": 3, "topic": "system-log"}
+{"q": "chronyd stepped the system clock, how do I show the offset and compare the RTC with system time", "expect": ["log-clock-jumps-and-time-source"], "k": 3, "topic": "system-log"}
+{"q": "how do I count the most repeated messages in a text log, after collapsing pids and addresses", "expect": ["log-counting-and-deduplicating-messages"], "k": 3, "topic": "system-log"}
+{"q": "dmesg -T prints a time of day that disagrees with the journal after a suspend, why", "expect": ["log-dmesg-ctime-drift"], "k": 3, "topic": "system-log"}
+{"q": "the boot stopped at an emergency shell after a mount failed, which unit should I read in that boot's journal", "expect": ["log-emergency-and-rescue-entry"], "k": 3, "topic": "system-log"}
+{"q": "Welcome to emergency mode!", "expect": ["log-emergency-and-rescue-entry"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "hundreds of errors in one log, how do I separate the one that came first from its side effects", "expect": ["log-first-error-versus-cascade"], "k": 3, "topic": "system-log"}
+{"q": "the log begins in the middle of boot and a line I expected is missing, was it wrapped, rate limited or never written", "expect": ["log-gaps-from-rate-limits-and-ring-wrap"], "k": 3, "topic": "system-log"}
+{"q": "the boot never reached the real root and dracut dropped to a shell, where are those early messages kept", "expect": ["log-initramfs-and-early-boot"], "k": 3, "topic": "system-log"}
+{"q": "dracut: no root device found", "expect": ["log-initramfs-and-early-boot"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "only the current boot is in the journal, how do I check whether journald ever wrote to disk", "expect": ["log-journal-persistence-check"], "k": 3, "topic": "system-log"}
+{"q": "I combined -u, -p and -g in journalctl, do the filters AND together, and what does -o change in the output", "expect": ["log-journalctl-filter-flags"], "k": 3, "topic": "system-log"}
+{"q": "read the boot before the newest one, and a journal directory copied from another machine", "expect": ["log-journalctl-previous-boot-and-saved-journal"], "k": 3, "topic": "system-log"}
+{"q": "is this error new or normal for this host, how do I judge it by repeats, neighbours and earlier boots", "expect": ["log-line-triage-by-context"], "k": 3, "topic": "system-log"}
+{"q": "the message exists in the kernel source but never in my log, and one hit is not one event", "expect": ["log-lines-over-reading-pitfalls"], "k": 3, "topic": "system-log"}
+{"q": "Your BIOS seems to not contain a fix for K8 errata #93", "expect": ["log-lines-over-reading-pitfalls"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "the account got locked after failed logins and the sudo lines are not in the journal, who failed and who is locked", "expect": ["log-pam-sudo-and-faillock-lines"], "k": 3, "topic": "system-log"}
+{"q": "an account is locked after repeated bad passwords, how do I see its failure count and when the lock ends", "expect": ["log-pam-sudo-and-faillock-lines"], "k": 3, "topic": "system-log"}
+{"q": "the log I need is older than the live file, how do I find and read the rotated .gz or .xz copies", "expect": ["log-rotated-and-compressed-text-logs"], "k": 3, "topic": "system-log"}
+{"q": "a bare CR2 line or a PMD permission warning in dmesg, is it part of an oops nearby", "expect": ["log-routine-looking-lines-that-are-faults"], "k": 3, "topic": "system-log"}
+{"q": "CR2: 0000000000000018", "expect": ["log-routine-looking-lines-that-are-faults"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "where does this host keep its logs, only the journal or also text files under /var/log", "expect": ["log-sources-journald-and-rsyslog"], "k": 3, "topic": "system-log"}
+{"q": "one ssh login left several sshd lines, how do I tell from them which user got in and how the connection ended", "expect": ["log-sshd-connection-and-auth-lines"], "k": 3, "topic": "system-log"}
+{"q": "which user and address did this ssh connection come from, and did it authenticate before it closed", "expect": ["log-sshd-connection-and-auth-lines"], "k": 3, "topic": "system-log"}
+{"q": "a service keeps restarting until systemd refuses further starts, what is the rate limit and what does a watchdog stop mean", "expect": ["log-start-limit-and-watchdog"], "k": 3, "topic": "system-log"}
+{"q": "systemd[1]: app.service: Start request repeated too quickly.", "expect": ["log-start-limit-and-watchdog"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "how do I select lines from a plain text log and print record numbers or a time window with awk", "expect": ["log-text-file-filtering-grep-awk"], "k": 3, "topic": "system-log"}
+{"q": "the unit shows Failed with result exit-code or timeout, what does each result value mean", "expect": ["log-unit-result-strings"], "k": 3, "topic": "system-log"}
+{"q": "systemd[1]: app.service: Failed with result 'exit-code'.", "expect": ["log-unit-result-strings"], "k": 3, "topic": "system-log", "class": "log"}
+{"q": "how do I read a heap-buffer-overflow report, which stack is the access and which is the allocation and free", "expect": ["asan-report-decode"], "k": 3, "topic": "process-core"}
+{"q": "ERROR: AddressSanitizer: heap-use-after-free on address 0x602000000010 at pc 0x000000401234", "expect": ["asan-report-decode"], "k": 3, "topic": "process-core", "class": "log"}
+{"q": "ulimit -c is zero or core_pattern pipes to a program, which two settings decide whether a core gets written", "expect": ["core-dump-gates-rlimit-and-core-pattern"], "k": 3, "topic": "process-core"}
+{"q": "the process crashed and printed Aborted (core dumped) but I cannot find any core file", "expect": ["core-file-not-written-checklist"], "k": 3, "topic": "process-core"}
+{"q": "coredumpctl list is empty or the entry was already deleted, how do I find a core and pull it out to a file", "expect": ["coredumpctl-find-and-extract-a-core"], "k": 3, "topic": "process-core"}
+{"q": "the core came from a different machine and gdb shows its libraries without symbols, how do I point it at local copies", "expect": ["gdb-core-missing-libraries-and-sysroot"], "k": 3, "topic": "process-core"}
+{"q": "which thread took the signal in a multithreaded core, and how do I print the stack of every thread", "expect": ["gdb-core-threads-and-frames"], "k": 3, "topic": "process-core"}
+{"q": "how do I load a core together with its executable in gdb and see which signal killed the process", "expect": ["gdb-open-a-core-and-read-the-crash-frame"], "k": 3, "topic": "process-core"}
+{"q": "malloc says corrupted top size and free says double free in tcache, which call is the cause", "expect": ["glibc-malloc-abort-messages-decode"], "k": 3, "topic": "process-core"}
+{"q": "free(): double free detected in tcache 2", "expect": ["glibc-malloc-abort-messages-decode"], "k": 3, "topic": "process-core", "class": "log"}
+{"q": "what do the si_code values in _siginfo mean, SEGV_MAPERR and the odd large or negative ones", "expect": ["siginfo-si-code-names-and-values"], "k": 3, "topic": "process-core"}
+{"q": "a program died under strace, how do I read the last syscalls and the signal from the saved trace", "expect": ["strace-last-syscalls-before-a-crash"], "k": 3, "topic": "process-core"}
+{"q": "what do -1 ENOENT, unfinished and resumed lines, and the closing line of a trace mean", "expect": ["strace-output-line-formats"], "k": 3, "topic": "process-core"}
+{"q": "openat(AT_FDCWD, \"/etc/app.conf\", O_RDONLY) = -1 ENOENT (No such file or directory)", "expect": ["strace-output-line-formats"], "k": 3, "topic": "process-core", "class": "log"}
+{"q": "how do I read a memcheck Invalid read, the block line and a definitely lost leak", "expect": ["valgrind-memcheck-report-decode"], "k": 3, "topic": "process-core"}
+{"q": "Invalid read of size 8", "expect": ["valgrind-memcheck-report-decode"], "k": 3, "topic": "process-core", "class": "log"}
+{"q": "the core says SIGBUS with a si_code, which processor exception produced it and what should si_addr hold", "expect": ["x86-fault-to-signal-and-si-code"], "k": 3, "topic": "process-core"}
+{"q": "gdb says no function contains program counter for the selected frame, how do I disassemble around the pc", "expect": ["disassemble-around-the-crash-pc"], "k": 3, "topic": "binary-analysis"}
+{"q": "gdb finds no debugging symbols because the debug info is in a separate file, what is gnu_debuglink", "expect": ["dwarf-sections-and-split-debug-files"], "k": 3, "topic": "binary-analysis"}
+{"q": "is this ELF a PIE executable or a shared object, and which notes and segments does it carry", "expect": ["elf-headers-and-notes-with-readelf"], "k": 3, "topic": "binary-analysis"}
+{"q": "the binary is stripped and nm shows no symbols, which names survive strip", "expect": ["elf-symbol-tables-and-stripped-binaries"], "k": 3, "topic": "binary-analysis"}
+{"q": "segfault at address 0x18, how do I work out which pointer in the faulting instruction was bad", "expect": ["faulting-instruction-to-fault-address"], "k": 3, "topic": "binary-analysis"}
+{"q": "rip is 0x55555555 and gdb prints ??, how do I rebase a PIE address from the core to a file offset", "expect": ["pie-address-to-file-offset-in-a-core"], "k": 3, "topic": "binary-analysis"}
+{"q": "which shared libraries does this binary need, and is running ldd on it safe", "expect": ["shared-library-needs-without-running-the-binary"], "k": 3, "topic": "binary-analysis"}
+{"q": "gdb backtrace is all question marks in a binary built without symbols, how do I find which function crashed from the raw pc", "expect": ["stripped-binary-crash-without-symbols"], "k": 3, "topic": "binary-analysis"}
+{"q": "which register holds the first argument and the return value, and where does the seventh argument go", "expect": ["x86-64-registers-and-calling-convention"], "k": 3, "topic": "binary-analysis"}
+{"q": "the process stopped inside a system call, which register holds the number and why is rax 0xffffffffffffffda", "expect": ["x86-64-syscall-registers-at-a-crash"], "k": 3, "topic": "binary-analysis"}
+{"q": "which separate debug file belongs to this core, is the build-id enough to match them", "expect": ["build-id-links-binary-core-and-debug-file"], "k": 3, "topic": "debug-artifacts"}
+{"q": "which package carries the kernel DWARF for this dump on rhel, sles or debian, and must the version equal the dump's release", "expect": ["debuginfo-package-per-family"], "k": 3, "topic": "debug-artifacts"}
+{"q": "I have a build id and want the executable, its debug file or the source, how do I ask a debuginfod server", "expect": ["debuginfod-lookup-by-build-id"], "k": 3, "topic": "debug-artifacts"}
+{"q": "gdb asks about debuginfod and readelf is slow on a stripped file, is it sending my core to a server", "expect": ["debuginfod-urls-make-analysis-tools-contact-servers"], "k": 3, "topic": "debug-artifacts"}
+{"q": "crash says namelist mismatch and drgn wants debugging symbols, do my symbols fit the dump release and build", "expect": ["symbols-must-match-the-dump"], "k": 3, "topic": "debug-artifacts"}
