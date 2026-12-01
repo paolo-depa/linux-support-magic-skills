@@ -1,6 +1,6 @@
 ---
 id: crash-triage-first-commands
-title: The first five crash commands on an unfamiliar vmcore
+title: The first crash commands on an unfamiliar vmcore
 topic: vmcore
 type: howto
 families: [all]
@@ -11,22 +11,23 @@ artifacts: [vmcore]
 symptoms: [where do I start with this vmcore, crash triage order, which cpu panicked, which tasks were running]
 verified: unverified
 risk: read-only
-updated: 2026-11-30
+updated: 2026-12-01
 sources: [https://docs.kernel.org/admin-guide/kdump/kdump.html]
 ---
 
-# The first five crash commands on an unfamiliar vmcore
+# The first crash commands on an unfamiliar vmcore
 
 ## Summary
-An unknown dump is read in one order: what the kernel said, which CPU died and where, what every CPU was doing, which tasks were awake, and which modules were loaded. Each answer narrows the next question.
+Read an unknown dump in one order: what the kernel said, which CPU died and where, what each CPU's active task was doing, which tasks were blocked, which modules were loaded. Each answer narrows the next question.
 
 ## Details
 - `log` first: the panic string, the oops and the last warnings are usually the whole story.
-- `bt` reads the stack of the crashing task; `bt -a` reads every CPU.
+- `bt` reads the stack of the crashing task; `bt -p` prints only the panic task's stack.
+- `bt -a` prints the task that was active on each CPU; a task asleep at the time does not appear.
 - if several CPUs show the same top frames -> they wait on one lock or one resource; name it from the frames.
-- `ps` lists tasks with their state; `foreach UN ps -m` lists only the uninterruptible ones, which is where a hang shows.
-- `mod` lists loaded modules with their sizes and addresses; an out-of-tree module here changes how far the dump can be trusted.
-- `sys` shows the panic string, the uptime and the version in one screen, which is a cheap sanity check of the symbol match.
+- `ps` shows a two-letter state; `foreach UN ps -m` lists the tasks in uninterruptible sleep, each with the time since it last ran.
+- `mod` lists the loaded modules by name; `sys -t` prints the taint letters that mark an out-of-tree or proprietary module.
+- `sys` shows the panic string, the uptime and the version in one screen, a cheap check of the symbol match.
 
 ## Commands
 
@@ -38,10 +39,11 @@ An unknown dump is read in one order: what the kernel said, which CPU died and w
 | all | `crash> ps` | unverified |
 | all | `crash> foreach UN ps -m` | unverified |
 | all | `crash> mod` | unverified |
+| all | `crash> sys -t` | unverified |
 
 ## Pitfalls
-- `bt -a` on a large machine prints hundreds of lines; pipe it to a file and read the crashing CPU first.
-- `foreach UN ps -m` walks every task; on a host with many thousands of tasks it is slow but it is the reliable list of blocked tasks.
+- `bt -a` prints one stack per CPU; send it to a file and read the crashing CPU first.
+- `foreach UN ps -m` needs last-run timestamps in the kernel; if `-m` is refused, run `ps` and keep the `UN` rows.
 
 ## Related
 - crash-blocked-task-forensics: reading the blocked-task list

@@ -11,36 +11,34 @@ artifacts: [kernel-log, vmlinux, debuginfo]
 symptoms: [decode_stacktrace.sh, translate call trace to file and line, Code line disassemble, vmlinux image for release not found]
 verified: unverified
 risk: read-only
-updated: 2026-11-30
-sources: [https://raw.githubusercontent.com/torvalds/linux/master/scripts/decode_stacktrace.sh]
+updated: 2026-12-01
 ---
 
 # Symbolize a saved oops log with decode_stacktrace.sh
 
 ## Summary
-The kernel script `scripts/decode_stacktrace.sh` reads oops text on standard input and rewrites each `func+off/size` entry with file and line. It also disassembles the `Code:` line through the sibling script `decodecode`. It works on a saved log, so no live host is needed.
+The kernel script `scripts/decode_stacktrace.sh` adds file and line to each `func+off/size` entry of an oops read on standard input, and disassembles the `Code:` line with the sibling `decodecode` script.
 
 ## Details
-- `<OOPS_FILE>` is the saved oops text.
-- `<VMLINUX>` is the vmlinux file with debug info for the crashed build. `<RELEASE>` is the kernel release string from the oops header.
-- With `-r <RELEASE>` it searches `/boot`, `/usr/lib/debug/boot` and `/lib/modules/<RELEASE>` for the vmlinux.
-- if it says the vmlinux image for the release is not found -> the debug package is missing or elsewhere; pass `<VMLINUX>` instead.
-- Module entries need the `.ko` with debug info; the script warns when it has none.
-- if a line stays unchanged -> that address did not resolve; the debug info does not match.
-- It moves each call-trace address back one byte to land on the call. Option `-R` keeps the address as printed.
-- It needs `nm`, `addr2line`, `readelf` and `awk`, plus `gdb` for module lookups. It finds `decodecode` in its own directory, so keep the two scripts together.
+- `<OOPS_FILE>` saved oops text; `<VMLINUX>` matching vmlinux with debug info; `<RELEASE>` release in the oops header; `<BASE_PATH>` source tree; `<KERNEL_SRC>` tree with the script.
+- up to kernel 5.4 (RHEL 8's 4.18 copy) two arguments are required, `<VMLINUX> <BASE_PATH>`; from 5.9 one argument and `-r <RELEASE>` are enough.
+- `-r` checks `/boot` and `/usr/lib/debug/boot` for `vmlinux-<RELEASE>` or its `.debug` twin, and `/lib/modules/<RELEASE>` and `build/` for `vmlinux`.
+- if it reports `vmlinux image for release <RELEASE> is not found` (5.9 to 7.0) -> on RHEL it is in `/usr/lib/debug/lib/modules/<RELEASE>/`, which `-r` misses; pass `<VMLINUX>`.
+- up to 7.0 offsets are decoded as printed; from 7.1 one byte is subtracted by default (not at offset 0) and `-R` keeps the printed address.
+- module entries need the `.ko` with debug info; 6.12 warns when it has none or is missing, 4.18 leaves the line unchanged.
+- 4.18 calls `nm`, `grep`, `awk`, `addr2line`, `head`; 6.12 calls `nm`, `awk`, `addr2line`, `readelf`, and `gdb` only for the release without `-r`.
+- `decodecode` sits beside the script; what it needs (`as`, `objdump`) is unverified.
 
 ## Commands
 
 | Family | Command | Verified |
 | - | - | - |
 | all | `<KERNEL_SRC>/scripts/decode_stacktrace.sh <VMLINUX> < <OOPS_FILE>` | unverified |
+| all | `<KERNEL_SRC>/scripts/decode_stacktrace.sh <VMLINUX> <BASE_PATH> < <OOPS_FILE>` | unverified |
 | all | `<KERNEL_SRC>/scripts/decode_stacktrace.sh -r <RELEASE> < <OOPS_FILE>` | unverified |
-| all | `<KERNEL_SRC>/scripts/decodecode < <OOPS_FILE>` | unverified |
 
 ## Pitfalls
-- Both scripts are in the kernel source tree; copy them from the matching major version.
-- Families install the debug file under different names; if `-r` fails, find it with the package manager.
+- Copy both scripts from the source tree of the logged kernel.
 
 ## Related
 - oops-address-to-source-line: the same mapping for one address

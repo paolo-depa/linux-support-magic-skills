@@ -8,10 +8,10 @@ releases: [all]
 arch: [x86_64]
 tools: [drgn, crash]
 artifacts: [vmcore, vmlinux]
-symptoms: [has no member named state, AttributeError __state, task_struct state, find D state tasks in vmcore]
+symptoms: [has no member 'state', AttributeError __state, task_struct state, find D state tasks in vmcore]
 verified: unverified
 risk: read-only
-updated: 2026-11-30
+updated: 2026-12-01
 sources: [https://raw.githubusercontent.com/torvalds/linux/v5.13/include/linux/sched.h, https://raw.githubusercontent.com/torvalds/linux/v5.14/include/linux/sched.h, https://drgn.readthedocs.io/en/latest/helpers.html]
 ---
 
@@ -25,7 +25,7 @@ In the kernel headers up to 5.13 the run state of a task is `task_struct.state`,
 - if the error says there is no member `state` -> the dump is from a 5.14 or newer base kernel; use `__state`.
 - if the error says there is no member `__state` -> the base kernel is older than 5.14; use `state`.
 - if the code only needs a letter such as R, S or D -> call the helper `task_state_to_char(<TASK>)`, which reads whichever field exists.
-- if the code compares the raw number with a constant such as 2 -> do not; the bit values and the field type changed, use the helper.
+- if the code compares the raw number with a constant such as 2 -> do not; the field type changed, use the helper.
 
 ## Commands
 

@@ -11,37 +11,38 @@ artifacts: [vmcore]
 symptoms: [inspect a struct in the dump, read raw memory at an address, who owns this pointer, page struct state]
 verified: unverified
 risk: read-only
-updated: 2026-11-30
+updated: 2026-12-01
 sources: [https://docs.kernel.org/admin-guide/kdump/kdump.html]
 ---
 
 # Read kernel memory and structures in crash
 
 ## Summary
-Once a stack names a function, the next question is what the structure it used contained. crash reads typed structures, raw memory and page information from the dump, which is how a theory about a corrupted field is confirmed or dropped.
+A stack frame names a function; the next question is what structure it used. crash reads typed structures, raw memory and page information from the dump, which confirms or drops a corruption theory.
 
 ## Details
-- `<TYPE>` is a kernel type such as `task_struct`; `<ADDR>` is an address from a stack, a register or a symbol.
-- `struct <TYPE> <ADDR>` prints the structure with every field, decoded by type.
-- `rd -s <ADDR>` reads memory and marks strings; `rd -a <SYM>` prints a symbol as text, useful for a banner string.
-- `kmem -p` prints the page structure for physical memory, which shows flags such as a poisoned or slab page.
-- `vm -p` walks a task's virtual memory, mapping virtual addresses to physical pages.
-- if a pointer looks plausible but the structure is nonsense -> the pointer is stale or the symbols are wrong; check the symbols before believing corruption.
-- if an address is in a module -> the module's own debuginfo is needed for types; without it crash still reads raw memory.
+- `<TYPE>` is a kernel type such as `task_struct`; `<ADDR>` and `<SYM>` are an address and a symbol name; `<COUNT>` is a number of words; `<PID>` is a task id; `<HEXFLAGS>` is a hex flags value.
+- `struct <TYPE> <ADDR>` prints the structure, decoded by type; `-o` adds member offsets.
+- `rd -s <ADDR> <COUNT>` prints COUNT words and writes a symbol name beside values that point into kernel text or data.
+- `rd -a <SYM>` prints the text stored at that symbol and stops at the first non-printable byte, for example `rd -a linux_banner`.
+- `kmem -p <ADDR>` prints one page line: page address, physical address, mapping, index, count and flags; `kmem -g <HEXFLAGS>` decodes flags.
+- `vm -p <PID>` maps that task's pages to physical addresses, or the current context's without a PID.
+- if an address is in a module -> load its debug data with `mod -S` before trusting a type; raw reads work without it.
 
 ## Commands
 
 | Family | Command | Verified |
 | - | - | - |
 | all | `crash> struct <TYPE> <ADDR>` | unverified |
-| all | `crash> rd -s <ADDR>` | unverified |
+| all | `crash> rd -s <ADDR> <COUNT>` | unverified |
 | all | `crash> rd -a <SYM>` | unverified |
-| all | `crash> kmem -p` | unverified |
-| all | `crash> vm -p` | unverified |
+| all | `crash> kmem -p <ADDR>` | unverified |
+| all | `crash> vm -p <PID>` | unverified |
+| all | `crash> mod -S` | unverified |
 
 ## Pitfalls
 - A structure that prints with impossible values is more often a wrong address or wrong symbols than a corrupted field.
-- `kmem -p` output is huge; filter it with a supplied utility rather than reading it whole.
+- Never run `kmem -p` without an address on a large dump: it walks every page. Give the page or address you care about, or redirect the output to a file and search it.
 
 ## Related
 - symbols-must-match-the-dump: the first thing to rule out
