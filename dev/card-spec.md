@@ -30,7 +30,7 @@ Restricted YAML: `key: value`, inline lists `[a, b]`, no nesting, no commas insi
 | `releases` | subset of `rhel8 rhel9 rhel10 sles15sp6 sles15sp7 sles16 debian12 debian13 ubuntu2204 ubuntu2404`, or `[all]` |
 | `arch` | `[x86_64]` for now |
 | `tools` | lowercase tool names used or explained, for filtering |
-| `artifacts` | what the card works on: `vmcore`, `core`, `vmlinux`, `debuginfo`, `kernel-log`, `binary`, `sosreport`, `supportconfig`, `source`, `build` |
+| `artifacts` | what the card works on: `vmcore`, `core`, `vmlinux`, `debuginfo`, `kernel-log` (kernel ring buffer text such as dmesg), `log` (journals, rsyslog output and other plain-text log files), `binary`, `sosreport`, `supportconfig`, `source`, `build` |
 | `symptoms` | 2 to 6 short phrases: the words a user would type or paste (error strings, log lines, a question in shorthand) |
 | `verified` | lowest command tag in the card (`man`, `unverified`, `lab`), or `none` when it has no commands |
 | `risk` | highest risk of any command: `read-only`, `intrusive`, `disruptive` |
@@ -74,7 +74,7 @@ Log excerpts are normalised before scoring: timestamps, monotonic stamps, syslog
 ## Validator rules (T011)
 
 Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; Related id that does not exist; duplicate ids.
-Warnings: over 600 tokens; no `symptoms`; family rows mixed with an `all` row.
+Warnings: over 600 tokens; no `symptoms`; a family row repeats the command of an `all` row.
 
 ## Seeded defects for the T011 test (each must fail)
 
@@ -108,7 +108,7 @@ After a kernel panic captured by kdump, the dump file is not always called `vmco
 
 ## Details
 - if the host is RHEL or SLES -> the dump is a file named `vmcore` inside a timestamped folder under `/var/crash`.
-- if the host is Debian or Ubuntu (package kdump-tools) -> the dump is `dump.<TS>` next to `dmesg.<TS>` inside `/var/crash/<TS>`; a file named `dump-incomplete` means the save did not finish.
+- if the host is Debian or Ubuntu (package kdump-tools) -> the dump is `dump.<TS>` next to `dmesg.<TS>` inside `/var/crash/<TS>`; the name of an incomplete-save marker file is not checked.
 - if SLES -> the folder also holds `dmesg` and a `README.txt` (checked on SLES 15 SP6; SLES 16 not checked).
 
 ## Pitfalls

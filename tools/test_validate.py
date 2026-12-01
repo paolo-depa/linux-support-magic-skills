@@ -87,6 +87,38 @@ class ValidatorTest(unittest.TestCase):
                     "topic: kernel-log", "topic: vmcore")
         self.assert_fails_with("`topic` must equal the folder name")
 
+    def test_mixed_table_with_different_commands_is_quiet(self):
+        # kdump-failure-modes keeps an `all` row beside family rows whose
+        # commands differ; that is allowed (ADR 0008).
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("repeats the command of an `all` row", result.stdout)
+
+    def test_family_row_repeating_all_command_warns(self):
+        # The family row drops the backticks on purpose: the comparison trims
+        # spaces and backticks, so it still matches the `all` row above it.
+        self.mutate("vmcore/kdump-failure-modes.md",
+                    "| sles | `systemctl status kdump` | unverified |",
+                    "| sles | cat /proc/cmdline | unverified |")
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "WARN  deck/cards/vmcore/kdump-failure-modes.md: "
+            "family row repeats the command of an `all` row",
+            result.stdout)
+
+    def test_artifact_log_accepted(self):
+        self.mutate("vmcore/kdump-failure-modes.md",
+                    "artifacts: [vmcore]", "artifacts: [log]")
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+
+    def test_defect_unknown_artifact(self):
+        self.mutate("vmcore/kdump-failure-modes.md",
+                    "artifacts: [vmcore]", "artifacts: [journal]")
+        self.assert_fails_with("`artifacts` must be a non-empty subset of")
+
 
 if __name__ == "__main__":
     unittest.main()

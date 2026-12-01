@@ -75,6 +75,7 @@ def check_commands(rep, where, section, fm, tags_used):
         rep.error(where, "`## Commands` table needs a `| - | - | - |` separator row")
         return
     families = set()
+    all_commands, family_commands = set(), []
     for cells in rows[2:]:
         if len(cells) != 3:
             rep.error(where, "`## Commands` row must hold 3 cells; a pipe inside a cell is not allowed")
@@ -96,11 +97,16 @@ def check_commands(rep, where, section, fm, tags_used):
             continue
         tags_used.add(tag)
         families.add(family)
+        command_key = command.strip(" `")
+        if family == "all":
+            all_commands.add(command_key)
+        else:
+            family_commands.append(command_key)
     covered = {lib.RELEASES.get(f, "debian" if f == "ubuntu" else f) for f in families}
     if families and "all" not in families and not {"rhel", "sles", "debian"} <= covered:
         rep.error(where, "need an `all` row or rows covering rhel, sles and debian (release rows count)")
-    if "all" in families and families != {"all"}:
-        rep.warn(where, "`all` row mixed with family rows; keep one or the other")
+    if all_commands.intersection(family_commands):
+        rep.warn(where, "family row repeats the command of an `all` row")
     for line in section.split("\n"):
         if line.startswith(CONFIRM):
             if len(line) <= len(CONFIRM) + 1:

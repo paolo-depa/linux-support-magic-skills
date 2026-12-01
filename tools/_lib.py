@@ -24,7 +24,7 @@ TYPES = ["concept", "howto", "reference", "pitfall", "decode"]
 ARCHES = ["x86_64"]
 ARTIFACTS = [
     "vmcore", "core", "vmlinux", "debuginfo", "kernel-log",
-    "binary", "sosreport", "supportconfig", "source", "build",
+    "log", "binary", "sosreport", "supportconfig", "source", "build",
 ]
 CARD_SECTIONS = ["Summary", "Details", "Commands", "Pitfalls", "Related"]
 CARD_KEYS = [
