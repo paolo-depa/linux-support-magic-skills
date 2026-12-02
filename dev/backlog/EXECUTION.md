@@ -7,6 +7,7 @@ Goal: fewest context loads and widest same-tier parallelism. A **run** is one se
 Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014), M2 (T020-T023, 13 cards), M3 (T095, T090), H2 (T060, T079). G1, G2, G3 and G7 approved; T171 postponed.
 G3 approved 2026-12-01 with these decisions: (a) full review of every weaker-tier card until the E15 eval stop; (b) the skill skeleton is generated and the workflow written by hand; (c) E15 first. The review rule in `PROTOCOL.md` carries them.
 2026-12-02: E15 and E3 written, reviewed and committed; the workflow v2 tasks T190 to T196 are in progress.
+2026-12-02: E10 written, reviewed and committed: 29 cards (topic performance 21, topic live-system 8; the fio card and the sysfs card are postponed with T100) and five skills (T107 to T111); the two-pass trial T193 ran on lanes B1 and B2; the deck holds 134 cards, 224 questions and 8 skills; nothing is pushed.
 Next in the critical path: the workflow v2 runs W-v2a and W-v2b, then the two-pass review trial T193 on the next writing epic, with H-S then M-S beside them.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
