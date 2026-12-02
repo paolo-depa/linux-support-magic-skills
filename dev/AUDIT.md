@@ -828,3 +828,120 @@ Rows per lane, one table per fixed card.
 | plain `io_schedule()` when that is 0 | plain `io_schedule()` when the timeout value is 0 | v6.1 `block/blk-core.c` lines 1167-1177 |
 | present at v5.14 to v6.12; v4.18 has plain `io_schedule()` | in `blk-core.c` at the cached tags v5.14 to v6.12; v4.18 has plain `io_schedule()` there; no tag boundary provable | `tools/kgrep blk_io_schedule`, `tools/kgrep io_schedule block/blk-core.c` (v4.18 line 1552) |
 | the first report averages since boot (no source named) | the first iostat report averages since boot (host iostat(1)); source attribution added, claim unchanged | host iostat(1) DESCRIPTION ("time since the system was booted, unless the -y option is used") |
+
+## T072-b review of the wave b E10 cards
+
+Rows per lane, one table per fixed card.
+
+### Lane R3
+
+## sar-read-a-saved-sysstat-data-file
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Checked with `TZ=Asia/Tokyo`: 23:33 without `-t` and 15:33 with it | 24-hour values need `LC_ALL=C`; the en_US locale prints `11:33 PM` | reviewer run of `sar -f` with `TZ=Asia/Tokyo` under both locales, sysstat 12.8.1; sar(1) S_TIME_FORMAT and `-t` |
+| A file written with only `-u` still held 40 activities | a `sar -o` file made with only `-u` held 40 activities because `-o` calls sadc with `-S ALL` | sar(1) `-o`; `sadf -H` run |
+| A gap proves only missing records, not an idle host; the file does not say why | its cause is not checked | sa1(8) `--boot`, `--sleep` (marks exist, so "does not say" was unsupported) |
+| Related: four ids | adds sysstat-collection-restart-marks-and-retention | card exists on disk |
+
+## sar-cpu-run-queue-memory-and-swap-reports
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `-x` appends Minimum, Maximum and Average rows to any of these reports; if the peak matters read Maximum | `-x` adds minimum and maximum values beside the average at the report end; runs of `-u -x` and `-r -x` showed the three rows, `-u` Maximum equalled the largest interval row; if a maximum matters add `-x`; command row added | sar(1) `-x`; reviewer runs on sysstat 12.8.1 |
+| Related: iostat is "the device view behind `%iowait`" | device columns beside CPU rows; adds mpstat and vmstat cards | proc_stat(5) calls kernel iowait not reliable; cards exist on disk |
+
+## sar-block-device-paging-and-network-reports
+
+| Old claim | New claim | Source |
+| - | - | - |
+| only `majflt/s` had to load a page from disk | `fault/s` counts major plus minor faults, `majflt/s` those that had to load a page from disk | sar(1) `-B` fault/s and majflt/s |
+| Disk reports need `-S DISK` or `-S XDISK`; IP or IPv6 reports need `-S SNMP` or `-S IPV6` (host sar(1) and run) | disk reports depend on `-S DISK` or `-S XDISK`, `-n IP` on `-S SNMP`, `-n IP6` on `-S IPV6`; refusal text confirmed by runs of `-d` on a `-S SNMP` file and `-n IP` on a `-S DISK` file; `sar -o` files hold all | sar(1) `-d`, `-n IP`, `-n IP6`, `-o`; reviewer runs on sysstat 12.8.1 |
+| `-d -p` prints the device name last (run) | `-d -p` (`--pretty`) printed the device name last in a run | sar(1) `-p, --pretty`; reviewer run |
+| Related: two ids | adds sar-read-a-saved-sysstat-data-file | card exists on disk |
+
+## sadf-export-formats-and-utc-timestamps
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `-s` and `-e` use the printed zone (UTC default) since 12.1.5 | `-s` and `-e` follow the printed timestamps since 12.1.5: UTC by default, local with `-T`; a `-t` run matched the creator's zone; `-U` not checked | FAQ 2.8; reviewer runs of `sadf -s -e` with `-T` and `-t` on sysstat 12.8.1 |
+
+## sysstat-collection-restart-marks-and-retention
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `HISTORY` sets the days kept (after naming reports only) | `HISTORY` sets the days data files and reports are kept | sysstat(5) HISTORY |
+| `SA_DIR` sets the directory; defaults were not read | `SA_DIR` default `/var/log/sa`; the page gives no default for `HISTORY` or `COMPRESSAFTER`; config file not read | sysstat(5) SA_DIR, HISTORY, COMPRESSAFTER |
+| a day with no records: the cause is not provable from the file | the cause is not checked; a `--boot` record or `--sleep` comment may mark a restart or suspend | sa1(8) `--boot`, `--sleep` |
+| The config path is family-specific (not checked) | whether the config path differs by family is not checked | no local source for a per-family statement |
+
+## proc-pid-stat-and-status-fields-and-state
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `/proc/<PID>/stat` is one line of numbers | one line of fields (comm and state are text); `<PID>` defined in the Summary | proc_pid_stat(5) fields (2) and (3); reviewer run of `cat /proc/self/stat` |
+| Related: three ids | adds proc-parsing-pitfalls-comm-counters-and-permissions | card exists on disk |
+
+## proc-pid-fd-limits-io-and-maps-files
+
+| Old claim | New claim | Source |
+| - | - | - |
+| counters are not atomic | the page calls the counters not atomic: a read can tear where 64-bit operations may | proc_pid_io(5) CAVEATS |
+| `maps`/`smaps`/`statm` the memory map | `maps`, `smaps` and `statm` the mappings and memory use | proc_pid_statm(5) |
+| Related: three ids | adds proc-parsing-pitfalls-comm-counters-and-permissions | card exists on disk |
+
+## proc-system-files-loadavg-stat-meminfo-and-vmstat
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Related: three ids | adds sar-cpu-run-queue-memory-and-swap-reports and proc-parsing-pitfalls-comm-counters-and-permissions | cards exist on disk |
+
+### Lane R4
+
+## stress-ng-load-generation-and-safety-limits
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Summary: its page warns that memory and disk stressors can thrash a host and that root makes them harder to kill | thrashing may be hard to stop; root changes out-of-memory settings so stressors become unkillable in low memory (the page names no memory or disk stressor in the thrash warning) | host stress-ng(1) 0.22.01 DESCRIPTION, read on the host |
+| `--timeout <T>` (or `-t`) limits the run | runs each stressor for at least `<T>`; a swapped-out one may stop later | host stress-ng(1) `-t N, --timeout T` |
+| the default timeout is 24 hours (in Details) | kept, moved to Pitfalls with `--timeout 0` runs with no limit | host stress-ng(1) `--timeout` |
+| no statement on `<N>` of 0 | `<N>` 0 means the number of processors | host stress-ng(1) DESCRIPTION |
+| `--cpu` row not behind a confirm line | added CONFIRM WITH HUMAN for `--cpu` (tests can make poorly designed hardware run hot) | host stress-ng(1) DESCRIPTION |
+| `--vm` confirm: can push the host into the OOM killer | can trip the OOM killer when memory and swap are short (the page's wording for `--vm`) | host stress-ng(1) `-m N, --vm N` |
+
+## iperf3-server-and-client-throughput-run
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `<N>` seconds or streams (one placeholder for time, streams and bit rate) | `<N>` a number: seconds for `-t` `-O` `-i`, a stream count for `-P`, a bit rate for `-b` | host iperf3(1) 3.22 option text |
+| `-O <N>` omits the first N s | `-O <N>` runs a pre-test of N s and omits its statistics | host iperf3(1) and `iperf3 -h` (-O, --omit) |
+| `-i` and `-J` listed under client flags | listed as general flags | host iperf3(1) GENERAL OPTIONS (`-i`, `-J` are not in the client-specific section) |
+| `iperf3 -s` confirm: opens a listening TCP port that other hosts can reach | opens a listening TCP port that accepts iperf3 clients (the page does not state which interfaces it binds; `-B` exists) | host iperf3(1) 3.22, `-B`, `-s` |
+
+## sysbench-cpu-memory-and-fileio-runs
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Summary: no test needs a database; fileio needs `prepare` | the tests compiled in on this host are fileio, cpu, memory, threads and mutex (nothing about needing a database or `prepare` before `run`) | `sysbench --help` (Compiled-in tests), sysbench 1.0.20 |
+| version 1.0.20 has no man page | this host has no man page (`man -w sysbench`: no manual entry); other packages not checked | `man -w sysbench` on the host |
+| `fileio prepare` writes the data in the current directory (default total size 2G) and `cleanup` removes them | help describes none of the commands; it calls `--file-num` the number of files to create and `--file-total-size` their total size (defaults 128 and 2G); what `prepare` writes, what `cleanup` removes and in which directory: not checked | `sysbench --help`, `sysbench fileio help` |
+| confirm: `prepare` and `run` write files in the current directory (default total size 2G), `cleanup` deletes them | confirm: `prepare` creates files (default 128, total 2G), a fileio `run` may write to disk, `cleanup` may delete them; directory not checked | `sysbench fileio help` |
+| `--events=0` means no event limit (help) | `--events` limits total events; help does not say what 0 does (the line reads: limit for total number of events, default 0) | `sysbench --help` |
+
+## benchmark-method-baseline-repeat-and-tool-limits
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Summary: a benchmark answers a question only when the same test runs the same way before and after a change (unlabelled method line) | same sentence labelled "Usual practice:" (no page states it) | brief rule: method lines are labelled usual practice |
+| `iperf3 -O` omits a number of seconds given with it | `iperf3 -O` takes a number of seconds for a pre-test whose statistics are left out, which the page ties to TCP slow start | host iperf3(1) 3.22 `-O, --omit` |
+| bogo operations count work done, not throughput | bogo operations are a count of stressor iterations; the page says do not use them as a reliable throughput measure | host stress-ng(1) `-M, --metrics` table |
+| two pitfall lines (number without version, kernel, host; changed another setting too) stated as fact | both labelled "usual practice:" | brief rule: method lines are labelled usual practice |
+
+## proc-parsing-pitfalls-comm-counters-and-permissions
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Summary: a ptrace gate blocks other users' files | a ptrace-mode gate can deny reads of some per-process files (the gate is a ptrace access mode check, not a per-user rule) | host proc_pid_io(5), proc_pid_fd(5), proc_pid_syscall(5) |
+| run here: `x y) z` in this shell's comm gave `295031 (x y) z) S ...` | run on one host: a process with comm `x y) z` gave `<PID> (x y) z) S ...`; the PID value is time-dependent and dropped; re-run on the reviewer's host gave the same shape and state field `y)` | reviewer run: symlink of sleep named `x y) z` in /tmp/opencode/R4, read of its /proc/PID/stat |
+| `/proc/<PID>/io` ... read twice and subtract (stated as fact) | labelled "usual practice", with the observation that the counters grew between two reads on this host | reviewer run: two reads of /proc/$$/io; proc_pid_io(5) (page does not say cumulative) |
+| `hidepid=1` hides files in other users' directories, `hidepid=2` the directories | `hidepid=1` blocks files inside other users' process directories, `hidepid=2` also hides those directories | host proc(5) hidepid text |
