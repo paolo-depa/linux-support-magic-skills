@@ -1,0 +1,9 @@
+#! title: procfs and sysfs inspection
+#! description: Use when a per-process or system value must be read from /proc on a live host: pick the file by the question, read the field with its unit and report the kernel it came from; /sys attributes are not covered by this deck.
+#! compatibility: Needs a shell on the live host; read-only.
+#! topics: live-system
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+proc-pid-stat-and-status-fields-and-state
+proc-pid-fd-limits-io-and-maps-files
+proc-system-files-loadavg-stat-meminfo-and-vmstat
+proc-parsing-pitfalls-comm-counters-and-permissions
