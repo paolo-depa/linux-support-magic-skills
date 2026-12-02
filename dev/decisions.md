@@ -101,3 +101,9 @@ One list of the open decisions. Each entry gives context, options, a recommendat
    - Options: before the table; anywhere in the Commands section.
    - Recommendation: before the table.
    - Status: answered 2026-12-02: before the table; the 15 flagged cards are fixed with the next writing epic; no card is edited now.
+
+17. G5: interim skill map and the first skill tasks.
+    - Context: the map covers 105 cards; T078 stays open.
+    - Options: approve with the decisions above; do not approve.
+    - Recommendation: approve, start T094 and T097.
+    - Status: answered 2026-12-02: approved as the working map with the eight decisions recorded in dev/skill-map.md; T094 and T097 start; T093 held for the T156 check.
