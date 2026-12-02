@@ -16,7 +16,7 @@ Before replying, delete the temporary files your work created (caches, bytecode,
 
 - TASK_ID: the backlog task id; it is also the log name.
 - LANE: the lane name, also the `/tmp/opencode/<LANE>/` folder.
-- ROLE: `writer`, `reviewer`, `survey` or `commit`.
+- ROLE: writer, reviewer, reviewer2, runner, survey or commit.
 - TIER: `L`, `M` or `H`, from the task row.
 - GOAL: the outcome in one sentence.
 - FILES_MAY_CHANGE: the exact paths the worker may edit.
