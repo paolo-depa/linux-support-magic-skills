@@ -1,0 +1,17 @@
+#! title: systemd boot and unit investigation
+#! description: Use when a boot is slow or fails, a unit fails or loops, or the system drops to emergency mode: read the boot log, the unit results and the journald state, and keep each statement on the card behind it.
+#! compatibility: Needs a shell on the host under investigation, or a copy of its journal tree, and the privilege the cards name to read system entries.
+#! topics: system-log
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+log-emergency-and-rescue-entry
+log-initramfs-and-early-boot
+systemd-boot-targets-and-required-versus-wanted-units
+fstab-nofail-and-device-timeout-against-emergency-mode
+systemd-analyze-blame-critical-chain-time-and-verify
+failed-unit-triage-is-system-running-and-systemctl-failed
+log-unit-result-strings
+log-start-limit-and-watchdog
+log-journalctl-previous-boot-and-saved-journal
+log-journal-persistence-check
+journald-corrupt-journal-files-verify-and-read
+journald-rate-limit-and-size-limit-settings
