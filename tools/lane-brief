@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""Print only the survey blocks one writer lane needs.
+
+A survey is one Markdown file. The author marks each block with an HTML comment
+alone on its line, so a rendered survey shows no marker:
+
+  <!-- lane: shared -->      printed for every lane
+  <!-- lane: NAME -->        printed for that lane
+  <!-- lane: NAME1, NAME2 -->  printed for each named lane
+  <!-- /lane -->             closes the block
+
+Text outside blocks is the survey's own prose and is never printed. Markers
+inside a fenced code block are ignored, so a survey may show the format. A
+fence opens at a line starting with three or more backticks or tildes and
+closes at a line of the same character, as long, with nothing after it. A
+marker line is trimmed of outer spaces; the tokens are exact.
+
+Usage:
+  tools/lane-brief LANE [--survey FILE] [--budget N] [--repo DIR]
+
+Without --survey the tool picks the file of dev/*-fact-survey.md (sorted by
+name) that has a marker naming LANE. Exactly one must match.
+
+Exit codes: 0 printed; 1 unknown lane or no unique default survey; 2 usage or
+survey/marker error; 3 over --budget. Standard library only, read-only: it
+writes nothing, not even a temporary file.
+"""
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+LANE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+OPEN_RE = re.compile(r"^<!-- lane: ?(.*) -->$")
+CLOSE = "<!-- /lane -->"
+FENCE_CHARS = "`~"
+RESERVED = "shared"
+DEFAULT_BUDGET = 8000
+
+
+class SurveyError(Exception):
+    """A survey file could not be read as UTF-8 LF text."""
+
+
+class MarkerError(Exception):
+    """A marker line is unclosed, misplaced or malformed."""
+
+    def __init__(self, display, line, message):
+        super().__init__(f"{display}:{line}: {message}")
+        self.display = display
+        self.line = line
+        self.message = message
+
+
+@dataclass
+class Block:
+    names: tuple
+    line: int
+    body: str
+
+
+def fence_step(line, fence):
+    """Next fence state. `fence` is None outside a fence, else (character, length)
+    of the opener. A fence opens at a run of three or more backticks or tildes at
+    the start of a line (a backtick opener holds no further backtick, so inline
+    code is no fence) and closes at a run of the same character, at least as
+    long, with only blanks after it."""
+    char = line[:1]
+    if char not in ("`", "~"):
+        return fence
+    length = len(line) - len(line.lstrip(char))
+    if length < 3:
+        return fence
+    rest = line[length:]
+    if fence is None:
+        return None if char == "`" and "`" in rest else (char, length)
+    if char == fence[0] and length >= fence[1] and not rest.strip():
+        return None
+    return fence
+
+
+def parse_open(stripped, display, number):
+    """Turn a trimmed `<!-- lane: ... -->` line into a tuple of lane names."""
+    match = OPEN_RE.match(stripped)
+    if not match:
+        raise MarkerError(display, number, "malformed marker")
+    raw = match.group(1)
+    parts = [part.strip() for part in raw.split(",")]
+    if not raw or any(not part for part in parts):
+        raise MarkerError(display, number, "malformed marker")
+    for name in parts:
+        if not LANE_RE.match(name):
+            raise MarkerError(display, number, f"invalid lane name {name!r}")
+    if len(parts) > 1 and RESERVED in parts:
+        raise MarkerError(display, number, "shared lane in a comma list")
+    return tuple(dict.fromkeys(parts))
+
+
+def parse_survey(text, display):
+    """Return the blocks in file order; raise MarkerError on a bad marker."""
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()          # the newline that ends the file is not a line
+    blocks, in_block, fence = [], False, None
+    names, open_line, body = (), 0, []
+    for number, line in enumerate(lines, 1):
+        was_fenced = fence is not None
+        fence = fence_step(line, fence)
+        if was_fenced or fence is not None:
+            if in_block:
+                body.append(line)
+            continue
+        stripped = line.strip()
+        if stripped.startswith("<!-- lane") or stripped.startswith("<!-- /lane"):
+            if in_block:
+                if stripped == CLOSE:
+                    blocks.append(Block(names, open_line, trim(body)))
+                    in_block, body = False, []
+                    continue
+                if stripped.startswith("<!-- /lane"):
+                    raise MarkerError(display, number, "malformed marker")
+                raise MarkerError(display, number, "open marker inside a block")
+            if stripped.startswith("<!-- /lane"):
+                if stripped == CLOSE:
+                    raise MarkerError(display, number, "close marker with no open block")
+                raise MarkerError(display, number, "malformed marker")
+            names = parse_open(stripped, display, number)
+            in_block, open_line, body = True, number, []
+            continue
+        if in_block:
+            body.append(line)
+    if in_block:
+        raise MarkerError(display, open_line, "block opened here is not closed")
+    return blocks
+
+
+def trim(body):
+    """Copy the body byte for byte, with blank lines at both ends removed."""
+    start, end = 0, len(body)
+    while start < end and not body[start].strip():
+        start += 1
+    while end > start and not body[end - 1].strip():
+        end -= 1
+    return "\n".join(body[start:end])
+
+
+def survey_lane_names(path):
+    """Lane names a file marks, tolerant: used only to pick the default survey."""
+    try:
+        text = path.read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return set()
+    names, fence = set(), None
+    for line in text.split("\n"):
+        was_fenced = fence is not None
+        fence = fence_step(line, fence)
+        if was_fenced or fence is not None:
+            continue
+        stripped = line.strip()
+        if not stripped.startswith("<!-- lane"):
+            continue
+        try:
+            names.update(parse_open(stripped, "", 0))
+        except MarkerError:
+            continue
+    names.discard(RESERVED)
+    return names
+
+
+def display_path(path, repo, given=None):
+    """Repo-relative POSIX when the file is inside the repository, else as given."""
+    try:
+        return path.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        return given if given is not None else str(path)
+
+
+def default_survey(repo, lane):
+    """Return (path, None) or (None, error message) for the default rule."""
+    dev = repo / "dev"
+    candidates = []
+    if dev.is_dir():
+        candidates = sorted((p for p in dev.glob("*-fact-survey.md") if p.is_file()),
+                            key=lambda p: p.name)
+    matches = [path for path in candidates if lane in survey_lane_names(path)]
+    if not matches:
+        return None, f"no survey names lane {lane}"
+    if len(matches) > 1:
+        listed = ", ".join(display_path(path, repo) for path in matches)
+        return None, (f"more than one survey names lane {lane}: {listed}; "
+                      "pass --survey")
+    return matches[0], None
+
+
+def read_survey(path):
+    if not path.is_file():
+        raise SurveyError(f"survey file missing: {path}")
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise SurveyError(f"cannot read {path}: {exc}")
+    if b"\r" in data:
+        raise SurveyError(f"{path} holds a CR")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise SurveyError(f"{path} is not UTF-8")
+
+
+def render(lane, display, blocks):
+    """Assemble the brief: H1, shared section, lane section, footer."""
+    shared = [block for block in blocks if RESERVED in block.names]
+    mine = [block for block in blocks if lane in block.names]
+
+    if not shared:
+        print(f"warning: no shared block in {display}", file=sys.stderr)
+    for block in blocks:
+        if not block.body:
+            print(f"warning: empty block at {display}:{block.line}",
+                  file=sys.stderr)
+
+    chunks = []
+    if shared:
+        chunks.append("## Shared rules")
+        chunks.extend(block.body for block in shared if block.body)
+    chunks.append(f"## Lane {lane}")
+    chunks.extend(block.body for block in mine if block.body)
+    body_text = (f"# Lane brief: {lane} (survey: {display})\n\n"
+                 + "\n\n".join(chunks) + "\n\n")
+
+    shared_word = "block" if len(shared) == 1 else "blocks"
+    lane_word = "block" if len(mine) == 1 else "blocks"
+    footer = (f"-- end of lane brief: {len(shared)} shared {shared_word}, "
+              f"{len(mine)} lane {lane_word}, about {lib.tokens(body_text)} "
+              "tokens --\n")
+    return body_text + footer
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/lane-brief",
+        description="Print the shared survey block and the blocks of one lane.",
+    )
+    parser.add_argument("lane", metavar="LANE",
+                        help="lane name, as in the LANE field of the dispatch prompt")
+    parser.add_argument("--survey", metavar="FILE", default=None,
+                        help="the survey (default: the one survey that names LANE)")
+    parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET,
+                        help=f"ceiling in estimated tokens (default {DEFAULT_BUDGET})")
+    parser.add_argument("--repo", default=None,
+                        help="repository root (default: parent of the tools directory)")
+    args = parser.parse_args(argv)
+
+    repo = Path(args.repo).resolve() if args.repo else Path(__file__).resolve().parent.parent
+
+    if args.lane == RESERVED or not LANE_RE.match(args.lane):
+        print(f"error: invalid lane name {args.lane!r}", file=sys.stderr)
+        return 2
+
+    if args.survey is not None:
+        path = Path(args.survey)
+        if not path.is_absolute():
+            path = Path.cwd() / path
+        display = display_path(path, repo, args.survey)
+    else:
+        path, problem = default_survey(repo, args.lane)
+        if problem is not None:
+            print(f"error: {problem}", file=sys.stderr)
+            return 1
+        display = display_path(path, repo)
+
+    try:
+        text = read_survey(path)
+        blocks = parse_survey(text, display)
+    except (SurveyError, MarkerError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    known = sorted({name for block in blocks for name in block.names
+                    if name != RESERVED})
+    if args.lane not in known:
+        listed = ", ".join(known) if known else "none"
+        print(f"error: unknown lane {args.lane}; known lanes: {listed}",
+              file=sys.stderr)
+        return 1
+
+    output = render(args.lane, display, blocks)
+    size = lib.tokens(output)
+    if size > args.budget:
+        print(f"error: the brief is about {size} tokens, over --budget {args.budget}",
+              file=sys.stderr)
+        return 3
+    sys.stdout.flush()
+    sys.stdout.buffer.write(output.encode("utf-8"))   # UTF-8 whatever the locale
+    sys.stdout.buffer.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
