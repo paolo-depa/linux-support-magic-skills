@@ -30,7 +30,7 @@ An L or M worker must write `BLOCKED_TOO_COMPLEX` instead of guessing when any o
 2. A needed fact is not in the listed inputs.
 3. Inputs conflict, or a version- or release-specific claim is uncertain.
 4. A step must be classified for risk (changes state, loses data, reboots).
-5. A card stays over its token limit after two trims. The cap stays at 700 and a long card is split at design time; a worker who would have to cut sourced content to fit stops here instead of cutting.
+5. A card stays over its token limit after two trims. The cap stays at 700 and a long card is split at design time; a worker who would have to cut sourced content to fit stops here instead of cutting. Writers aim for 560 tokens or fewer per card (`dev/backlog/templates/writer.md`) so review fixes still fit; 700 stays the validator limit and the two-trim rule is unchanged.
 6. The task needs files beyond its listed inputs.
 
 Escalation: a blocked task moves up one tier, with its log. Each tier gets at most two attempts. Nothing moves down.
@@ -51,6 +51,8 @@ Each task log records `cost: in=<tokens> out=<tokens>` (approximate) and the tie
 
 Every card and skill written by L or M is reviewed by H before it enters the deck. Until the E15 eval stop the strongest tier reviews every card written by a weaker tier, in a fresh session (a new subagent or session with no memory of the writing); the human then re-decides between full review and sampling. Cards written by the strongest tier also get an independent review by a fresh session with local tool evidence.
 
+The reviewer runs `tools/claimcheck` on the writer's log first and reads the Claim and Quote cells of the claims tables (not the rest of the log), as well as the brief and the cards under review. Check effort goes to `missing`, `no-page`, `no-quote` and `LONG` rows and to claims outside the table; an `ok` row only shows that the quote occurs in a local page of one host, so the claim is still compared with the quote.
+
 The reviewer approves, fixes or rejects, and writes the verdict (`approved`, `fixed`, `rejected`) to the task log. Only `approved` or `fixed` work is merged. In practice the verdict and the merge are separate commits, so the rule is: a card enters the deck only in a commit that follows the commit of its verdict, never before. The verdict commit comes first, then the card commits, then the index. A card rejected in review is removed from `deck/cards` and from the index until its rewrite is reviewed. Work from H is spot-checked by a human when asked.
 
 Command tags: `man` (checked against the tool's man page or `--help` for that family), `unverified`, `lab` (human only). The man-check report is a start, not the whole check: the reviewer also checks each command's meaning against the tool's own local help (for example `crash -h <cmd>`), not only its flags. Tag `man` only for a plain tool-and-flags row; a row that names a path, a `crash> ` session command or a subcommand stays `unverified` unless the tool confirmed that subcommand's own flags.
@@ -65,7 +67,7 @@ After an epic's cards are added, `tools/eval.py` must not fall below the previou
 - Run different tiers in parallel only as separate subagent sessions on that tier's provider. Otherwise run them in sequence.
 - A task never edits files owned by another task in the same wave. No task commits generated files; the epic's integrate task does.
 - At most two high-tier lanes at once: the provider's token-per-minute quota returned repeated 429 errors in the pilot.
-- Keep a fresh reviewer's reading list short: the brief and the cards under review, nothing earlier.
+- Keep a fresh reviewer's reading list short: the brief, the cards under review, the `tools/claimcheck` output and the claims tables of the writer's log; nothing earlier.
 - Pipeline: review a finished writer group while medium writers continue.
 - After a quota stop, resume a session once; if it stops again, split the run into smaller lanes.
 

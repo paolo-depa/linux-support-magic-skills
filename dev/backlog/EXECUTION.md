@@ -8,6 +8,7 @@ Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151,
 G3 approved 2026-12-01 with these decisions: (a) full review of every weaker-tier card until the E15 eval stop; (b) the skill skeleton is generated and the workflow written by hand; (c) E15 first. The review rule in `PROTOCOL.md` carries them.
 2026-12-02: E15 and E3 written, reviewed and committed; the workflow v2 tasks T190 to T196 are in progress.
 2026-12-02: E10 written, reviewed and committed: 29 cards (topic performance 21, topic live-system 8; the fio card and the sysfs card are postponed with T100) and five skills (T107 to T111); the two-pass trial T193 ran on lanes B1 and B2; the deck holds 134 cards, 224 questions and 8 skills; nothing is pushed.
+2026-12-02: workflow v3 tooling (T197 to T202) done; epic E11 (T120 to T124, review T073, skills T125 to T129, review T076 E11 part) planned and approved by the human; run E11 starts with the state check E11-V and the fact survey E11-S0; nothing is pushed.
 Next in the critical path: the workflow v2 runs W-v2a and W-v2b, then the two-pass review trial T193 on the next writing epic, with H-S then M-S beside them.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
@@ -53,6 +54,7 @@ Logs carry the per-task verdict; this section is a pointer, not the record.
 | W-v2b | M | 5 | lanes: T192, T195 | T191 done | |
 | H-2P | H | 3 | T193 two-pass review trial: an M-tier runner executes every command of a claims table on the fixture kit and logs the output, an H-tier reviewer judges only the disagreements | T192 and T194 done, and the next writing epic chosen | cost comparison with the single-pass reviews logged |
 | W-v3 | H + M | 14 | T197 (H); then T198, T199, T200, T201 (M, four lanes in parallel); then T202 (H, two review lanes) | E10 done; human approval 2026-12-02 | commit batch with allow-protected for tools/ |
+| E11 | H + M | 25 | survey E11-S0 (H); writers: four M lanes (T120 to T123) and one H lane (T124); H review lanes (T073, at most two at once); questions; skills T125 to T129 (M) then the H review (T076, E11 part) | W-v3 done; human approval 2026-12-02 | commit batches, no push |
 
 Totals: 149 tasks; L 13, M 220, H 152, human 6, recounted from the `INDEX.md` rows by script. Every task of a tier sits in exactly one run of that tier, except T066 (pass 1 in M7, pass 2 in M10 by design), W-v2a (a planned parallel group that holds H and M lanes which run as separate sessions per tier), and the tasks no run row names: T001, T006, T010, T015, and the human tasks T100, T068, T080 and T171, which the Human steps line and the L4 gate carry.
 
