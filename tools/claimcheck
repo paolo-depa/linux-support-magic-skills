@@ -1,0 +1,443 @@
+#!/usr/bin/env python3
+"""Check that the short quote of every claim row occurs in a local man page or file.
+
+Usage:
+  tools/claimcheck FILE [--bad] [--root DIR] [--timeout SEC]
+
+FILE is a task log or a survey (Markdown). A claims table is a table, outside
+code fences, whose header row has the cells `Claim` and `Quote` (compared
+case-insensitively). The Quote cell holds one token:
+
+  man: <page> :: "<string>"
+  file: <path> :: "<string>"
+
+`<page>` is `name` or `name(section)`; `<path>` is absolute or relative to
+`--root` (default: the repository root). The string is a fragment copied from
+the page, at most 15 words. Empty and `none` give `no-quote`.
+
+Each row prints as
+
+  FILE:LINE  ID  RESULT  SOURCE  [LONG(n)]  CLAIM-EXCERPT
+
+with RESULT one of `ok`, `missing`, `no-page`, `no-quote`. `ok` means only that
+the string occurs in the local page or file of this host; it never proves the
+claim, and it says nothing about other families or releases. The footer repeats
+that. Output prints at most the 60-character claim excerpt, never page text.
+
+Exit codes: 0 no row is `missing`; 1 at least one row is `missing`; 2 usage
+error, missing or non-UTF-8 FILE, no claims table, a row with the wrong column
+count, an unparsable Quote token, or `col` not found when a `man:` row exists.
+
+Standard library only. `subprocess` runs only `man` and `col`, as argument
+lists with a timeout and a validated page name. No network call is made; a
+missing page is a result, not a reason to fetch. The tool writes nothing, not
+even a temporary file: the page reaches `col -b` over a pipe in memory.
+"""
+
+import argparse
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+MAX_WORDS = 15              # copyright rule: facts, not prose
+EXCERPT = 60                # claim excerpt printed per row
+FILE_LIMIT = 8 * 1024 * 1024
+COL_PROGRAM = "col -b"      # removes overstrike from a formatted page
+
+# `man man` (man 2.13.3) on this host: MANPAGER (or PAGER as the fallback)
+# names the display program, so `cat` disables the pager; MANWIDTH sets the
+# line length; MANOPT is parsed before the command line, so it is dropped and
+# a host cannot inject an option such as --html.
+MAN_ENV = {"MANPAGER": "cat", "PAGER": "cat", "MANWIDTH": "80"}
+MAN_DROP = ("MANOPT",)
+
+# A page is `name` or `name(section)`; letters, digits, `_ . + : -`, no
+# leading `-`, no space.
+PAGE_RE = re.compile(r"^([A-Za-z0-9_.+:][A-Za-z0-9_.+:-]*)(?:\(([A-Za-z0-9]+)\))?$")
+TOKEN_RE = re.compile(r'^(man|file):\s+(\S.*?)\s+::\s+"(.*)"$')
+CLAIM_ID = re.compile(r"^([A-Za-z][A-Za-z0-9-]*[0-9][A-Za-z0-9-]*)\.(?=\s|$)")
+SEPARATOR_CELL = re.compile(r"^:?-+:?$")
+
+# U+00AD is deleted and these are mapped before the whitespace collapse.
+CHARS = {
+    "\u00ad": "",
+    "\u2018": "'", "\u2019": "'",
+    "\u201c": '"', "\u201d": '"',
+    "\u2010": "-", "\u2011": "-", "\u2212": "-",
+}
+
+NOTE_LINES = [
+    "NOTE: ok means only that the quoted string occurs in the local page or file of THIS host.",
+    "It does not prove that the claim is right, nor that other families or releases agree.",
+]
+
+
+class InputError(Exception):
+    """Bad input: FILE, a table row or a Quote token."""
+
+
+@dataclass
+class Row:
+    line: int
+    id: str
+    excerpt: str
+    kind: str               # man, file or none
+    target: str             # page name or file path as written
+    lookup: str             # bare page name or file path handed to man/read
+    section: str            # man section or ""
+    needle: str             # the fragment as copied
+    long_words: int = 0     # word count when over MAX_WORDS, else 0
+    result: str = ""        # ok, missing, no-page or no-quote
+
+    @property
+    def source(self):
+        if self.kind == "none":
+            return "-"
+        return f"{self.kind}:{printable(self.target)}"
+
+
+@dataclass
+class Group:
+    heading: str            # nearest H2 or H3 above the table, or ""
+    line: int               # header row line number
+    rows: list = field(default_factory=list)
+
+
+def printable(text, limit=None):
+    """Text for output: control and format characters become a space, so a log
+    cannot move the cursor or retitle a terminal; optionally cut at `limit`."""
+    clean = "".join(" " if unicodedata.category(char) in ("Cc", "Cf") else char
+                    for char in text[:limit])
+    return clean
+
+
+def fence_step(line, fence):
+    """Next code-fence state for one trimmed line: `fence` is None outside a
+    fence, else (character, length) of the opener. A fence opens at three or
+    more backticks or tildes (a backtick opener holds no other backtick) and
+    closes at the same character, at least as long, with nothing after it."""
+    char = line[:1]
+    if char not in ("`", "~"):
+        return fence
+    length = len(line) - len(line.lstrip(char))
+    if length < 3:
+        return fence
+    rest = line[length:]
+    if fence is None:
+        return None if char == "`" and "`" in rest else (char, length)
+    if char == fence[0] and length >= fence[1] and not rest.strip():
+        return None
+    return fence
+
+
+def normalise(text):
+    """Collapse whitespace and fold the characters a formatted page adds."""
+    for old, new in CHARS.items():
+        text = text.replace(old, new)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def split_row(line):
+    """Split a table row at a `|` outside backtick spans and not after `\\`."""
+    cells, start, in_code, escaped = [], 0, False, False
+    for position, char in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\" and not in_code:
+            escaped = True
+            continue
+        if char == "`":
+            in_code = not in_code
+            continue
+        if char == "|" and not in_code:
+            cells.append(line[start:position])
+            start = position + 1
+    cells.append(line[start:])
+    if cells and not cells[0].strip():
+        cells = cells[1:]
+    if cells and not cells[-1].strip():
+        cells = cells[:-1]
+    return [cell.strip() for cell in cells]
+
+
+def is_separator(cells):
+    return bool(cells) and all(SEPARATOR_CELL.match(cell) for cell in cells)
+
+
+def find_tables(lines):
+    """Claims tables as (heading, header line, [(line, text)]), in file order."""
+    tables, run, fence, heading = [], [], None, ""
+
+    def flush():
+        if not run:
+            return
+        names = [cell.lower() for cell in split_row(run[0][1])]
+        if "claim" in names and "quote" in names:
+            tables.append((heading, run[0][0], list(run)))
+        del run[:]
+
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        was_fenced = fence is not None
+        fence = fence_step(stripped, fence)
+        if was_fenced:
+            continue
+        if fence is not None:
+            flush()
+            continue
+        if line.startswith("|"):
+            run.append((number, line))
+            continue
+        flush()
+        if line.startswith("### "):
+            heading = line[4:].strip()
+        elif line.startswith("## "):
+            heading = line[3:].strip()
+    flush()
+    return tables
+
+
+def parse_quote(cell, display, number):
+    """Return (kind, target, lookup, section, needle) or None for no quote."""
+    value = cell.strip()
+    if len(value) >= 2 and value[0] == "`" and value[-1] == "`":
+        value = value[1:-1].strip()
+    if not value or value.lower() == "none":
+        return None
+    shown = printable(cell.strip(), 80)
+    match = TOKEN_RE.match(value)
+    if not match:
+        raise InputError(f"{display}:{number}: unparsable Quote token: {shown}")
+    kind, target, needle = match.group(1), match.group(2).strip(), match.group(3)
+    if '"' in needle or "|" in needle:
+        raise InputError(
+            f"{display}:{number}: a Quote string holds no quote mark and no pipe: {shown}")
+    if not normalise(needle):
+        return None         # a string that is empty once normalised holds no quote
+    if kind == "man":
+        page = PAGE_RE.match(target)
+        if not page:
+            raise InputError(f"{display}:{number}: bad man page name: "
+                             f"{printable(target, 80)}")
+        return "man", target, page.group(1), page.group(2) or "", needle
+    return "file", target, target, "", needle
+
+
+def parse_table(display, heading, header_line, run):
+    """Validate one claims table and return a Group of Rows."""
+    header = split_row(run[0][1])
+    names = [cell.lower() for cell in header]
+    claim_at = names.index("claim")
+    quote_at = names.index("quote")
+    group = Group(heading=heading, line=header_line)
+    data_number = 0
+    for number, line in run[1:]:
+        cells = split_row(line)
+        if len(cells) != len(header):
+            raise InputError(
+                f"{display}:{number}: expected {len(header)} columns, got {len(cells)}")
+        if is_separator(cells):
+            continue
+        data_number += 1
+        claim = cells[claim_at]
+        match = CLAIM_ID.match(claim)
+        if match:
+            row_id = match.group(1)
+            excerpt = claim[match.end():].strip()
+        else:
+            row_id = f"r{data_number}"
+            excerpt = claim.strip()
+        parsed = parse_quote(cells[quote_at], display, number)
+        if parsed is None:
+            row = Row(number, row_id, excerpt, "none", "", "", "", "")
+        else:
+            kind, target, lookup, section, needle = parsed
+            words = len(needle.split())
+            row = Row(number, row_id, excerpt, kind, target, lookup, section, needle,
+                      words if words > MAX_WORDS else 0)
+        group.rows.append(row)
+    return group
+
+
+def man_environment():
+    env = dict(os.environ)
+    env.update(MAN_ENV)
+    for name in MAN_DROP:
+        env.pop(name, None)
+    return env
+
+
+def read_page(page, section, timeout):
+    """Formatted page text through `col -b`, or None when `man` gives none."""
+    argv = ["man", section, page] if section else ["man", page]
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
+                              timeout=timeout, env=man_environment(), check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    try:
+        col = subprocess.run(COL_PROGRAM.split(), input=proc.stdout,
+                             capture_output=True, text=True,
+                             encoding="utf-8", errors="replace",
+                             timeout=timeout, env=man_environment(), check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if col.returncode != 0 or not col.stdout.strip():
+        return None
+    return col.stdout
+
+
+def read_local_file(path):
+    """Normalised local file text, or None when it cannot be checked."""
+    try:
+        if not path.is_file() or path.stat().st_size > FILE_LIMIT:
+            return None
+        return normalise(path.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+
+
+_MISSING = object()
+
+
+def evaluate(rows, root, timeout):
+    """Fill each row's result; pages and files are read once per run."""
+    page_cache, file_cache = {}, {}
+    for row in rows:
+        if row.kind == "man":
+            key = (row.section, row.lookup)
+            page = page_cache.get(key, _MISSING)
+            if page is _MISSING:
+                raw = read_page(row.lookup, row.section, timeout)
+                page = None if raw is None else normalise(raw)
+                page_cache[key] = page
+            if page is None:
+                row.result = "no-page"
+            else:
+                row.result = "ok" if normalise(row.needle) in page else "missing"
+        elif row.kind == "file":
+            path = Path(row.target)
+            if not path.is_absolute():
+                path = root / path
+            key = str(path)
+            text = file_cache.get(key, _MISSING)
+            if text is _MISSING:
+                text = read_local_file(path)
+                file_cache[key] = text
+            if text is None:
+                row.result = "no-page"
+            else:
+                row.result = "ok" if normalise(row.needle) in text else "missing"
+        else:
+            row.result = "no-quote"
+
+
+def render(groups, display, only_bad):
+    rows = [row for group in groups for row in group.rows]
+    shown = [row for row in rows if not only_bad or row.result != "ok" or row.long_words]
+    id_width = max((len(row.id) for row in shown), default=0)
+    result_width = max((len(row.result) for row in shown), default=0)
+    source_width = max((len(row.source) for row in shown), default=0)
+    lines = []
+    for group in groups:
+        picked = [row for row in group.rows
+                  if not only_bad or row.result != "ok" or row.long_words]
+        if not picked:
+            continue
+        if group.heading:
+            lines.append(f"== Claims for {group.heading} (line {group.line})")
+        else:
+            lines.append(f"== Claims (line {group.line})")
+        for row in picked:
+            fields = [f"{display}:{row.line}", row.id.ljust(id_width),
+                      row.result.ljust(result_width), row.source.ljust(source_width)]
+            if row.long_words:
+                fields.append(f"LONG({row.long_words})")
+            fields.append(printable(row.excerpt, EXCERPT))
+            lines.append("  ".join(fields).rstrip())
+
+    def count(result):
+        return sum(1 for row in rows if row.result == result)
+
+    long_total = sum(1 for row in rows if row.long_words)
+    lines.append(f"--- claimcheck: {len(rows)} rows: ok {count('ok')}, "
+                 f"missing {count('missing')}, no-page {count('no-page')}, "
+                 f"no-quote {count('no-quote')}; long {long_total}")
+    lines.extend(NOTE_LINES)
+    return "\n".join(lines) + "\n", count("missing")
+
+
+def read_input(display):
+    try:
+        data = Path(display).read_bytes()
+    except OSError as exc:
+        raise InputError(f"{display}: {exc.strerror or exc}")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise InputError(f"{display}: not UTF-8")
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="tools/claimcheck",
+        description="Check that each claim row's short quote occurs in a local "
+                    "man page or file. Proves occurrence only, never the claim.",
+    )
+    parser.add_argument("FILE", help="task log or survey (Markdown)")
+    parser.add_argument("--bad", action="store_true",
+                        help="print only rows that are not ok, or are flagged LONG")
+    parser.add_argument("--root", default=None,
+                        help="base for a relative file: path (default: repository root)")
+    parser.add_argument("--timeout", type=float, default=20.0, metavar="SEC",
+                        help="per man call (default 20)")
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):      # never a traceback on odd text
+            stream.reconfigure(errors="backslashreplace")
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        print("claimcheck: --timeout must be a positive number", file=sys.stderr)
+        return 2
+    root = Path(args.root).resolve() if args.root else ROOT
+    try:
+        lines = read_input(args.FILE).split("\n")
+        tables = find_tables(lines)
+        if not tables:
+            raise InputError(
+                f"{args.FILE}: no claims table (a table whose header has Claim and Quote)")
+        groups = [parse_table(args.FILE, heading, number, run)
+                  for heading, number, run in tables]
+    except InputError as exc:
+        print(f"claimcheck: {exc}", file=sys.stderr)
+        return 2
+
+    rows = [row for group in groups for row in group.rows]
+    if any(row.kind == "man" for row in rows) and shutil.which("col") is None:
+        print(f"claimcheck: {COL_PROGRAM} not found on PATH; "
+              f"a man: quote is checked through it", file=sys.stderr)
+        return 2
+
+    evaluate(rows, root, args.timeout)
+    text, missing = render(groups, args.FILE, args.bad)
+    sys.stdout.write(text)
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
