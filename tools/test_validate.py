@@ -12,6 +12,7 @@ mutates one card per case and runs the validator there. Standard library only.
 Usage: tools/test_validate.py [-v]
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -65,10 +66,17 @@ class ValidatorTest(unittest.TestCase):
         self.assert_fails_with("exceeds the hard limit 700")
 
     def test_defect_pipe_inside_cell(self):
-        self.mutate(
-            "kernel-log/oops-address-to-source-line.md",
-            "| man |\n",
-            "| man | grep . |\n")
+        # Seed the defect in the first Commands data row whatever tag it
+        # carries, so the test does not depend on a card's tag value.
+        path = (self.root / "deck" / "cards"
+                / "kernel-log" / "oops-address-to-source-line.md")
+        text = path.read_text(encoding="utf-8")
+        head, sep, tail = text.partition("## Commands")
+        mutated, count = re.subn(
+            r"(?m)^(\| [^|\n]+ \| `[^`\n]*`) \| ([^|\n]+) \|$",
+            r"\1 | grep . | \2 |", tail, count=1)
+        self.assertEqual(count, 1, "fixture drift: no Commands data row")
+        path.write_text(head + sep + mutated, encoding="utf-8")
         self.assert_fails_with("a pipe inside a cell is not allowed")
 
     def test_defect_verified_above_lowest_tag(self):
