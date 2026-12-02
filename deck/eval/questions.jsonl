@@ -196,3 +196,29 @@
 {"q": "why does lsof hang when an NFS server is down", "expect": ["lsof-and-fuser-find-holders-of-a-file-or-mount"], "k": 3, "topic": "live-system", "class": "prose"}
 {"q": "tasks are in D state on a slow disk but there is no hung task report", "expect": ["d-state-storage-wait-causes-and-first-evidence"], "k": 3, "topic": "live-system", "class": "prose"}
 {"q": "what should I check first when processes are waiting on block I/O", "expect": ["d-state-storage-wait-causes-and-first-evidence"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "how do I read a sar data file copied from a crashed host", "expect": ["sar-read-a-saved-sysstat-data-file"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "Invalid system activity file: /var/log/sa/sa17", "expect": ["sar-read-a-saved-sysstat-data-file"], "k": 3, "topic": "performance", "class": "log"}
+{"q": "which sar option shows run queue length and blocked tasks", "expect": ["sar-cpu-run-queue-memory-and-swap-reports"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I see swap in and swap out from a saved sar file", "expect": ["sar-cpu-run-queue-memory-and-swap-reports"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how to read disk await and network throughput from a saved sar file", "expect": ["sar-block-device-paging-and-network-reports"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which sar report shows major page faults", "expect": ["sar-block-device-paging-and-network-reports"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "export sar data as csv or json for a spreadsheet", "expect": ["sadf-export-formats-and-utc-timestamps"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "why do sadf timestamps differ from sar by a few hours", "expect": ["sadf-export-formats-and-utc-timestamps"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "why does sar print a LINUX RESTART line in the middle of a daily data file", "expect": ["sysstat-collection-restart-marks-and-retention"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which sysstat setting decides how many days old daily data files and reports are kept", "expect": ["sysstat-collection-restart-marks-and-retention"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which numbered field in the per-process stat line holds the process state", "expect": ["proc-pid-stat-and-status-fields-and-state"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "where can I read a task's voluntary and involuntary context switch counts", "expect": ["proc-pid-stat-and-status-fields-and-state"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "how do I check one process's open file limit and its read and write byte counters", "expect": ["proc-pid-fd-limits-io-and-maps-files"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "which file under a process directory lists its memory mappings and resident pages", "expect": ["proc-pid-fd-limits-io-and-maps-files"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "what are the fields of /proc/loadavg, including the runnable count and the last PID", "expect": ["proc-system-files-loadavg-stat-meminfo-and-vmstat"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "which memory info field says how much memory is available for new programs without swapping", "expect": ["proc-system-files-loadavg-stat-meminfo-and-vmstat"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "how do I benchmark a change fairly against the state before it", "expect": ["benchmark-method-baseline-repeat-and-tool-limits"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "can I rank two machines with the bogo ops that stress-ng reports", "expect": ["benchmark-method-baseline-repeat-and-tool-limits"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I measure network throughput between two hosts with a server and a client", "expect": ["iperf3-server-and-client-throughput-run"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which iperf3 options send in the other direction and run several streams at once", "expect": ["iperf3-server-and-client-throughput-run"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I put CPU or memory load on a host for a short test without hurting it", "expect": ["stress-ng-load-generation-and-safety-limits"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "why did a stress-ng memory test leave the machine unresponsive and the workers unkillable", "expect": ["stress-ng-load-generation-and-safety-limits"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I get a quick cpu number out of sysbench", "expect": ["sysbench-cpu-memory-and-fileio-runs"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which files and how much data does the sysbench fileio prepare step set up by default", "expect": ["sysbench-cpu-memory-and-fileio-runs"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "why does parsing the fields of /proc/PID/stat fail for some process names", "expect": ["proc-parsing-pitfalls-comm-counters-and-permissions"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "why does reading another user's /proc/PID/io or fd give permission denied", "expect": ["proc-parsing-pitfalls-comm-counters-and-permissions"], "k": 3, "topic": "live-system", "class": "prose"}
