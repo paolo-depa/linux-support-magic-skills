@@ -1,0 +1,14 @@
+#! title: Support archive reading
+#! description: Use when a sos or supportconfig archive, or a saved journal or log tree, arrives and must be read: find the log period, read it with journalctl and text-log tools, and report what the archive cannot show, including that its layout is not in this deck.
+#! compatibility: Needs a shell on the analysis host; collecting a new archive needs root on the failing host.
+#! topics: system-log, support-bundles
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+log-sources-journald-and-rsyslog
+log-journal-persistence-check
+log-journalctl-previous-boot-and-saved-journal
+log-boot-ids-and-merging-timelines
+journald-corrupt-journal-files-verify-and-read
+log-rotated-and-compressed-text-logs
+journald-rate-limit-and-size-limit-settings
+sosreport-collect-low-impact-archive
+supportconfig-collect-low-impact-archive
