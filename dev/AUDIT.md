@@ -430,3 +430,186 @@ Corrected claims found by the fresh-session review; evidence is one host plus ca
 | SIGTRAP with 128 -> int3 (seen) | now only "seen for int3: addr 0, rip after it" | own run |
 | ILL_ILLOPN at all seven tags; ILL_ILLOPC from v6.1, extended-state path | confirmed by grep (0 hits v4.18 v5.14 v5.15; 1 hit v6.1 v6.4 v6.8 v6.12; v6.1 context -EPERM after xfd_enable_feature) | dev/cache/kmsg-check traps.c |
 | from source, not run: SEGV_PKUERR, BUS_MCEERR_AR, BUS_ADRALN | present in source at all seven tags; still not reproduced | dev/cache/kmsg-check fault.c, traps.c |
+
+## T063 E5 review
+
+Rows per lane, one table per card.
+
+### Lane R1
+
+## sysrq-dump-blocked-tasks-and-cpu-backtraces
+
+| Old claim | New claim | Source |
+| - | - | - |
+| one character and no newline per call: cached v4.18 reads one character of a write, cached v6.12 loops over every character | only the first character of a write acts at all seven tags (echo's newline is ignored); cached v6.8 and v6.12 read on only after a leading `_` | cache `drivers/tty/sysrq.c` `write_sysrq_trigger` at v4.18, v5.14, v6.4 (single `get_user`), v6.8, v6.12 (loop with `if (!bulk) break;`) |
+| `l` skips idle ones; cached v6.1 and later print a skip line | skips idle CPUs in both cached paths (`sysrq.c` fallback, `lib/nmi_backtrace.c`); which one x86_64 runs is not checked | cache `sysrq.c` `showacpu`, `sysrq_handle_showallcpus`; cache `lib/nmi_backtrace.c` `skipped: idling at` at 7/7 tags |
+| `l` SMP-only: cached v4.18 and v5.14 register it under `#ifdef CONFIG_SMP` | all seven cached tags leave the slot empty without `CONFIG_SMP` | cache `sysrq.c` key table v4.18, v5.14, v5.15; NULL definition v6.1 to v6.12 |
+| `t` and `m` are much larger | removed (output size not measured) | no source |
+
+## sysrq-letters-that-crash-sync-remount-or-reboot
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `k` takes the console from the foreground process; `k` acts on the console you use: test it there before a hang | `k` runs the secure-attention action on the foreground virtual console (`fg_console`), not the writing session; what it ends is not checked; `k` and `r` need CONFIG_VT | cache `sysrq.c` `sysrq_handle_SAK` (`vc_cons[fg_console].SAK_work`), `#ifdef CONFIG_VT` at 7/7 tags |
+| `e` and `i` send signals to every userspace process | to every process except init and kernel threads | cache `sysrq.c` `send_sig_all` (`PF_KTHREAD`, `is_global_init`) at v4.18, v5.14, v6.12 |
+| `e` and `i` set the console loglevel to debug, so the log fills fast | so the console prints everything | cache `sysrq.c` `console_loglevel = CONSOLE_LOGLEVEL_DEBUG`; the variable is the console level |
+| `s` then `u` before `b` loses least; `b` does not sync; REISUB is r e i s u b | usual order as a heuristic, name not in the cache; cached `b` handler only calls `emergency_restart()` | cache `sysrq.c` `sysrq_handle_reboot` |
+| Some letters print nothing worth reading | Some letters change state | `f` prints through the OOM killer, so the claim was untrue |
+| `u` remounts every filesystem read-only | `u` remounts filesystems read-only | `emergency_remount` body not cached; label only |
+
+## hung-task-blocked-report-lines-decode
+
+| Old claim | New claim | Source |
+| - | - | - |
+| cached v4.18 tests equality; v6.1 and later also exclude WAKEKILL and NOLOAD, so killable and idle tasks are skipped; a `D` in `ps` promises no report | v4.18 to v5.15 test equality (comment: skips killable tasks); v6.1 and later also exclude WAKEKILL and NOLOAD (comment: killable and idle skipped); a `D` in `ps` does not imply a report | cache `kernel/hung_task.c` `check_hung_uninterruptible_tasks` at all 7 tags |
+| placeholders `<COMM>`, `<PID>`, `<SECONDS>` used without definition | defined in the same bullet | brief defect class |
+
+## hung-task-knobs-and-live-d-state-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| The sysctl table moves here only at v6.1 (earlier in `kernel/sysctl.c`, not cached) | The sysctl table is in this file at v6.1 and later, not at v4.18 to v5.15 | cache `kernel/hung_task.c` (`hung_task_sysctls` present at v6.1 to v6.12, absent at v4.18, v5.14, v5.15) |
+| if the stack file is empty or missing -> no CONFIG_STACKTRACE or ptrace refusal | if missing or unreadable -> no CONFIG_STACKTRACE, or the ptrace check refused it | host proc_pid_stack(5): file exists only with CONFIG_STACKTRACE, ptrace access check; no statement about an empty read |
+
+## soft-and-hard-lockup-report-lines-decode
+
+| Old claim | New claim | Source |
+| - | - | - |
+| hard line is in the cached file only at v6.8 and v6.12; at v4.18 to v6.4 the code is in `watchdog_hld.c`, not cached, older text not checked | hard line is cached at all seven tags: `kernel/watchdog_hld.c` at v4.18 to v6.4, `kernel/watchdog.c` at v6.8 and v6.12 | cache `kernel/watchdog_hld.c` (`Watchdog detected hard LOCKUP on cpu %d`) at v4.18, v5.14, v5.15, v6.1, v6.4; `kernel/watchdog.c` v6.8, v6.12 |
+| setting a panic knob needs kdump armed first | setting a panic knob is a state change; a vmcore needs kdump armed first | panic path in cached `watchdog.c` does not depend on kdump |
+
+## rcu-stall-report-lines-decode
+
+| Old claim | New claim | Source |
+| - | - | - |
+| An RCU stall warning says a grace period made no progress; names the CPUs that have not reported a quiescent state | printed when a grace period is still running after the stall timeout; names the RCU instance, the CPUs involved and counters | cache `kernel/rcu/tree_stall.h` `check_cpu_stall`, `rcu_jiffies_till_stall_check` (v5.14); meaning of fields stays not checked |
+| per-CPU line has the text `ticks this GP`; the title of that field is `ticks this GP` | `<TITLE>` is `ticks this GP` or `GPs behind` | cache `tree_stall.h` `print_cpu_stall_info`, 6/6 tags |
+| `(t=<T> jiffies g=<G> q=<Q>)` follows in the cached v5.14 and v6.12 forms | self-detected block ends with that at v5.14, plus `ncpus=<K>` at v6.12; the other block has `(detected by <CPU>, t=...` | cache `tree_stall.h` at v5.14 (lines 557, 618) and v6.12 (636, 702) |
+
+## oom-kill-log-lines-global-versus-cgroup
+
+| Old claim | New claim | Source |
+| - | - | - |
+| header `gfp_mask=<MASK> order=<ORDER> oom_score_adj=<ADJ>` at all seven tags | `gfp_mask=<MASK>(<FLAGS>), order=<ORDER>, oom_score_adj=<ADJ>` at v5.14 to v6.12; v4.18 adds `nodemask=` before `order=` | cache `mm/oom_kill.c` `dump_header` at v4.18 (line 424) and v5.14, v6.12 (lines 456) |
+| kill line `total-vm:<KB> anon-rss:<KB> ...`, in KB | `total-vm:<N>kB, anon-rss:<N>kB, file-rss:<N>kB, shmem-rss:<N>kB` | cache `oom_kill.c` kill line at 7/7 tags |
+| `<COMM>` hit the limit | `<COMM>` is the task that triggered the kill | cache `dump_header` prints `current->comm` |
+| `Out of memory` with `CONSTRAINT_NONE` means the host-wide picture; host may have had free memory | `Out of memory` is the wording for the three non-memcg constraints | cache `oom_kill.c`: `!is_memcg_oom(oc) ? "Out of memory" : "Memory cgroup out of memory"` at 7/7 tags |
+
+## oom-settings-and-cgroup-memory-counters
+
+| Old claim | New claim | Source |
+| - | - | - |
+| a cgroup limit shows in that cgroup's memory files | a cgroup OOM has its own memory files, listed by name only; meanings not checked | cgroup v2 documentation not local; `memcontrol.c` has no `memory.events` literal |
+| `<CGROUP>` used without definition | `<CGROUP>` is the cgroup's directory | brief defect class |
+
+### Lane R2
+
+## mce-and-apei-ghes-hardware-error-lines
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Summary: "Both give a severity word, not a cause" | The lines give raw status or a severity word, not a cause (the MCE header line has no severity word) | core.c `__print_mce` format string at v5.14 to v6.12 |
+| `CPU <N>: Machine Check: <STATUS> Bank <B>: <VALUE>` | `CPU <N>: Machine Check[ Exception]: <MCGSTATUS> Bank <B>: <STATUS>`: first hex is the global status, ` Exception` when MCIP is set, second is the bank status | core.c `__print_mce` (`"CPU %d: Machine Check%s: %Lx Bank %d: %016Lx"`), 6 tags |
+| `Machine check: <TEXT>` closes a record | Printed only by the panic path (`mce_panic`), after the records | core.c, `mce_panic` body, 6 tags |
+| `Machine check events logged`: a record was queued for the log | Printed by `mce_notify_irq`, at most two per minute; a missing line proves nothing | core.c, `DEFINE_RATELIMIT_STATE(ratelimit, 60*HZ, 2)`, 6 tags |
+| firmware-first: the platform classifies and records the error and the kernel only prints it | Meaning has no local source (unverified); the cached ghes.c queues memory sections for memory-failure and PCIe sections for AER recovery, so the kernel does more than print | ghes.c `memory_failure_queue`, `aer_recover_queue`, 7 tags |
+| The `[Hardware Error]:` prefix comes from `include/linux/printk.h` | A `HW_ERR` macro prefixes most lines; its header is not cached, prefix text not checked | `HW_ERR` in core.c and ghes.c; printk.h absent from the cache |
+| `section_type: memory error` or `PCIe error` line (implied complete) | `section_type: <KIND>`, with those two as examples | cper.c prints further kinds at every tag |
+| Row `journalctl -k -g "Machine Check"` | `-g "[Mm]achine [Cc]heck"`: the old pattern is case-sensitive under journalctl smart-case and missed two of the card's lines | host journalctl(1) `-g`, systemd 262.2 (host only) |
+
+## edac-memory-ce-and-ue-lines-and-counters
+
+| Old claim | New claim | Source |
+| - | - | - |
+| CE line ends `syndrome:0x<SYN>)`; the UE form stops after `grain` | Both forms may end with ` - <DETAIL>` before `)`; the UE form has no syndrome field | edac_mc.c format strings, 7 tags (v4.18 and v5.14 to v6.12 shapes read) |
+| `grain:<BYTES>` | `grain:<GRAIN>`, unit not checked | grain unit lives in an uncached header |
+| `<LABEL>` the DIMM labels | DIMM labels, `any memory` or `unknown memory` | edac_mc.c, 7 tags |
+| a report with no location adds to `*_noinfo_count` (all tags) | v5.14 and later: when no DIMM matches; v4.18: when per-layer reporting is off; point between not provable | edac_mc.c `edac_inc_ce_error` at v4.18 and v5.14 |
+| "if a UE line appears -> the controller gave up on that access" | UE is every report not typed corrected; kernel action outside the card | edac_mc.c `edac_raw_mc_handle_error`, 7 tags |
+| the panic switch panics after printing the same fields | same fields without the count | edac_mc.c `panic("UE ...")` 7 tags |
+
+## pcie-aer-error-report-lines
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Words: `Corrected`, `Uncorrected (Non-Fatal)`, `Uncorrected (Fatal)` at v4.18 to v6.4; `Uncorrectable` with the same two suffixes at v6.8 and v6.12 | v6.8 and v6.12 also spell the third word `Correctable`: `Correctable`, `Uncorrectable (Non-Fatal)`, `Uncorrectable (Fatal)` | aer.c `aer_error_severity_string` at v4.18, v5.14, v5.15, v6.1, v6.4 (`Corrected`) and v6.8, v6.12 (`Correctable`) |
+| `AER: ` is a format-string prefix from v5.14, not at v4.18 | v5.14 to v6.12 define `AER: ` as `pr_fmt` and `dev_fmt` (display on every line not checked, header not cached); v4.18 has a literal `AER: ` in the port line only | aer.c lines 15-16 at v5.14 to v6.12; v4.18 line 590 |
+| Port line `<WORD> error received: <SEG>:<BUS>:<DEV>.<FN>` | adds optional `Multiple ` prefix; address is `domain:bus:device.function` | aer.c `aer_print_port_info`, 7 tags |
+| `pci=noaer` named as a state-changing parameter | removed; the pitfall names link resets and device disable only | `noaer` found in no cached file |
+| DPC: `DPC containment event` at v4.18 (prefix not mentioned) | v5.14 to v6.12 use `DPC: ` as `dev_fmt`; v4.18 literal `DPC containment event` | dpc.c line 9 at v5.14 to v6.12; v4.18 line 210 |
+
+## iommu-fault-lines-intel-dmar-and-amd-vi
+
+| Old claim | New claim | Source |
+| - | - | - |
+| AMD line is `Event logged [IO_PAGE_FAULT device=<SEG>:<BUS>:<DEV>.<FN> domain=... address=... flags=...]` | Two forms: one without `device=` (device only in the line prefix), and the `device=` form as fallback, with different conditions at v5.14 and v5.15 | amd/iommu.c at v5.14, v5.15, v6.1, v6.4, v6.8, v6.12 |
+| AMD has no segment until v6.1 | `device=` has no segment at v5.14 and v5.15, a segment at v6.1 to v6.12; point between not provable | amd/iommu.c, 6 tags |
+| Intel prints `0x<BUS>:0x<DEV>.<FN>` at v5.14 | `[0x<BUS>:0x<DEV>.<FN>]` at v5.14, `[<BUS>:<DEV>.<FN>]` at v5.15 to v6.12 | intel/dmar.c, 6 tags |
+| Summary: the log gives "a reason code" and the device address "names the likely culprit" | Reason for Intel, flags for AMD; the culprit sentence removed (requester aliasing not checked) | dmar.c (`fault reason`), amd/iommu.c (`flags`) |
+| `<TEXT>` undefined; reason table one list | `<TEXT>` is picked by code range (0x20 and up, 0x30 and up have other tables) | dmar.c `dmar_get_fault_reason`, 6 tags |
+| AMD texts "also absent at v4.18" | "no cached v4.18 file either" (absence from the cache proves nothing about the kernel) | cache listing |
+| `/sys/kernel/iommu_groups` lists groups; a group number proves no isolation | path unverified (source not cached); no isolation conclusion drawn | no cached source |
+
+### Lane R3
+
+## kernel-memory-growth-slab-pagetables-kernelstack
+| Old claim | New claim | Source |
+| - | - | - |
+| `VmallocUsed` is 0 since Linux 4.4, so read `/proc/vmallocinfo` | the man page says fixed at 0 since 4.4, but host kernel 7.3.5 shows a nonzero value; `/proc/vmallocinfo` lists the areas | host proc_meminfo(5); local `grep VmallocUsed /proc/meminfo` on 7.3.5-1-default |
+| PageTables or KernelStack rises -> larger address spaces or more threads | growth sits in page tables or kernel stacks, not in slab; owner not shown | host proc_meminfo(5) |
+| `slub_debug` and `page_owner=on` need a reboot | removed (no local source) | none; not checked |
+| `vmstat -m` shows the same rows as /proc/slabinfo | `vmstat -m` reads the same file | host vmstat(8) -m, slabinfo(5) |
+
+## nfs-hang-d-state-and-killable-waits
+| Old claim | New claim | Source |
+| - | - | - |
+| The detector skips killable and idle waits (Summary, no tag set) | The cached detector code skips killable and idle waits | cached kernel/hung_task.c v4.18 to v6.12 |
+| So an NFS wait can stay silent | So a killable wait stays out of the report (which NFS waits are killable stays not checked) | cached kernel/hung_task.c; no fs/nfs in cache |
+| An `intr` option does not make a kernel after 2.6.25 interruptible | An `intr` option is ignored after kernel 2.6.25 | host nfs(5) |
+
+## nfs-client-evidence-nfsstat-ss-and-rpcdebug
+| Old claim | New claim | Source |
+| - | - | - |
+| a rising retransmit count means retries (host nfsstat(8)) | host nfsstat(8) does not name the retry counter; no threshold checked | host nfsstat(8), grep retrans: no hit |
+| Counters show retries; sockets show connections | nfsstat gives client counters, ss the sockets | host nfsstat(8), ss(8) |
+| clearing the flags writes the debug files too | `-c all` clears every flag of the module, also ones set by others | host rpcdebug(8) |
+| `nfsstat` and `rpcdebug` are absent here | the host has man pages but no binary for them | `which nfsstat rpcdebug`; man -w |
+
+## Q-C.jsonl (question drafts, not cards)
+| Old claim | New claim | Source |
+| - | - | - |
+| line 3: "Why does a process stuck on an NFS mount stay in D state with no hung task report in the log?" | "ps shows a process in D state waiting on an NFS server and the kernel log has no blocked-task message; why is it not reported?" | rewording only (too close to the card title) |
+| line 4: excerpt not marked | suffix "(synthetic excerpt; host name and address are invented)" | Q-A.jsonl convention |
+
+## journald-corrupt-journal-files-verify-and-read
+| Old claim | New claim | Source |
+| - | - | - |
+| journald renames a corrupt file to `.journal~` | journald renames a corrupt or uncleanly stopped file; a `.journal~` name is no proof of damage (a renamed copy printed PASS) | host systemd-journald.service(8); local `journalctl --verify --file=` and `--header` on a copy |
+| `--vacuum-size=<SIZE>` with `<SIZE>` undefined | `<SIZE>` takes K, M, G or T suffixes | host journalctl(1) |
+| `<FILE>` is a file under `/var/log/journal/` | `<FILE>` is a `*.journal` or `*.journal~` file (no directory claim) | host systemd-journald.service(8): /run/log/journal also exists |
+
+## journald-rate-limit-and-size-limit-settings
+| Old claim | New claim | Source |
+| - | - | - |
+| the limit is 10000 messages in 30s per service (no caveat) | the burst is multiplied by a factor from the free disk space for the journal, so the effective limit can exceed the default | host journald.conf(5), systemd 262 |
+| only `System*` keys named, no scope | `System*` keys apply to /var/log/journal, `Runtime*` keys to /run/log/journal | host journald.conf(5), systemd 262 |
+
+## sosreport-collect-low-impact-archive
+| Old claim | New claim | Source |
+| - | - | - |
+| `sos report` on RHEL and Debian ...; SLES uses `supportconfig`; sles row `n/a: supportconfig instead` | no family attribution in the Summary; sles row `n/a: not checked`; which family ships sos and package names not checked | no local source (survey section 2, T053 rules) |
+| `sos clean` ... both files hold secrets | treat the original archive and the mapping file as holding secrets (handling rule); sos clean behaviour marked upstream, not checked | no local source; survey T053 rule |
+| `-n <PLUGIN>` and unused `<PROFILE>` placeholders | `-n` plain; profile names from `sos report --list-profiles` | placeholder rule |
+| CONFIRM covered `sos report` only by implication for `--estimate-only` | CONFIRM line names `--estimate-only` (load not checked) | no local source |
+
+## supportconfig-collect-low-impact-archive
+| Old claim | New claim | Source |
+| - | - | - |
+| On SLES `supportconfig` (package `supportutils`) builds the vendor archive; rhel/debian rows `n/a: sos instead` | a SLES tool per `sources`; package name and presence per release not checked; rows `n/a: not checked` | no local source (survey section 2, T053 rules) |
+| `-j` needs `supportutils-scrub`; `schealth` and `-x` are not confirmed | `-j` (scrub) not covered; package and behaviour not checked | no local source; research-audit row 12/01 |
+
+## Q-E.jsonl (question drafts, not cards)
+| Old claim | New claim | Source |
+| - | - | - |
+| line 4: excerpt "Suppressed 1204 messages from sshd.service" not marked | suffix "(synthetic excerpt; number and unit form are invented, the rendered form is not checked)" | Q-A.jsonl convention; card says unit form not checked |
+| line 8: "Where does the SLES support collector come from and which options trim ..." | "Which supportconfig options trim what gets collected on SLES, and what should I check before running it?" | card content |
