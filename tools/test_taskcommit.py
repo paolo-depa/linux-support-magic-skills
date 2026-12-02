@@ -329,9 +329,9 @@ class TaskCommitTest(unittest.TestCase):
         manifest = self.logs_manifest(outside)
         golden = (
             "# T5 merge title\n\nIntro line.\n\n"
-            "## Lane R1\n\nFirst fact.\n\n"
+            "## Lane R1\n\nFirst fact.\n\nlane-cost: in=1 out=2\n\n"
             "## Lane R2\n\nSecond fact.\n\n"
-            "## Lane R3\n\nThird fact.\n\n"
+            "## Lane R3\n\nThird fact.\n\nlane-cost: in=2 out=2\n\n"
             "STATUS: DONE\ncost: in=3 out=4\n")
 
         dry = self.run_tool(root, manifest, name="logs-dry")
@@ -370,6 +370,109 @@ class TaskCommitTest(unittest.TestCase):
         self.assertEqual(again.returncode, 1, again.stdout + again.stderr)
         self.assertIn("no change under its paths", again.stderr)
         self.assertEqual(self.staged(root), [])
+
+    # -- section 4a: lane cost ---------------------------------------------
+
+    def cost_manifest(self, log, lanes):
+        return ("batch: C\n"
+                f"commit: C\n"
+                f"subject: C: merge {len(lanes)} lane(s)\n"
+                f"path: {log}\n"
+                f"log: {log}\n"
+                "merge-logs\n"
+                "log-title: C merge title\n"
+                "log-intro: Intro line.\n"
+                + "".join(f"log-lane: R{n} dev/lanes/R{n}.md\n"
+                          for n in range(1, len(lanes) + 1))
+                + "log-status: STATUS: DONE\n"
+                  "log-cost: cost: in=3 out=4\n")
+
+    def test_lane_cost_is_kept_and_reported(self):
+        root = self.make_repo("lane-cost", {"dev/logs/keep.md": log_text("keep")})
+        self.write(root / "dev/lanes/R1.md",
+                   "# R1\n\nBody.\n\nSTATUS: DONE\ncost: in=700000 out=90000 (estimate)\n")
+        self.write(root / "dev/lanes/R2.md", "# R2\n\nOther.\n\nSTATUS: DONE\n")
+        manifest = self.cost_manifest("dev/logs/T7.md", [1, 2])
+
+        dry = self.run_tool(root, manifest, name="lane-cost-dry")
+        self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+        self.assertIn("warning: dev/lanes/R2.md", dry.stderr)
+        self.assertIn("no `cost: `", dry.stderr)
+        self.assertFalse((root / "dev/logs/T7.md").exists())
+
+        applied = self.run_tool(root, manifest, "--apply", name="lane-cost-apply")
+        self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+        text = (root / "dev/logs/T7.md").read_text()
+        self.assertIn("lane-cost: in=700000 out=90000 (estimate)", text)
+        self.assertNotIn("lane-cost: in=3 out=4", text)
+        self.assertEqual(sum(1 for line in text.split("\n")
+                             if line.startswith("cost: ")), 1)
+        self.assertIn("log dev/logs/T7.md: lane R1: lane-cost: "
+                      "in=700000 out=90000 (estimate)", applied.stdout)
+        self.assertIn("lane sums: in=700000 out=90000", applied.stdout)
+
+    def test_lane_cost_empty_body_sits_after_the_heading(self):
+        root = self.make_repo("lane-empty", {})
+        self.write(root / "dev/lanes/R1.md",
+                   "# Empty lane\n\nSTATUS: DONE\ncost: in=5 out=6\n")
+        manifest = self.cost_manifest("dev/logs/T8.md", [1])
+        proc = self.run_tool(root, manifest, "--apply", name="lane-empty")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("## Lane R1\n\nlane-cost: in=5 out=6",
+                      (root / "dev/logs/T8.md").read_text())
+
+    def test_two_cost_lines_or_a_lane_cost_line_are_refused(self):
+        manifest = self.cost_manifest("dev/logs/T9.md", [1])
+        cases = {
+            "two-cost-lines": "# R1\n\nBody.\n\nSTATUS: DONE\n"
+                              "cost: in=1 out=2\ncost: in=3 out=4\n",
+            "lane-cost-line": "# R1\n\nBody.\n\nlane-cost: in=1 out=2\n"
+                              "STATUS: DONE\n",
+        }
+        for label, content in cases.items():
+            with self.subTest(case=label):
+                root = self.make_repo(f"lane-refused-{label}", {})
+                self.write(root / "dev/lanes/R1.md", content)
+                head = self.head(root)
+                proc = self.run_tool(root, manifest, "--apply", name=label)
+                self.assertEqual(proc.returncode, 1, label + proc.stdout + proc.stderr)
+                self.assertFalse((root / "dev/logs/T9.md").exists())
+                self.assertTrue((root / "dev/lanes/R1.md").is_file())
+                self.assertEqual(self.head(root), head)
+
+    def test_lane_cost_value_edges(self):
+        # T202 review: an empty value is refused, trailing blanks are cut, and
+        # the sums line appears only when every value reads `in=<n> out=<n>`.
+        manifest = self.cost_manifest("dev/logs/T10.md", [1])
+        for label, cost in (("empty", "cost: \n"), ("blank", "cost:   \t\n")):
+            with self.subTest(case=label):
+                root = self.make_repo(f"lane-cost-{label}", {})
+                self.write(root / "dev/lanes/R1.md",
+                           f"# R1\n\nBody.\n\nSTATUS: DONE\n{cost}")
+                head = self.head(root)
+                proc = self.run_tool(root, manifest, "--apply", name=label)
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("is empty", proc.stderr)
+                self.assertFalse((root / "dev/logs/T10.md").exists())
+                self.assertTrue((root / "dev/lanes/R1.md").is_file())
+                self.assertEqual(self.head(root), head)
+
+        root = self.make_repo("lane-cost-edges", {})
+        self.write(root / "dev/lanes/R1.md",
+                   "# R1\n\nBody.\n\nSTATUS: DONE\ncost: in=1 out=2 (est)  \t\n")
+        self.write(root / "dev/lanes/R2.md", "# R2\n\nSTATUS: DONE\ncost: about five\n")
+        manifest = self.cost_manifest("dev/logs/T11.md", [1, 2])
+        proc = self.run_tool(root, manifest, "--apply", name="edges")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        text = (root / "dev/logs/T11.md").read_text()
+        self.assertIn("\nlane-cost: in=1 out=2 (est)\n", text)
+        self.assertIn("## Lane R2\n\nlane-cost: about five\n", text)
+        self.assertIn("log dev/logs/T11.md: lane R1: lane-cost: in=1 out=2 (est)",
+                      proc.stdout)
+        self.assertIn("log dev/logs/T11.md: lane R2: lane-cost: about five", proc.stdout)
+        self.assertNotIn("lane sums:", proc.stdout)
+        self.assertEqual(sum(1 for line in text.split("\n")
+                             if line.startswith("cost: ")), 1)
 
     # -- acceptance 6 -----------------------------------------------------
 

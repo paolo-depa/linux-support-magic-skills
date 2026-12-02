@@ -1,0 +1,453 @@
+#!/usr/bin/env python3
+"""Build a taskcommit manifest from a short batch spec.
+
+Design: dev/lane-brief.md section 4b. The tool only prints text; tools/taskcommit
+does the checking and the committing. It never runs git and never writes a file
+except the one named by `--out`.
+
+Usage:
+  tools/mkmanifest SPEC                print the manifest on standard output
+  tools/mkmanifest SPEC --out FILE     write it under dev/backlog/manifests/ or /tmp/opencode/
+  tools/mkmanifest SPEC --root DIR     read the cards and files from another repository
+
+Exit codes: 0 built; 1 a refusal (missing file or card, mismatch, duplicate
+path, no cost); 2 usage or spec error.
+"""
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import _lib
+
+TOP_KEYS = ("batch", "protected-file", "pre-staged")
+ENTRY_TYPES = ("verdict", "task", "questions", "generated")
+ENTRY_KEYS = {
+    "verdict": {"text", "title", "intro", "cost", "lane", "audit-lane",
+                "audit-heading", "audit-sentence"},
+    "task": {"text", "title", "intro", "cost", "card", "lane"},
+    "questions": {"text"},
+    "generated": {"text"},
+}
+SINGLE_KEYS = {"text", "title", "intro", "cost", "audit-heading", "audit-sentence"}
+SUBJECT_MAX = 100
+QUESTIONS_PATH = "deck/eval/questions.jsonl"
+AUDIT_PATH = "dev/AUDIT.md"
+DEFAULT_SENTENCE = "Rows per lane, one table per card."
+COST_IN_LINE = re.compile(r"^cost: in=(\d+) out=(\d+)")
+
+
+class SpecError(Exception):
+    """The spec or the command line cannot be read: exit 2."""
+
+
+class Refusal(Exception):
+    """A rule about the files rejected the spec: exit 1."""
+
+
+@dataclass
+class LaneSpec:
+    id: str
+    raw: str
+
+
+@dataclass
+class Entry:
+    kind: str
+    id: str
+    number: int
+    text: str = None
+    title: str = None
+    intro: str = None
+    cost: str = None
+    audit_heading: str = None
+    audit_sentence: str = None
+    cards: list = field(default_factory=list)
+    lanes: list = field(default_factory=list)
+    audit_lanes: list = field(default_factory=list)
+    seen: set = field(default_factory=set)
+    card_paths: list = field(default_factory=list)
+
+
+@dataclass
+class Spec:
+    path: Path
+    batch: str = None
+    protected_file: str = None
+    pre_staged: list = field(default_factory=list)
+    entries: list = field(default_factory=list)
+
+
+# --- spec -------------------------------------------------------------------
+
+
+def read_lines(path):
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise SpecError(f"{path}: {exc}")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise SpecError(f"{path}: not UTF-8")
+    if "\r" in text:
+        raise SpecError(f"{path}: holds a CR; the spec is LF only")
+    return text.split("\n")
+
+
+def split_pair(value, path, number, key):
+    """`<id> <file>`: split at the first run of whitespace."""
+    parts = value.split(None, 1)
+    if len(parts) != 2 or not parts[1].strip():
+        raise SpecError(f"{path}:{number}: `{key}` reads `<id> <file>`")
+    return parts[0], parts[1].strip()
+
+
+def parse_spec(path):
+    spec = Spec(path=path)
+    current = None
+    top_seen = set()
+    for number, raw in enumerate(read_lines(path), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if ":" not in line:
+            raise SpecError(f"{path}:{number}: expected `key: value`")
+        key, _, value = line.partition(":")
+        key, value = key.strip(), value.strip()
+
+        if key in TOP_KEYS:
+            if current is not None:
+                raise SpecError(f"{path}:{number}: top-level `{key}` after an entry")
+            if key in top_seen and key != "pre-staged":
+                raise SpecError(f"{path}:{number}: repeated `{key}`")
+            top_seen.add(key)
+            if not value:
+                raise SpecError(f"{path}:{number}: `{key}` needs a value")
+            if key == "batch":
+                spec.batch = value
+            elif key == "protected-file":
+                spec.protected_file = value
+            else:
+                spec.pre_staged.append(value)
+            continue
+
+        if key in ENTRY_TYPES:
+            if not value:
+                raise SpecError(f"{path}:{number}: `{key}` needs an id")
+            current = Entry(kind=key, id=value, number=number)
+            spec.entries.append(current)
+            continue
+
+        if current is None:
+            raise SpecError(f"{path}:{number}: entry key `{key}` before any entry")
+        if key not in ENTRY_KEYS[current.kind]:
+            raise SpecError(
+                f"{path}:{number}: `{key}` is not a key of a `{current.kind}` entry")
+        if key in SINGLE_KEYS:
+            if not value:
+                raise SpecError(f"{path}:{number}: `{key}` needs a value")
+            if key in current.seen:
+                raise SpecError(f"{path}:{number}: repeated `{key}`")
+            current.seen.add(key)
+
+        if key in ("lane", "audit-lane"):
+            lane_id, raw_path = split_pair(value, path, number, key)
+            target = current.lanes if key == "lane" else current.audit_lanes
+            target.append(LaneSpec(lane_id, raw_path))
+        elif key == "card":
+            if not value:
+                raise SpecError(f"{path}:{number}: `card` needs an id")
+            current.cards.append(value)
+        elif key == "text":
+            current.text = value
+        elif key == "title":
+            current.title = value
+        elif key == "intro":
+            current.intro = value
+        elif key == "cost":
+            current.cost = value
+        elif key == "audit-heading":
+            current.audit_heading = value
+        elif key == "audit-sentence":
+            current.audit_sentence = value
+
+    finalize(spec)
+    return spec
+
+
+def finalize(spec):
+    if not spec.batch:
+        raise SpecError(f"{spec.path}: no `batch`")
+    for entry in spec.entries:
+        where = f"{spec.path}:{entry.number}"
+        if not entry.text:
+            raise SpecError(f"{where}: the `{entry.kind}` entry {entry.id} has no `text`")
+        if entry.kind == "verdict" and not entry.lanes:
+            raise SpecError(f"{where}: `verdict` needs at least one `lane`")
+        if entry.kind in ("questions", "generated") and "{n}" in entry.text:
+            raise SpecError(f"{where}: `{{n}}` is only for a `text` of verdict or task")
+        for name, value in (("title", entry.title), ("intro", entry.intro),
+                            ("cost", entry.cost),
+                            ("audit-heading", entry.audit_heading),
+                            ("audit-sentence", entry.audit_sentence)):
+            if value and "{n}" in value:
+                raise SpecError(f"{where}: `{{n}}` is only for `text`")
+    verdicts = [entry for entry in spec.entries if entry.kind == "verdict"]
+    if len(verdicts) > 1:
+        raise SpecError(f"{spec.path}: more than one `verdict` entry")
+    last = len(spec.entries) - 1
+    for index, entry in enumerate(spec.entries):
+        if entry.kind == "generated" and index != last:
+            raise SpecError(f"{spec.path}:{entry.number}: `generated` must be last")
+    if verdicts:
+        first = spec.entries.index(verdicts[0])
+        for index, entry in enumerate(spec.entries):
+            if entry.kind == "task" and index < first:
+                raise SpecError(
+                    f"{spec.path}:{entry.number}: a `task` before the `verdict` entry")
+
+
+# --- files ------------------------------------------------------------------
+
+
+def is_inside(base, path):
+    return path == base or base in path.parents
+
+
+def lane_file(root, raw):
+    path = Path(raw)
+    return path if path.is_absolute() else root / raw
+
+
+def resolve_cards(spec, root):
+    for entry in spec.entries:
+        if entry.kind != "task":
+            continue
+        if len(set(entry.cards)) != len(entry.cards):
+            raise Refusal(f"`card`: {entry.id}: a card id is repeated in the task")
+        entry.card_paths = [resolve_card(root, card) for card in entry.cards]
+
+
+def resolve_card(root, card_id):
+    matches = [path for path in (root / "deck" / "cards").glob("*/*.md")
+               if path.stem == card_id]
+    matches.sort()
+    if not matches:
+        raise Refusal(f"`card`: {card_id}: no deck/cards/*/{card_id}.md")
+    if len(matches) > 1:
+        raise Refusal(f"`card`: {card_id}: {len(matches)} files match")
+    path = matches[0]
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Refusal(f"`card`: {card_id}: {exc}")
+    front, _ = _lib.split_front_matter(text)
+    if front is None:
+        raise Refusal(f"`card`: {card_id}: missing front matter")
+    fm, errors = _lib.parse_yaml_subset(front)
+    if errors:
+        raise Refusal(f"`card`: {card_id}: {errors[0]}")
+    topic = fm.get("topic")
+    folder = path.parent.name
+    if not topic or topic != folder:
+        raise Refusal(f"`card`: {card_id}: folder {folder} differs from topic {topic!r}")
+    return f"deck/cards/{topic}/{card_id}.md"
+
+
+def check_lanes(spec, root):
+    for entry in spec.entries:
+        for lane in entry.lanes:
+            if not lane_file(root, lane.raw).is_file():
+                raise Refusal(f"`lane`: {lane.id}: missing file {lane.raw}")
+        for lane in entry.audit_lanes:
+            if not lane_file(root, lane.raw).is_file():
+                raise Refusal(f"`audit-lane`: {lane.id}: missing file {lane.raw}")
+
+
+def check_inputs(spec, root):
+    for entry in spec.entries:
+        if entry.kind == "questions":
+            if not (root / QUESTIONS_PATH).is_file():
+                raise Refusal(f"`questions`: {QUESTIONS_PATH} is missing")
+        if entry.kind == "task" and not entry.lanes:
+            log = f"dev/logs/{entry.id}.md"
+            if not (root / log).is_file():
+                raise Refusal(f"`task`: {entry.id}: {log} is missing")
+
+
+def lane_cost(path):
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Refusal(f"`lane`: {path}: {exc}")
+    for line in text.split("\n"):
+        match = COST_IN_LINE.match(line)
+        if match:
+            return int(match.group(1)), int(match.group(2))
+    return None
+
+
+# --- manifest ---------------------------------------------------------------
+
+
+def default_intro(lanes):
+    return "Lanes: " + ", ".join(lane.id for lane in lanes) + "."
+
+
+def entry_cost(entry, root):
+    if entry.cost:
+        return entry.cost
+    total_in = total_out = 0
+    for lane in entry.lanes:
+        found = lane_cost(lane_file(root, lane.raw))
+        if found is None:
+            raise Refusal(
+                f"`cost`: {entry.id}: {lane.raw} has no `cost: in=<n> out=<n>` line")
+        total_in += found[0]
+        total_out += found[1]
+    return f"in={total_in} out={total_out} (sum of the lane estimates)"
+
+
+def render_text(text, count):
+    return text.replace("{n}", str(count)) if "{n}" in text else text
+
+
+def build(spec, root):
+    verdicts = [entry for entry in spec.entries if entry.kind == "verdict"]
+    verdict = verdicts[0] if verdicts else None
+    task_cards = sum(len(entry.cards) for entry in spec.entries if entry.kind == "task")
+
+    lines = [f"# generated by tools/mkmanifest from the spec {spec.path.name}; "
+             "edit the spec, not this file",
+             f"batch: {spec.batch}"]
+    if spec.protected_file:
+        lines.append(f"protected-file: {spec.protected_file}")
+    for path in spec.pre_staged:
+        lines.append(f"pre-staged: {path}")
+
+    owners = {}
+
+    def add_path(path, entry):
+        if path in owners:
+            raise Refusal(f"`path`: {path} used by {owners[path]} and {entry.id}")
+        owners[path] = entry.id
+        lines.append(f"path: {path}")
+
+    for entry in spec.entries:
+        count = task_cards if entry.kind == "verdict" else len(entry.cards)
+        text = render_text(entry.text, count)
+        subject = f"{entry.id}: {text}"
+        if len(subject) > SUBJECT_MAX:
+            raise SpecError(
+                f"{spec.path}:{entry.number}: subject over {SUBJECT_MAX} characters")
+        lines.append(f"commit: {entry.id}")
+        lines.append(f"subject: {subject}")
+
+        if entry.kind == "verdict":
+            title = entry.title if entry.title is not None else f"{entry.id} {text}"
+            intro = entry.intro if entry.intro is not None else default_intro(entry.lanes)
+            heading = (entry.audit_heading if entry.audit_heading is not None
+                       else title)
+            sentence = (entry.audit_sentence if entry.audit_sentence is not None
+                        else DEFAULT_SENTENCE)
+            if entry.audit_lanes:
+                add_path(AUDIT_PATH, entry)
+            add_path(f"dev/logs/{entry.id}.md", entry)
+            lines.append(f"log: dev/logs/{entry.id}.md")
+            lines.append("merge-logs")
+            lines.append(f"log-title: {title}")
+            lines.append(f"log-intro: {intro}")
+            for lane in entry.lanes:
+                lines.append(f"log-lane: {lane.id} {lane.raw}")
+            lines.append("log-status: STATUS: DONE")
+            lines.append(f"log-cost: cost: {entry_cost(entry, root)}")
+            if entry.audit_lanes:
+                lines.append("merge-audit")
+                lines.append(f"audit-heading: {heading}")
+                lines.append(f"audit-sentence: {sentence}")
+                for lane in entry.audit_lanes:
+                    lines.append(f"audit-lane: {lane.id} {lane.raw}")
+        elif entry.kind == "task":
+            for path in entry.card_paths:
+                add_path(path, entry)
+            add_path(f"dev/logs/{entry.id}.md", entry)
+            lines.append(f"log: dev/logs/{entry.id}.md")
+            if entry.cards:
+                if verdict is None:
+                    raise Refusal(f"`task`: {entry.id}: cards need a `verdict` entry")
+                lines.append(f"verdict-log: dev/logs/{verdict.id}.md")
+            if entry.lanes:
+                title = entry.title if entry.title is not None else f"{entry.id} {text}"
+                intro = entry.intro if entry.intro is not None else default_intro(entry.lanes)
+                lines.append("merge-logs")
+                lines.append(f"log-title: {title}")
+                lines.append(f"log-intro: {intro}")
+                for lane in entry.lanes:
+                    lines.append(f"log-lane: {lane.id} {lane.raw}")
+                lines.append("log-status: STATUS: DONE")
+                lines.append(f"log-cost: cost: {entry_cost(entry, root)}")
+        elif entry.kind == "questions":
+            add_path(QUESTIONS_PATH, entry)
+        else:
+            lines.append("generated")
+    return "\n".join(lines) + "\n"
+
+
+# --- output -----------------------------------------------------------------
+
+
+def check_out(root, out):
+    real = Path(out).expanduser().resolve()
+    manifests = (root / "dev" / "backlog" / "manifests").resolve()
+    tmp = Path("/tmp/opencode").resolve()
+    if not (is_inside(manifests, real) or is_inside(tmp, real)):
+        raise SpecError(
+            f"{out}: --out must lie under dev/backlog/manifests/ or /tmp/opencode/")
+    if real.is_dir():
+        raise SpecError(f"{out}: --out is a directory")
+    return real
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/mkmanifest",
+        description="Build a taskcommit manifest from a short batch spec; it "
+                    "prints text and never runs git.")
+    parser.add_argument("spec", type=Path, help="the batch spec")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="write there under dev/backlog/manifests/ or /tmp/opencode/")
+    parser.add_argument("--root", type=Path, default=None,
+                        help="repository root (default: parent of the tools directory)")
+    args = parser.parse_args(argv)
+    root = (args.root or Path(__file__).resolve().parent.parent).resolve()
+    try:
+        target = check_out(root, args.out) if args.out is not None else None
+        spec = parse_spec(args.spec)
+        resolve_cards(spec, root)
+        check_lanes(spec, root)
+        check_inputs(spec, root)
+        text = build(spec, root)
+        if target is not None:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("w", encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+            print(f"wrote {args.out}")
+        else:
+            sys.stdout.write(text)
+    except SpecError as exc:
+        print(f"mkmanifest: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"mkmanifest: {args.out}: {exc.strerror or exc}", file=sys.stderr)
+        return 2
+    except Refusal as exc:
+        print(f"mkmanifest: refused: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
