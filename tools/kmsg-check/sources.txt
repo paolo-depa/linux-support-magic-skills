@@ -142,10 +142,10 @@ too many orphaned sockets | include/net/tcp.h | text not found in any cached fil
 time wait bucket table overflow | net/ipv4/tcp_minisocks.c | TIME_WAIT table full; path not yet confirmed
 
 # OOM variants, memory-cgroup kills, allocation failures
-Memory cgroup out of memory: Kill process | mm/oom_kill.c | cgroup kill line, older wording; path not yet confirmed
-Memory cgroup out of memory: Killed process | mm/oom_kill.c | cgroup kill line, newer wording; path not yet confirmed
-Out of memory: Kill process | mm/oom_kill.c | global kill line, older wording (v4.18); path not yet confirmed
-Memory cgroup out of memory | mm/memcontrol.c | cgroup OOM reason passed to the killer; path not yet confirmed
+Memory cgroup out of memory: Kill process | mm/oom_kill.c | cgroup kill line, older wording; not confirmed in the cache as one literal: v4.18 assembles it from "%s: Kill process %d (%s) score %u or sacrifice child" with "Memory cgroup out of memory" as the %s argument (mm/oom_kill.c)
+Memory cgroup out of memory: Killed process | mm/oom_kill.c | cgroup kill line, newer wording; not confirmed in the cache as one literal: at the cached tags v5.14, v5.15, v6.1, v6.4, v6.8 and v6.12 it comes from "%s: Killed process" with "Memory cgroup out of memory" as the %s argument (mm/oom_kill.c); v4.18 prints a bare "Killed process" line without the prefix
+Out of memory: Kill process | mm/oom_kill.c | global kill line, older wording; not confirmed in the cache as one literal: v4.18 assembles it from "%s: Kill process %d (%s) score %u or sacrifice child" with "Out of memory" as the %s argument (mm/oom_kill.c)
+Memory cgroup out of memory | mm/oom_kill.c | cgroup OOM message passed to the killer; confirmed in the cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12; not found in mm/memcontrol.c at any tag
 Memory cgroup stats for | mm/memcontrol.c | cgroup OOM statistics header; path not yet confirmed
 memory: usage | mm/memcontrol.c | cgroup OOM usage and limit line; path not yet confirmed
 killed as a result of limit of | mm/memcontrol.c | cgroup OOM header, older wording; path not yet confirmed
@@ -235,3 +235,20 @@ timeout, disable controller | drivers/nvme/host/pci.c | NVMe command timeout, co
 journal superblock for | fs/jbd2/journal.c | jbd2 superblock update error, both wordings; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
 Corruption of on-disk metadata | fs/xfs/xfs_fsops.c | XFS shutdown reason, on-disk corruption; confirmed in cache at v6.1, v6.4, v6.8, v6.12
 Filesystem has been shut down due to log error | fs/xfs/xfs_log.c | XFS log-error shutdown line; confirmed in cache at v6.1, v6.4, v6.8, v6.12
+
+# ---- TF1: E5 message families (sysrq, RCU, OOM, MCE, APEI GHES, AER, DPC) ----
+# Each match below is a verbatim quote from an E5 card or from the E5 survey
+# (dev/e5-fact-survey.md), grepped as a literal in the mapped file at every tag.
+# The note names the tags where the file contains it; a tag without the cached
+# file is not a statement about that release. Left out on purpose, so such lines
+# stay not-checkable: the journald line "Suppressed %i messages from %s" and
+# "%s: Journal file corrupted, rotating." are userspace (systemd), and the NFS
+# "not responding, still trying" text has no fs/nfs file in the cache.
+OOM request ignored. No task eligible | drivers/tty/sysrq.c | sysrq f with no eligible task; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
+Fatal machine check | arch/x86/kernel/cpu/mce/core.c | mce_panic reason string, reaches panic(msg) as the panic headline; confirmed in cache at v5.14, v5.15, v6.1, v6.4, v6.8, v6.12; the mce file is not cached at v4.18
+Hardware error from APEI | drivers/acpi/apei/ghes.c | head of the firmware-first report; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
+Out of memory (oom_kill_allocating_task) | mm/oom_kill.c | OOM kill-line prefix for the allocating task; confirmed in cache at v4.18, v5.14, v5.15, v6.1, v6.4, v6.8, v6.12
+Stall ended before state dump start | kernel/rcu/tree_stall.h | RCU stall that ended before the dump; confirmed in cache at v5.14, v5.15, v6.1, v6.4, v6.8, v6.12; the v4.18 stall text is not cached
+Possible timer handling issue | kernel/rcu/tree_stall.h | RCU stall timer-softirq hint, the cpu number is a %d; confirmed in cache at v5.14, v5.15, v6.1, v6.4, v6.8, v6.12; the v4.18 stall text is not cached
+error message received from | drivers/pci/pcie/aer.c | AER report received from a device, preceded by the severity word and an optional "Multiple " (both %s); confirmed in cache at v6.8, v6.12; not found in the cached file at v4.18, v5.14, v5.15, v6.1, v6.4
+DPC: | drivers/pci/pcie/dpc.c | DPC message prefix set by dev_fmt; confirmed in cache at v5.14, v5.15, v6.1, v6.4, v6.8, v6.12; not found in the cached file at v4.18
