@@ -1,0 +1,9 @@
+#! title: Vendor escalation package
+#! description: Use when a case goes to a vendor or upstream and needs a support state and an evidence bundle: record the support-state facts, collect the smallest archive, then check it before anyone sends it.
+#! compatibility: Needs a shell on the host, the helpers the cards name, and a human yes before any archive is collected.
+#! topics: support-bundles
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+support-state-facts-to-record-before-escalation
+sosreport-collect-low-impact-archive
+supportconfig-collect-low-impact-archive
+evidence-archive-check-size-and-checksum-before-upload
