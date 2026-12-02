@@ -164,3 +164,35 @@
 {"q": "How do I confirm that the sos tool is installed and that there is enough free space before collecting a report?", "expect": ["sosreport-collect-low-impact-archive"], "k": 3, "topic": "support-bundles", "class": "prose"}
 {"q": "On a stressed SLES machine, how do I gather the vendor support archive without loading the host further?", "expect": ["supportconfig-collect-low-impact-archive"], "k": 3, "topic": "support-bundles", "class": "prose"}
 {"q": "Which supportconfig options trim what gets collected on SLES, and what should I check before running it?", "expect": ["supportconfig-collect-low-impact-archive"], "k": 3, "topic": "support-bundles", "class": "prose"}
+{"q": "how can I tell whether the CPUs are saturated or merely busy", "expect": ["use-method-run-queue-and-saturation"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "why does the load average climb while tasks are queued on disk", "expect": ["use-method-run-queue-and-saturation"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "what do the r and b columns of vmstat report", "expect": ["vmstat-columns-and-first-sample"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "why does the first vmstat line differ from the rows after it", "expect": ["vmstat-columns-and-first-sample"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "is a disk at 100 percent util saturated", "expect": ["iostat-extended-columns-and-first-report"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "what is included in the await figure of iostat -x", "expect": ["iostat-extended-columns-and-first-report"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which tools split CPU time per processor and count the context switches of a single process", "expect": ["mpstat-and-pidstat-per-cpu-and-per-task"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I see which process waits for a CPU or for block I/O", "expect": ["mpstat-and-pidstat-per-cpu-and-per-task"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "where do I read memory pressure stall information for a running host", "expect": ["psi-some-and-full-pressure-files"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "what do the some and full lines with avg10, avg60, avg300 and total mean in a pressure file under /proc/pressure", "expect": ["psi-some-and-full-pressure-files"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I check the NUMA node layout and how much memory is free on each node", "expect": ["numa-layout-numastat-and-numactl-views"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "what do the numa_miss and other_node counters of numastat mean", "expect": ["numa-layout-numastat-and-numactl-views"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I find false sharing between two threads with perf", "expect": ["perf-c2c-record-and-report-shared-cache-lines"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "what does HITM stand for in perf c2c output and what are the local and remote columns", "expect": ["perf-c2c-record-and-report-shared-cache-lines"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which BCC flag prints a block device latency histogram separately for each disk", "expect": ["bcc-tools-biolatency-runqlat-and-fs-slower-flags"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how do I trace ext4 or xfs file operations that take longer than 10 ms", "expect": ["bcc-tools-biolatency-runqlat-and-fs-slower-flags"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "why does bpftrace report a missing CAP_DAC_READ_SEARCH capability when a normal user starts it", "expect": ["bpftrace-privileges-list-probes-and-dry-run"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "ERROR: Missing CAP_DAC_READ_SEARCH capability, please run bpftrace as the root user.", "expect": ["bpftrace-privileges-list-probes-and-dry-run"], "k": 3, "topic": "performance", "class": "log"}
+{"q": "why does an eBPF tracing tool fail on a kernel where lockdown is enabled", "expect": ["ebpf-tracing-blocked-by-kernel-lockdown-or-capabilities"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "Lockdown: bpftrace: BPF is restricted, see man kernel_lockdown.7", "expect": ["ebpf-tracing-blocked-by-kernel-lockdown-or-capabilities"], "k": 3, "topic": "performance", "class": "log"}
+{"q": "how do I build a histogram of vfs_read latency with bpftrace", "expect": ["bpftrace-one-liners-vfs-read-openat-and-run-queue-wait"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how can I trace which files a single process opens with bpftrace", "expect": ["bpftrace-one-liners-vfs-read-openat-and-run-queue-wait"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "how much overhead does BCC tracing add on a busy production server", "expect": ["ebpf-tracing-overhead-and-measure-before-use"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "which BCC tools become expensive when the event rate is high", "expect": ["ebpf-tracing-overhead-and-measure-before-use"], "k": 3, "topic": "performance", "class": "prose"}
+{"q": "what do the D, T and Z letters in the ps state column mean", "expect": ["stuck-process-first-split-by-state-letter-and-syscall"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "how can I see which system call a stuck process is currently in", "expect": ["stuck-process-first-split-by-state-letter-and-syscall"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "is it safe to attach strace to a process on a running service", "expect": ["strace-attach-to-a-live-process-limits-and-cost"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "strace: attach: ptrace(PTRACE_SEIZE, 4242): Operation not permitted", "expect": ["strace-attach-to-a-live-process-limits-and-cost"], "k": 3, "topic": "live-system", "class": "log"}
+{"q": "which process is keeping a mounted file system busy", "expect": ["lsof-and-fuser-find-holders-of-a-file-or-mount"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "why does lsof hang when an NFS server is down", "expect": ["lsof-and-fuser-find-holders-of-a-file-or-mount"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "tasks are in D state on a slow disk but there is no hung task report", "expect": ["d-state-storage-wait-causes-and-first-evidence"], "k": 3, "topic": "live-system", "class": "prose"}
+{"q": "what should I check first when processes are waiting on block I/O", "expect": ["d-state-storage-wait-causes-and-first-evidence"], "k": 3, "topic": "live-system", "class": "prose"}
