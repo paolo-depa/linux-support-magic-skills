@@ -1216,3 +1216,47 @@ Rows per lane, one table per card.
 | `<LISTFILE>` holds the recorded checksum line | `<LISTFILE>` holds the line `sha256sum <ARCHIVE>` printed, recorded at collection | sha256sum(1) -c reads checksums from files |
 | Each split piece needs its own checksum | Record a checksum of each split piece too | no source for a requirement; reworded as advice |
 | split writes new piece files and uses extra disk space | ... and replaced an existing file with the same piece name in one local run | local scratch run `split -b 100 a P_` over an existing `P_aa` |
+
+## T076-e11 fresh-session review of the 5 E11 skills; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R4
+
+## systemd-investigation
+| Old claim | New claim | Source |
+| - | - | - |
+| Gotcha: restarts counted as fresh faults | Gotcha: a loop judged from one run's exit status (pointer to log-start-limit-and-watchdog) | card log-start-limit-and-watchdog, Details (read the interval, each run's exit status and `Restart=`) |
+| Step 2: relay the fstab CONFIRM line first | relay it before any edit | card fstab-nofail-and-device-timeout-against-emergency-mode, Commands CONFIRM line |
+
+## access-control-forensics
+| Old claim | New claim | Source |
+| - | - | - |
+| Gotcha: a denial called lost when the queue was full | Gotcha: a silent log taken as no denial | card kauditd-backlog-full-stall-and-failure-mode, Summary and Details (records drop when the queue is full) |
+| Gotcha: hung login blamed on the password stack alone | blamed on PAM alone | card slow-user-lookup-nss-order-getent-and-pam-leg, Summary |
+| Step 2: raw ids, not enriched names, were compared | each `-i` name was checked against the raw numbers | card log-audit-record-fields, Pitfalls |
+| Step 5: record the failure mode | record it if shown | card kauditd-backlog-full-stall-and-failure-mode, Details (`auditctl -s` shows backlog, lost, pid) |
+| Rules: never change SELinux, AppArmor or audit settings | also faillock state | card log-pam-sudo-and-faillock-lines, Pitfalls (`faillock --reset` is a state change) |
+
+## vendor-escalation-package
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 1: record the facts while the host still answers | rationale removed | no card holds it |
+| Step 3: relay its CONFIRM line | check presence and space, relay each CONFIRM line before the row it covers | card sosreport-collect-low-impact-archive, Summary and Commands (two CONFIRM lines) |
+| Steps 3 and 4: archive path recorded | also the `sha256sum` line is saved for step 5 | card evidence-archive-check-size-and-checksum-before-upload, Details (`<LISTFILE>` recorded when collected) |
+
+### Lane R5
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 2: look for the holder as root before anything else | find the holder as root before calling the lock stale | card package-manager-lock-holder-before-any-delete (Summary) |
+| Gotcha: a clean check on a copy that was never made | a clean check read from an empty or short copy | card rpm-database-check-on-a-copy-before-rebuild (Details, last bullet) |
+
+## time-dns-tls
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Rule: never edit a generated resolver file | never edit a resolver file without the human's yes | card glibc-dns-timeouts-resolv-conf-options-and-res-options (CONFIRM line; generated file only on one host) |
+| Gotcha: a pause blamed on the server before resolver values | a dig timeout read as the resolver's | card glibc-dns-timeouts-resolv-conf-options-and-res-options (Pitfalls) |
+| Step 4: servers a lookup query uses | servers `dig` asks | card dns-lookup-path-nsswitch-hosts-getent-versus-dig (Summary) |
+| Description: lookups pause ... behind a human yes | name lookups pause ...; any clock step or policy change needs a human yes | dev/skill-map.md section 14 (access-control-forensics trigger: slow user lookup) |
