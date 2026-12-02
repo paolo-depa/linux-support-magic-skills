@@ -5,6 +5,13 @@ Usage:
   tools/export.py             write deck/index.jsonl
   tools/export.py --check     exit 0 only when the file on disk is byte-identical
   tools/export.py --out PATH  write somewhere else
+  tools/export.py --cards-dir DIR --out PATH  index a card set outside the deck
+
+`--cards-dir` replaces the deck cards for this run and is allowed only together
+with `--out`, and only when the resolved `--out` lies under `/tmp/opencode/`.
+The directory must lie under `/tmp/opencode/` or inside the repository, hold at
+least one card, and is never added to the deck. `deck/index.jsonl` is never
+read or written in this form.
 
 One record per card, sorted by id, no timestamps. Standard library only.
 """
@@ -19,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as lib  # noqa: E402
 
 DEFAULT_OUT = lib.ROOT / "deck" / "index.jsonl"
+SCRATCH = Path("/tmp/opencode")
 HEADER_FIELDS = ["topic", "type", "families", "releases", "tools"]
 
 
@@ -67,10 +75,13 @@ def render_text(card, rel):
     return lines + strip_blank_lines(card.body)
 
 
-def render():
-    cards = lib.load_cards()
+def render(directory=None):
+    try:
+        cards = lib.load_cards(directory)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ExportError(f"cannot read the cards: {exc}")
     if not cards:
-        raise ExportError(f"no cards found under {display(lib.CARDS)}")
+        raise ExportError(f"no cards found under {display(Path(directory or lib.CARDS))}")
     seen = {}
     records = []
     for card in cards:
@@ -99,33 +110,66 @@ def render():
     return records, content
 
 
+def under(path, root):
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def guard_cards_dir(cards_dir, out):
+    """Return an error message for a `--cards-dir` run that is not allowed, else None."""
+    if out is None:
+        return "--cards-dir needs --out"
+    if not under(out.resolve(), SCRATCH.resolve()):
+        return f"--cards-dir writes only under {SCRATCH.as_posix()}/: {out}"
+    directory = cards_dir.resolve()
+    if not directory.is_dir():
+        return f"cards directory {display(cards_dir)} does not exist or is not a directory"
+    if not (under(directory, SCRATCH.resolve()) or under(directory, lib.ROOT)):
+        return f"cards directory {display(cards_dir)} is outside {SCRATCH.as_posix()}/ and the repository"
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="compare with the file on disk instead of writing")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help=f"output path (default: {display(DEFAULT_OUT)})")
+    parser.add_argument("--out", type=Path, default=None, help=f"output path (default: {display(DEFAULT_OUT)})")
+    parser.add_argument("--cards-dir", type=Path, default=None,
+                        help="read the cards from here instead of the deck (needs --out under /tmp/opencode/)")
     args = parser.parse_args(argv)
+    if args.cards_dir is not None:
+        problem = guard_cards_dir(args.cards_dir, args.out)
+        if problem:
+            print(f"export: {problem}", file=sys.stderr)
+            return 2
+    out = args.out if args.out is not None else DEFAULT_OUT
 
     try:
-        records, content = render()
+        records, content = render(args.cards_dir)
     except ExportError as exc:
         print(f"export: {exc}", file=sys.stderr)
         return 2
 
-    out = args.out
     data = content.encode("utf-8")
-    if args.check:
-        if not out.exists():
-            print(f"export: {display(out)} is missing; run python3 tools/export.py", file=sys.stderr)
-            return 1
-        if out.read_bytes() != data:
-            print(f"export: {display(out)} is out of date; run python3 tools/export.py", file=sys.stderr)
-            return 1
-        print(f"{len(records)} records OK: {display(out)}")
-        return 0
+    try:
+        if args.check:
+            if not out.exists():
+                print(f"export: {display(out)} is missing; run python3 tools/export.py", file=sys.stderr)
+                return 1
+            if out.read_bytes() != data:
+                print(f"export: {display(out)} is out of date; run python3 tools/export.py", file=sys.stderr)
+                return 1
+            print(f"{len(records)} records OK: {display(out)}")
+            return 0
 
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(content)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+    except OSError as exc:
+        print(f"export: {display(out)}: {exc.strerror or exc}", file=sys.stderr)
+        return 2
     print(f"wrote {len(records)} records to {display(out)}")
     return 0
 

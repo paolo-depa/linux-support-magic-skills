@@ -18,9 +18,18 @@ Usage:
   tools/eval.py --show-misses   also list the expected ids that were not retrieved
   tools/eval.py --fail-under 0.8  exit 1 when overall recall is below the value (CI)
   tools/eval.py --show-misses --only-class log  focus on the pasted-log questions
+  tools/eval.py --baseline base.txt  compare the per-topic recall with a saved run
+  tools/eval.py --baseline base.txt --tolerance 0.05  allow a small drop per topic
+
+`--baseline` accepts only the saved standard output of a plain run. `-k`,
+`--only-class` and `--no-normalize` change the figures, and the file does not
+record them, so the combination is refused. Every topic in the baseline must
+keep its recall (default tolerance 0.00); a topic that dropped or has no
+question any more exits 1. Per-question changes are printed but never gate.
 """
 
 import argparse
+import ast
 import json
 import math
 import re
@@ -46,6 +55,13 @@ DECORATIONS = [
 ]
 NORMALIZE = True
 
+# --- baseline file (the saved standard output of a plain run) ---
+BASELINE_HEADING = "--- recall@k by topic"
+BASELINE_TOPIC_RE = re.compile(r"^(\S+)\s+(\d+(?:\.\d+)?)\s+\((\d+) questions?\)$")
+BASELINE_QUESTION_RE = re.compile(r"^\[([^\]]+)\] recall@(\d+)=(\d+(?:\.\d+)?) q=(.*)$")
+BASELINE_MISS_RE = re.compile(r"  miss=(\[.*\])$")
+TOLERANCE_RE = re.compile(r"^(?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?)$")
+
 
 def normalize(text):
     """Strip the parts of a log line that never match a card, then lowercase."""
@@ -66,6 +82,138 @@ def display(path):
 
 def tokenize(text):
     return TOKEN_RE.findall(normalize(text))
+
+
+def hundredths(text):
+    """A recall printed with two decimals as whole hundredths, so 0.85 is 85."""
+    return int(round(float(text) * 100))
+
+
+def show_hundredths(value):
+    return f"{value / 100:.2f}"
+
+
+def read_baseline(path):
+    """Return (topic list of (name, hundredths, count), per-question dict).
+
+    Only the `--- recall@k by topic` block holds the gated figures; the
+    per-question lines are read for the printed changes.
+    """
+    if not path.exists():
+        print(f"eval: baseline {display(path)} is missing", file=sys.stderr)
+        raise SystemExit(2)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"eval: baseline {display(path)}: {exc}", file=sys.stderr)
+        raise SystemExit(2)
+
+    topics, in_block, seen = [], False, False
+    for number, line in enumerate(text.splitlines(), 1):
+        if not in_block:
+            if line.startswith(BASELINE_HEADING):
+                in_block, seen = True, True
+            continue
+        if not line.strip():
+            break
+        match = BASELINE_TOPIC_RE.match(line)
+        if not match:
+            print(f"eval: baseline {display(path)} line {number}: "
+                  f"cannot parse the topic line {line!r}", file=sys.stderr)
+            raise SystemExit(2)
+        topics.append((match.group(1), hundredths(match.group(2)), int(match.group(3))))
+    if not seen:
+        print(f"eval: baseline {display(path)} has no {BASELINE_HEADING!r} block",
+              file=sys.stderr)
+        raise SystemExit(2)
+    if not topics:
+        # An empty block would gate nothing and pass every run.
+        print(f"eval: baseline {display(path)}: the {BASELINE_HEADING!r} block "
+              "holds no topic line", file=sys.stderr)
+        raise SystemExit(2)
+
+    questions = {}
+    for line in text.splitlines():
+        match = BASELINE_QUESTION_RE.match(line)
+        if not match:
+            continue
+        topic, _, recall, tail = match.groups()
+        miss, q_repr = None, tail
+        suffix = BASELINE_MISS_RE.search(tail)
+        if suffix:
+            q_repr = tail[:suffix.start()]
+            try:
+                miss = ast.literal_eval(suffix.group(1))
+            except (ValueError, SyntaxError):
+                miss = None
+        questions[(topic, q_repr)] = {"recall": hundredths(recall), "miss": miss}
+    return topics, questions
+
+
+def compare_baseline(path, by_topic, rows, tolerance):
+    """Print the baseline block; return True when a gate fails."""
+    topics, questions = read_baseline(path)
+    limit = int(round(tolerance * 100))
+    current = {topic: hundredths(f"{sum(scores) / len(scores):.2f}")
+               for topic, scores in by_topic.items()}
+    known = {topic for topic, _, _ in topics}
+    failed = False
+
+    print("")
+    print(f"--- baseline compare (tolerance {tolerance:.2f}) ---")
+    for topic, base, _ in topics:
+        base_text = show_hundredths(base)
+        if topic not in current:
+            print(f"{topic:<18} {base_text:<4} -> {'n/a':<4}  GONE (no questions now)")
+            failed = True
+            continue
+        now_text = show_hundredths(current[topic])
+        if current[topic] < base - limit:
+            print(f"{topic:<18} {base_text:<4} -> {now_text:<4}  "
+                  f"DROP {show_hundredths(base - current[topic])}")
+            failed = True
+        elif current[topic] < base:
+            print(f"{topic:<18} {base_text:<4} -> {now_text:<4}  "
+                  f"ok (drop {show_hundredths(base - current[topic])}, within tolerance)")
+        elif current[topic] > base:
+            print(f"{topic:<18} {base_text:<4} -> {now_text:<4}  "
+                  f"up {show_hundredths(current[topic] - base)} (report only)")
+        else:
+            print(f"{topic:<18} {base_text:<4} -> {now_text:<4}  same")
+    for topic in lib.TOPICS:
+        if topic in current and topic not in known:
+            print(f"{topic:<18} {'n/a':<4} -> {show_hundredths(current[topic]):<4}  "
+                  f"new topic, no baseline (report only)")
+
+    print("--- per-question changes (printed only, not a gate) ---")
+    changes, matched = [], set()
+    for row in rows:
+        key = (row["topic"], row["q"])
+        reference = questions.get(key)
+        now_text = show_hundredths(row["recall"])
+        if reference is None:
+            changes.append(f"[{row['topic']}] q={row['q']} n/a -> {now_text}"
+                           "  (only now)")
+            continue
+        matched.add(key)
+        base_text = show_hundredths(reference["recall"])
+        if reference["recall"] != row["recall"]:
+            changes.append(f"[{row['topic']}] q={row['q']} {base_text} -> {now_text}")
+        elif (reference["miss"] is not None and row["miss"] is not None
+              and sorted(reference["miss"]) != sorted(row["miss"])):
+            changes.append(f"[{row['topic']}] q={row['q']} same recall {now_text}, "
+                           f"miss {reference['miss']!r} -> {row['miss']!r}")
+    for (topic, q_repr), reference in questions.items():
+        if (topic, q_repr) in matched:
+            continue
+        changes.append(f"[{topic}] q={q_repr} {show_hundredths(reference['recall'])}"
+                       " -> n/a  (only in baseline)")
+
+    for line in changes[:50]:
+        print(line)
+    if len(changes) > 50:
+        print(f"... {len(changes) - 50} more")
+    return failed
 
 
 class BM25:
@@ -186,7 +334,28 @@ def main(argv=None):
                         help="score the raw text, without stripping log decorations")
     parser.add_argument("--only-class", choices=["prose", "log"],
                         help="score one class of question only")
+    parser.add_argument("--baseline", type=Path,
+                        help="saved output of a plain run; gate the per-topic recall")
+    parser.add_argument("--tolerance", default="0.00",
+                        help="allowed drop per topic with --baseline (default 0.00)")
     args = parser.parse_args(argv)
+    if not TOLERANCE_RE.match(args.tolerance):
+        print("eval: --tolerance must be a number from 0 to 1 with at most two decimals",
+              file=sys.stderr)
+        return 2
+    tolerance = float(args.tolerance)
+    if args.baseline is not None:
+        refused = []
+        if args.k is not None:
+            refused.append("-k")
+        if args.only_class:
+            refused.append("--only-class")
+        if args.no_normalize:
+            refused.append("--no-normalize")
+        if refused:
+            print(f"eval: --baseline cannot be combined with {', '.join(refused)} "
+                  "(the saved file does not record them)", file=sys.stderr)
+            return 2
     global NORMALIZE
     NORMALIZE = not args.no_normalize
 
@@ -197,6 +366,7 @@ def main(argv=None):
     retriever = BM25(docs)
 
     by_topic, by_class = {}, {}
+    rows = []
     found_total = expected_total = 0
     for question in questions:
         k = args.k or question["k"]
@@ -207,6 +377,10 @@ def main(argv=None):
         expected_total += len(question["expect"])
         by_topic.setdefault(question["topic"], []).append(recall)
         by_class.setdefault(question["class"], []).append(recall)
+        rows.append({"topic": question["topic"], "q": repr(question["q"]),
+                     "recall": hundredths(f"{recall:.2f}"),
+                     "miss": ([c for c in question["expect"] if c not in hits]
+                              if args.show_misses else None)})
         misses = "" if not args.show_misses else f"  miss={[c for c in question['expect'] if c not in hits]}"
         print(f"[{question['topic']}] recall@{k}={recall:.2f} q={question['q']!r}{misses}")
         if args.show_misses:
@@ -227,10 +401,13 @@ def main(argv=None):
     overall = found_total / expected_total if expected_total else 0.0
     print(f"{'overall':<18} {overall:.2f}  (recall over all expected ids)")
 
+    failed = False
     if args.fail_under is not None and overall < args.fail_under:
         print(f"eval: overall recall {overall:.2f} is below {args.fail_under:.2f}", file=sys.stderr)
-        return 1
-    return 0
+        failed = True
+    if args.baseline is not None and compare_baseline(args.baseline, by_topic, rows, tolerance):
+        failed = True
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
