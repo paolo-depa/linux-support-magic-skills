@@ -995,3 +995,65 @@ Rows per lane, one table per fixed skill.
 | Step 2 is read-only, CONFIRM relayed only before a tracer | Step 2 reads read rows only; a row that writes needs its CONFIRM line and a yes; Rules line extends to a capture or any write | hung-task-knobs-and-live-d-state-evidence (risk intrusive, CONFIRM line for a sysctl write); strace-last-syscalls-before-a-crash (CONFIRM for a capture) |
 | Step 6 Done when the closing line and the last calls are named | The last calls are named, and the closing line if the trace has one | strace-attach-to-a-live-process-limits-and-cost (Ctrl-C detaches, process keeps running); strace-last-syscalls-before-a-crash |
 | Step 7: the NFS card names the reason for no signals | Rules: send no signal, no signal or kill advice; the NFS card covers kill -9 | nfs-hang-d-state-and-killable-waits (kill -9 effect not checked; do not use it as diagnostic or fix) |
+
+## T202 review of workflow v3
+
+Rows per lane, one table per fixed item.
+
+### Lane R-W1
+
+## lane-brief
+
+| Old claim | New claim | Source |
+| - | - | - |
+| dev/lane-brief.md section 1: inside a fenced code block (a line starting with three backticks or three tildes opens and closes a fence) markers are ignored | A fence opens at a line starting with three or more backticks or tildes (a backtick opener holds no further backtick) and closes at a line with the same character, at least as long, with nothing after it; a tilde line never closes a backtick fence | tools/lane-brief `fence_step`, tests 10 and 16 in tools/test_lane_brief.py; behaviour shown with a four-backtick fence around a three-backtick fence |
+| dev/lane-brief.md section 1, test 3: a lane that only appears in a malformed marker is not known (exit 1) | a lane that appears only inside a fenced code block is not known; a malformed marker outside a fence is exit 2, never an unknown lane | tools/lane-brief (`parse_survey` raises before the lane lookup), design section 1 exit-code rule for marker errors, test 9 |
+| dev/lane-brief.md section 1: over `--budget` print nothing, exit 3 | print nothing on standard output, one error line on standard error, exit 3 | tools/lane-brief `main`, test 11 |
+
+## claimcheck
+
+| Old claim | New claim | Source |
+| - | - | - |
+| dev/lane-brief.md section 2: tables are outside code fences (fence rule not stated) | fence follows the section 1 rule, leading blanks of a line ignored | tools/claimcheck `fence_step`, test 14 |
+| dev/lane-brief.md section 2: `--timeout SEC` per `man` call | a finite number above 0, else exit 2 (nan and inf raised a traceback) | tools/claimcheck `main`, test 13 |
+| dev/lane-brief.md section 2: quote string of any content is searched | a string empty after normalisation counts as no quote | tools/claimcheck `parse_quote`, test 11 |
+| dev/lane-brief.md section 2: output prints at most the 60-character claim excerpt, never page text | same, and control and format characters in an excerpt, source or error message are shown as a space | tools/claimcheck `printable`, test 15 |
+
+## templates
+
+| Old claim | New claim | Source |
+| - | - | - |
+| reviewer.md step 2: run `tools/claimcheck --bad <log>`; read nothing else of the log; for an `ok` row compare the card sentence with the quote | run `tools/claimcheck <log>` (all rows) and read the claims tables of the log, nothing else of it, so the quote of an `ok` row can be compared | tools/claimcheck prints no quote and `--bad` hides `ok` rows (tools/claimcheck `render`) |
+| writer.md, reviewer.md, survey.md reply line: `Reply, at most 8 lines (details stay in the log/file)` | `Reply in at most 8 lines; the details are in the log.` followed by the shape of the lines | dev/backlog/templates/dispatch.md fixed text; dev/lane-brief.md section 5 |
+| writer.md step 1: run `tools/lane-brief LANE`, read nothing else (no rule for a failure) | on an error write `STATUS: NEEDS_INPUT: lane-brief` and stop; do not read the survey | dev/backlog/PROTOCOL.md lifecycle (`NEEDS_INPUT`), tools/lane-brief exit codes |
+| survey.md step 6: run `tools/lane-brief <LANE>` for every lane | for every lane NAME a lane block names; the survey file must be `dev/<name>-fact-survey.md`; a lane name used by another survey with markers makes the default ambiguous | tools/lane-brief `default_survey` |
+
+### Lane R-W2
+
+## taskcommit-lane-cost
+
+| Old claim | New claim | Source |
+| - | - | - |
+| dev/taskcommit.md section 3 and dev/lane-brief.md section 4a: "a difference from `log-cost` is printed, never a refusal" | The `lane sums:` line is printed next to the `cost: ` line for a person to compare; a difference is neither flagged nor a refusal | tools/taskcommit `run` (report loop prints lane lines and sums, no comparison) |
+
+## eval-baseline
+
+| Old claim | New claim | Source |
+| - | - | - |
+| tools/eval.py labels every topic that did not drop `same`, so a rise reads `same` | A rise prints `up <diff> (report only)`; `same` means equal figures | real-deck run with a lowered baseline (live-system 0.50 -> 0.94 printed `same`); lane-brief 3a "Reported only: ... a rise" |
+| A baseline whose topic block is empty is accepted and gates nothing | It exits 2, `holds no topic line` | lane-brief 3a Input format: "A file with no topic block ... is exit 2"; run with a heading-only file gave rc 0 |
+
+## export-cards-dir
+
+| Old claim | New claim | Source |
+| - | - | - |
+| tools/export.py with `--out` naming a directory, or a non-UTF-8 card, fails with a Python traceback (exit 1) | Both print `export: ...` and exit 2; nothing is written | runs with `--out /tmp/opencode/R-W2/scratch` and a card holding bytes `ff fe`; lane-brief 3b "exit 2 ... card problems" and brief point 7 |
+
+## mkmanifest
+
+| Old claim | New claim | Source |
+| - | - | - |
+| A task with cards and no lane needs no existing `dev/logs/<id>.md` | Without lane keys the task log must exist, else refusal naming `task` (exit 1) | lane-brief 4b "without, the log must already exist" and refusal list |
+| `pre-staged` may appear once in a spec | It may repeat, like in a taskcommit manifest | tools/taskcommit parser appends every `pre-staged` line |
+| An empty `cost:` value means no cost key | Empty value of any single key is a spec error (exit 2) | run with `cost:` empty fell back to the lane sum; lane-brief 4b "`cost` is the value of the cost line" |
+| `--out` is checked after the file refusals; a write failure is a traceback | `--out` is checked first (exit 2); a write failure is a message, exit 2 | lane-brief 4b exit codes: bad `--out` is exit 2; brief point 7 |
