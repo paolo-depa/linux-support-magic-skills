@@ -945,3 +945,53 @@ Rows per lane, one table per fixed card.
 | run here: `x y) z` in this shell's comm gave `295031 (x y) z) S ...` | run on one host: a process with comm `x y) z` gave `<PID> (x y) z) S ...`; the PID value is time-dependent and dropped; re-run on the reviewer's host gave the same shape and state field `y)` | reviewer run: symlink of sleep named `x y) z` in /tmp/opencode/R4, read of its /proc/PID/stat |
 | `/proc/<PID>/io` ... read twice and subtract (stated as fact) | labelled "usual practice", with the observation that the counters grew between two reads on this host | reviewer run: two reads of /proc/$$/io; proc_pid_io(5) (page does not say cumulative) |
 | `hidepid=1` hides files in other users' directories, `hidepid=2` the directories | `hidepid=1` blocks files inside other users' process directories, `hidepid=2` also hides those directories | host proc(5) hidepid text |
+
+## T076 (E10 part) review of the five E10 skills
+
+Rows per lane, one table per fixed skill.
+
+### Lane R5
+
+## performance-measurement
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Intro and step 8: every card command is relayed as unverified | Removed; the generated Rules line says to say unverified for each command a card tags unverified | dev/skeleton.md section 2 (standard Rules lines); the cards' Commands tables |
+| Step 1: resources are CPU, memory, I/O or errors | Name the resource, ask utilization or saturation; this skill does not measure errors | use-method-run-queue-and-saturation (errors point to cards this skill does not deal) |
+| Step 3: every resource gets an interval sample | A sample, or an interval report where the card gives one | psi-some-and-full-pressure-files and numa-layout-numastat-and-numactl-views (cat and numastat rows have no interval) |
+| Step 8: PSI meanings and thresholds, this deck has none | Not checked: family, release, PSI meanings, thresholds | psi-some-and-full-pressure-files (meaning not checked, no threshold) |
+| Compatibility: a sampling tool needs a human yes | A step marked CONFIRM WITH HUMAN needs a human yes; tools are those the cards name | perf-c2c-record-and-report-shared-cache-lines (only CONFIRM line); vmstat, iostat, mpstat cards are read-only |
+
+## bpftrace-bcc-tracing
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 2 dry-runs a program before the overhead card is read and before the human's yes | Overhead card and window first, probe listing only, dry-run only after the CONFIRM relay | bpftrace-privileges-list-probes-and-dry-run (dry-run attaches probes; CONFIRM line) |
+| Step 4: state the expected cost at the observed event rate | Quote the card's cost statement; no figure is invented | ebpf-tracing-overhead-and-measure-before-use (no percentage or load limit checked; idle test does not bound peak) |
+| Step 3: say whether lockdown, capability or neither refused it | Record the values; name the cause or log it not checked | ebpf-tracing-blocked-by-kernel-lockdown-or-capabilities (mode meanings and blocked operations not checked) |
+| Step 7: one-liners are unverified and were not run on a lab host | Removed; the generated Rules line covers the unverified tag | bpftrace-one-liners-vfs-read-openat-and-run-queue-wait (tag); dev/skeleton.md section 2 |
+| Description: measure the overhead before any probe | Get the human's yes and a bounded window before any probe | ebpf-tracing-overhead-and-measure-before-use (comparison needs an approved probe) |
+| Compatibility: root on the traced host | The privilege the cards name | ebpf-tracing-blocked-by-kernel-lockdown-or-capabilities (CAP_BPF, CAP_PERFMON, CAP_SYS_ADMIN) |
+| Ready-made tools preferred; Gotcha: hand-written program where a documented tool fits | Choice by fit to the documented flags; Rules line: never call one tracer safer or cheaper | AGENTS.md section Skills; task criterion 8 (no card compares tracers) |
+
+### Lane R6
+
+## benchmarking
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 4: let the human name the directory for a file test | Ask the human which directory may be written; do not guess how to aim the run there | sysbench-cpu-memory-and-fileio-runs (Details and Commands: directory not checked; no flag listed to set it) |
+| Step 6 report lists tool version, host, command line and not-checked items | Same, plus for a fio request the source the human supplied | dev/skill-map.md section 1 skill 10 (fio in trigger); benchmark-method-baseline-repeat-and-tool-limits (fio not installed, no fio flag) |
+
+## procfs-sysfs-inspection
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 4: the deck has no card for a /sys attribute or a /proc/diskstats field | No card holds an attribute list or a diskstats field list; sysfs attribute cards are postponed; the system-files card says what to use for diskstats | proc-system-files-loadavg-stat-meminfo-and-vmstat (diskstats line) |
+| Step 3: a counter gets a second reading only where its card says so, or the card's reason not to take one | For a counter, read twice as its card directs and note the time between the reads | proc-parsing-pitfalls-comm-counters-and-permissions (io: read twice and subtract); proc-system-files-loadavg-stat-meminfo-and-vmstat (a rate needs two readings) |
+| Step 1 Done when: know what to check before the first read; step 5 had no Done when | Step 1 names name, counter and refused read; step 5 Done when the human has the report | dev/skeleton.md section 3 (Done when per step) |
+
+## stuck-process-debugging
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 2 is read-only, CONFIRM relayed only before a tracer | Step 2 reads read rows only; a row that writes needs its CONFIRM line and a yes; Rules line extends to a capture or any write | hung-task-knobs-and-live-d-state-evidence (risk intrusive, CONFIRM line for a sysctl write); strace-last-syscalls-before-a-crash (CONFIRM for a capture) |
+| Step 6 Done when the closing line and the last calls are named | The last calls are named, and the closing line if the trace has one | strace-attach-to-a-live-process-limits-and-cost (Ctrl-C detaches, process keeps running); strace-last-syscalls-before-a-crash |
+| Step 7: the NFS card names the reason for no signals | Rules: send no signal, no signal or kill advice; the NFS card covers kill -9 | nfs-hang-d-state-and-killable-waits (kill -9 effect not checked; do not use it as diagnostic or fix) |
