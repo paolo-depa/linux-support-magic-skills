@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Search one kernel file across every tag cached by tools/check-kmsg.
+
+Reviewers repeat this by hand: does this string occur in this kernel file at
+each cached tag? This helper answers that in one call, read-only.
+
+Usage:
+  tools/kgrep STRING KERNEL_PATH              fixed-string search, all cached tags
+  tools/kgrep -E 'REGEX' KERNEL_PATH          Python regular expression
+  tools/kgrep --tags v4.18,v6.1 STRING KERNEL_PATH   restrict the tags
+  tools/kgrep --lines STRING KERNEL_PATH      also print line numbers (first 5)
+  tools/kgrep --cache DIR STRING KERNEL_PATH  use another cache (tests)
+
+Output, one line per tag:
+
+  <tag> present <match count>     the file is cached at that tag; the count is
+                                  matches, not lines (grep -o | wc -l, not grep -c)
+  <tag> absent 0                  the file is NOT cached at that tag
+
+`absent` says only that the file is missing from the local cache for that tag.
+It proves nothing about the kernel source at that release; the file may simply
+never have been downloaded. `present 0` means the file is cached and the
+string does not occur in it. A final summary line names the tags with a hit,
+the tags without one and the tags where the file is absent, and says that a
+boundary between two cached tags is not provable from this output.
+
+The default cache is the one tools/check-kmsg fills: dev/cache/kmsg-check.
+This tool never downloads anything and contains no network code. If the cache
+is missing it stops with exit 2; fill it with `tools/check-kmsg --fetch` on a
+host that may use the network, then run kgrep again.
+
+Exit codes: 0 the search ran (hit or no hit), 2 usage error or missing cache.
+Standard library only.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
+# Same location tools/check-kmsg writes; kept in sync by hand, not imported,
+# so this tool cannot reach that script's fetch code.
+DEFAULT_CACHE = ROOT / "dev" / "cache" / "kmsg-check"
+SHOWN_LINES = 5
+NOT_PROVABLE = "a boundary between two cached tags is not provable"
+
+
+class UsageError(Exception):
+    pass
+
+
+def tag_key(name):
+    """Version-aware sort key, so v6.4 comes before v6.12."""
+    parts = re.split(r"(\d+)", name)
+    return tuple((0, int(p)) if p.isdigit() else (1, p.lower()) for p in parts)
+
+
+def cached_tags(cache):
+    """Tag directories under the cache, in a stable version order."""
+    return sorted((p.name for p in cache.iterdir() if p.is_dir()), key=tag_key)
+
+
+def clean_path(text):
+    """A relative kernel path with no escape out of the cache."""
+    rel = PurePosixPath(text)
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+        raise UsageError(f"KERNEL_PATH must be relative to the kernel tree: {text}")
+    return rel
+
+
+def scan(text, needle, regex):
+    """Return (match count, line numbers with a match) for one file."""
+    count, lines = 0, []
+    for number, line in enumerate(text.split("\n"), 1):
+        if regex:
+            hits = sum(1 for _ in needle.finditer(line))
+        else:
+            hits = line.count(needle)
+        if hits:
+            count += hits
+            lines.append(number)
+    return count, lines
+
+
+def run(cache, tags, needle, regex, path, lines_flag, out=None):
+    """Search the cached file at each tag and print the report."""
+    out = out or sys.stdout
+    hits, misses, absent = [], [], []
+    for tag in tags:
+        target = cache / tag / path
+        if not target.is_file():
+            print(f"{tag} absent 0", file=out)
+            absent.append(tag)
+            continue
+        text = target.read_text(encoding="utf-8", errors="replace")
+        count, numbers = scan(text, needle, regex)
+        print(f"{tag} present {count}", file=out)
+        if count:
+            hits.append(tag)
+            if lines_flag:
+                print("  lines: " + ", ".join(str(n) for n in numbers[:SHOWN_LINES]), file=out)
+        else:
+            misses.append(tag)
+    print(f"summary: hit at {', '.join(hits) or 'no tag'}; "
+          f"no hit at {', '.join(misses) or 'no tag'}; "
+          f"absent at {', '.join(absent) or 'no tag'}; "
+          f"{NOT_PROVABLE} from this output", file=out)
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE, metavar="DIR",
+                        help=f"cache root of tag directories (default: {DEFAULT_CACHE})")
+    parser.add_argument("--tags", metavar="TAG[,TAG...]", default=None,
+                        help="comma-separated tags to search; default is every cached tag")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("-F", dest="fixed", action="store_true",
+                      help="literal string (the default)")
+    mode.add_argument("-E", dest="regex", action="store_true",
+                      help="treat STRING as a Python regular expression")
+    parser.add_argument("--lines", action="store_true",
+                        help="also print the matching line numbers, first 5 per tag")
+    parser.add_argument("STRING", help="text to look for")
+    parser.add_argument("KERNEL_PATH", help="path inside the kernel tree, e.g. mm/oom_kill.c")
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        cache = args.cache
+        if not cache.is_dir():
+            print(f"kgrep: cache directory not found: {cache}\n"
+                  f"kgrep does not download anything; fill the cache with "
+                  f"`tools/check-kmsg --fetch` on a host that may use the network.",
+                  file=sys.stderr)
+            return 2
+        known = cached_tags(cache)
+        if not known:
+            print(f"kgrep: no cached tags under {cache}", file=sys.stderr)
+            return 2
+        if args.tags:
+            tags = [tag.strip() for tag in args.tags.split(",") if tag.strip()]
+            if not tags:
+                raise UsageError("--tags needs at least one tag")
+            for tag in tags:
+                if tag not in known:
+                    print(f"kgrep: warning: tag {tag} is not in the cache; reported absent",
+                          file=sys.stderr)
+        else:
+            tags = known
+
+        if not args.STRING:
+            raise UsageError("STRING must not be empty")
+        if args.regex:
+            try:
+                needle = re.compile(args.STRING)
+            except re.error as exc:
+                raise UsageError(f"bad regular expression: {exc}")
+        else:
+            needle = args.STRING
+
+        path = clean_path(args.KERNEL_PATH)
+    except UsageError as exc:
+        print(f"kgrep: {exc}", file=sys.stderr)
+        return 2
+
+    return run(cache, tags, needle, args.regex, path, args.lines)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
