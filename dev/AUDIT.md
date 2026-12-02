@@ -683,3 +683,148 @@ Rows per skill, one table each.
 | Step 7 done when "you can say what explains the gap" | "...or record it as unexplained" | card `journald-rate-limit-and-size-limit-settings`: a limit is one possible cause, not a guaranteed one |
 | Step 8 done when "the human approves" | "...and the archive path stays outside this repository" | AGENTS.md Truth: customer data is never committed |
 | Rules repeated the standard unverified, data and CONFIRM lines | One relay line, one data line naming archive contents, one never-copy line | skeleton standard Rules (dev/skeleton.md section 2); task check 6 |
+
+## T072-a review of the wave a E10 cards
+
+Rows per lane, one table per fixed card.
+
+### Lane R1
+
+## use-method-run-queue-and-saturation
+
+| Old claim | New claim | Source |
+| - | - | - |
+| utilization and saturation defined as plain facts, while the card also said no local text defines them | the two definitions are framed as "in that frame" (the USE Method, Brendan Gregg); no local text defines them | no local source; attribution only |
+| if `b` and `wa` are high while `us` and `sy` are low, the queue is on the I/O path | if `b` is high while `us` and `sy` are low, tasks wait on I/O; `wa` alone is no proof because kernel iowait is not reliable | host vmstat(8) (`b` blocked for I/O); host proc_stat(5) (iowait "not reliable") |
+| if `r` is nonzero and `id` is low, the CPUs are working (no saturation test given) | if `id` is low, the CPUs are busy, which alone does not show a wait; task `%wait` in `pidstat -u` or long `runqlat` waits show a queue for a CPU | host pidstat(1) `%wait`; host bcc runqlat(8) DESCRIPTION |
+| errors: a CPU that stops responding leaves lockup or RCU stall reports | errors are the third item: see the lockup and RCU stall cards (no causal statement) | no local source for the old causal wording |
+
+## vmstat-columns-and-first-sample
+
+| Old claim | New claim | Source |
+| - | - | - |
+| the first row covers the time since the last reboot (all columns) | the first row averages since reboot for the rate and CPU groups; `r`, `b` and the memory columns are instantaneous in every row | host vmstat(8) DESCRIPTION: "The process and memory reports are instantaneous in either case" |
+| `-S` leaves `bi` and `bo` in blocks | `-S` does not change `bi` and `bo`, which are KiB per second | host vmstat(8) `-S` and IO field text (KiB/s) |
+| only swpd, free, buff, cache follow `-S` | `si` and `so` also follow `-S` | host vmstat(8) FIELD DESCRIPTION: Memory and Swap "affected by the --unit option" |
+
+## iostat-extended-columns-and-first-report
+
+| Old claim | New claim | Source |
+| - | - | - |
+| (absent) the card said nothing about the `%iowait` in the CPU report that `iostat -x` prints | added: without `-d` the CPU report with `%iowait` is printed and the kernel value is called not reliable | host iostat(1) `-d` (device report only), ran `iostat -x -z 1 1` (avg-cpu block present) and `iostat -d -x -y -z 1 2` (absent); host proc_stat(5) iowait text |
+
+## mpstat-and-pidstat-per-cpu-and-per-task
+
+| Old claim | New claim | Source |
+| - | - | - |
+| pidstat has no iowait column (hides the per-task I/O wait measure) | `%wait` is waiting to run, not for I/O; `-d` carries `iodelay`, block I/O delay in clock ticks including sync and swap-in waits | host pidstat(1) `-d` list; ran `pidstat -d -p <PID> 1 1` (iodelay column printed) |
+| `-d` adds per-task I/O with `kB_ccwr/s` | `-d` adds `kB_rd/s`, `kB_wr/s`, `kB_ccwr/s` and `iodelay` | host pidstat(1); same run |
+| mpstat fields are `%usr`, `%sys`, `%iowait`, `%irq`, `%soft`, `%steal`, `%idle` (as the full list) | the list is not complete: `%nice`, `%guest`, `%gnice` also exist | host mpstat(1) `-u`; ran `mpstat 1 1` (header shows all ten) |
+
+## psi-some-and-full-pressure-files
+
+| Old claim | New claim | Source |
+| - | - | - |
+| PSI "says how much work stalled on a missing resource, not how busy a CPU was" (a meaning, while Details said meaning not checked) | PSI is the kernel feature behind the files; each file holds `some` and `full` lines; the kernel PSI document defines what they count | host sd_event_add_memory_pressure(3) (names PSI and "the PSI documentation"); no local text defines the lines |
+| a missing file means PSI is off in that kernel | cause of a missing file not checked; the host has no `/proc/pressure/irq` while cpu, memory, io exist | ran `cat /proc/pressure/irq` (No such file or directory) and the three other files |
+| (absent) cgroup path row had no cgroup version caveat | row assumes a cgroup v2 mount; host `/sys/fs/cgroup` is `cgroup2fs`; v1 layout not checked | ran `stat -f -c %T /sys/fs/cgroup`; `cat /sys/fs/cgroup/memory.pressure` printed both lines |
+
+## numa-layout-numastat-and-numactl-views
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `other_node` and `numa_miss` growing means allocation and execution sit on different nodes (`numa_miss` is about a preferred node, not where the task ran) | `other_node` growing means pages land on a node other than the one the task ran on; `numa_miss` keeps only its own definition | host numastat(8): other_node "allocated on this node while a process was running on some other node"; numa_miss "despite the process preferring some different node" |
+| `numastat -p <PID>` "names the task" | `-p <PID>` shows that process's memory per node, used to look at a suspect task | host numastat(8) `-p`; ran `numastat -p $$` |
+| `other_node` and `local_node` used but not defined | `other_node` defined; any option switches units to megabytes (plain numastat is in pages) | host numastat(8) DESCRIPTION and `-n`; ran `numastat` and `numastat -m` |
+
+## perf-c2c-record-and-report-shared-cache-lines
+
+| Old claim | New claim | Source |
+| - | - | - |
+| HITM is "a hit on a line that another cache holds modified, the mark of two threads fighting over one line" (from memory) | HITM is the page's contention measure; it is spelled "snoop hit modified" in perf_event_open(2) | host perf-c2c(1) DESCRIPTION; host perf_event_open(2) PERF_MEM_SNOOP_HITM "Snoop hit modified" |
+| false sharing needs no second socket: a line one CPU modified and another reads is a HITM wherever both sit (mechanism from memory) | the page has separate `LclHitm` and `RmtHitm` counts and defines neither word; no false-sharing mechanism is claimed | host perf-c2c(1) report field list and `-d` |
+| record options there: `-e -l -k -u`; the research form `-F 40000` is absent | record options are `-e -v -l -k -u`; `-a` and `-F` are `perf record` options (system-wide, sample frequency), not listed for c2c: unverified; no number | host perf-c2c(1) RECORD OPTIONS and its `-- -g -a` example; host perf-record(1) `-a`, `-F` |
+| confirm line: `record` samples every CPU's memory events | `record` samples memory events and adds sampling load; every-CPU coverage dropped (perf-record(1): `-a` is the default only if no target is given; whether a command counts as a target is not stated) | host perf_event_open(2) perf_event_max_sample_rate text; host perf-record(1) `-a` |
+| if every line shows HITM 0, nothing shared was modified | no contended line was sampled, or the events did not record; `-v` shows counter open errors | host perf-c2c(1) `-v` |
+| (absent) default display type | default is `tot`, except Arm64 uses peer | host perf-c2c(1) `-d` |
+| Related: numa card "which node holds the line" | "per-node memory counters, a different question" | NUMA card content; numastat(8) |
+
+## bcc-tools-biolatency-runqlat-and-fs-slower-flags
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Summary: all four tools print latency histograms | `biolatency` and `runqlat` print histograms; `ext4slower` and `xfsslower` print one line per slow file operation | host bcc pages `/usr/share/bcc/man/man8/{biolatency,runqlat,ext4slower,xfsslower}.8.gz` (DESCRIPTION and FIELDS) |
+| a read/write split comes from `-F`, never from `-D` | the pages say `-D` is per disk and `-F` per set of I/O flags and say nothing of a read/write split for either | host biolatency(8) OPTIONS |
+| biolatency overhead "negligible below 10k IOPS" (certainty) | "should be negligible for most I/O rates (below 10k IOPS), test above"; slower tools "can become costly ... even when no slow line prints" | host biolatency(8) and ext4slower(8) OVERHEAD |
+| each page warns it needs updating when traced functions change (garbled) | each page says it needs updating if the traced kernel functions change | host bcc pages, DESCRIPTION |
+| (absent) which tool covers which filesystem; page location | `ext4slower` for ext4, `xfsslower` for XFS; pages are in `/usr/share/bcc/man/man8`, not found by `man` | bcc pages; `man -w biolatency` (no entry); `rpm -ql bcc-tools` |
+| Related: only c2c and block-io cards | added ebpf-tracing-overhead and lockdown cards; dropped c2c link | cards exist on disk |
+
+### Lane R2
+
+## bpftrace-privileges-list-probes-and-dry-run
+
+| Old claim | New claim | Source |
+| - | - | - |
+| The CONFIRM line covered only the `-e`, `-c`, `-p` and `--dry-run` rows; `--info` was left unmarked | The CONFIRM line also says that whether `--info` loads a program is not checked | host bpftrace(8) `--info` entry ("features supported by the kernel", no word on loading); host `bpftrace --help` |
+
+## ebpf-tracing-blocked-by-kernel-lockdown-or-capabilities
+
+| Old claim | New claim | Source |
+| - | - | - |
+| BPF or kprobes named as restricted, so those probes cannot attach under lockdown | the page lists both as restricted; which operations it blocks is not checked | host kernel_lockdown(7) Coverage ("disabled or have their use restricted", no operation named) |
+| perf_event_paranoid 0: CPU data without raw samples | 0: CPU-specific data but no raw tracepoint samples | host perf_event_open(2) `/proc/sys/kernel/perf_event_paranoid` |
+| Lockdown is Linux 5.4 onward and needs CONFIG_SECURITY_LOCKDOWN_LSM with `lockdown` in `lsm=` | The page says lockdown was added in Linux 5.4, comes from CONFIG_SECURITY_LOCKDOWN_LSM and needs `lockdown` in `lsm=` (else `security=` or CONFIG_LSM decide); vendor kernels not checked | host kernel_lockdown(7) VERSIONS and NOTES |
+| Without a `Lockdown:` line, a refused tool points to capabilities or sysctl values | Without one, check capabilities and sysctl values next (absence of the line proves nothing) | inference removed; kernel_lockdown(7) says only that a message is emitted |
+| the `unprivileged_bpf_disabled` value `2` is not checked | meaning of `unprivileged_bpf_disabled` values is not checked (host read `2`) | `cat /proc/sys/kernel/unprivileged_bpf_disabled` on host; wording clarified |
+
+## bpftrace-one-liners-vfs-read-openat-and-run-queue-wait
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Confirm line: dry-run each program first | Confirm line: every row, and a `--dry-run` of it, attaches probes to a live kernel and adds event cost | host bpftrace(8) `--dry-run` ("Terminate execution right after attaching all the probes") |
+| if `--dry-run` reports an error -> the program or the probe name does not fit that kernel | if `--dry-run` reports a parse or probe-name error (not the privilege line) -> the program or the name does not fit that kernel | host run of `bpftrace --dry-run` as uid 1000: capability ERROR line |
+| the host bpftrace(8) does not document `hist()`, maps, `delete()` or `args->` | does not document `hist()`, `delete()`, map syntax or `args->` | grep of rendered host bpftrace(8): 0 matches for each; the page does mention maps (line 12) |
+
+## ebpf-tracing-overhead-and-measure-before-use
+
+| Old claim | New claim | Source |
+| - | - | - |
+| a tool that traces scheduler functions or every file read and write can have significant overhead | scheduler functions (runqlat) or ext4 file operations including cached reads and writes (ext4slower) | bcc 0.37.0 runqlat(8) and ext4slower(8) OVERHEAD sections |
+| (omitted) the pages only warn | the runqlat and ext4slower pages also call their instrumentation low-overhead per event, and still ask for a measurement | same OVERHEAD sections ("very low overhead", "low-overhead instrumentation") |
+| biolatency calls the overhead negligible below 10k IOPS | biolatency says the overhead should be negligible for most storage rates below 10k IOPS and asks for a test above | bcc 0.37.0 biolatency(8) OVERHEAD |
+| strace names `--seccomp-bpf` as a mitigation | ... which does not apply to `-p` | host strace(1) BUGS and `--seccomp-bpf` entry |
+| usual practice: compare a short bounded window with and without the probe | same, only after a human approves attaching a probe | AGENTS.md Safety rule; no source needed for the gate |
+| "zero overhead" is dropped because bpftrace(8) has no overhead statement | "zero overhead" has no source here; bpftrace's own cost is not checked | grep of host bpftrace(8): 0 matches for overhead |
+
+## stuck-process-first-split-by-state-letter-and-syscall
+
+| Old claim | New claim | Source |
+| - | - | - |
+| sample twice: a persisting letter -> a real wait | usual practice, not from a page: sample twice; a letter that persists suggests a real wait | no page states it; softened and labelled |
+| (omitted) `ps -eo pid,stat,comm` shows the state letter | `stat` can append extra characters (`Ss`, `I<`); the first one is the state | host ps(1) PROCESS STATE CODES (additional characters); host run of `ps -eo pid,stat,comm` |
+| `I` exists from Linux 4.14 onward and older kernels are not checked | kernels older than 4.14 have no `I` and are not checked (wording) | host proc_pid_stat(5) field 3 ("Idle (Linux 4.14 onward)") |
+
+## strace-attach-to-a-live-process-limits-and-cost
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `strace -p` stops and slows the process each time a call is traced | `strace -p` slows that process | host strace(1) BUGS ("A traced process runs more slowly than a non-traced one"); no page text for a stop on each call outside the `--seccomp-bpf` entry |
+
+## lsof-and-fuser-find-holders-of-a-file-or-mount
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Row `lsof -b -t <FILE>` lists the holders of a file without blocking | Row `lsof -b -p <PID>`; `-b` cannot locate a named file (host run of `lsof -b -t <FILE>` printed `status error ... Resource temporarily unavailable`) | host lsof(8) AVOIDING KERNEL BLOCKS ("you can't specify names for lsof to locate unless they're file system names"); host runs of `lsof -b -t <FILE>` and `lsof -b -p <PID>` |
+| Prefer `-b` on a suspect mount | On a suspect mount use `-b -p <PID>`; never `+D` on a network mount | same |
+| `+D` is slow and can block; use `-b` with `-S` | `-S [t]` bounds the kernel calls (Details); Pitfalls keep `-O` warning and no longer advise `-b` with `-S` for a named file | host lsof(8) `-S`, `-O`, BLOCKS AND TIMEOUTS |
+| (omitted) fuser on an unreachable mount | whether `fuser -m` blocks on an unreachable server is not checked | no local source; survey rule for T106 |
+
+## d-state-storage-wait-causes-and-first-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| A storage `D` state is a wait inside the block layer, slept in chunks below the hung-task timer | The kernel helper `blk_io_schedule()` sleeps in chunks of half the hung-task timeout, by its own comment to keep that timer quiet; callers are not cached, so which waits use it is not checked | `tools/kgrep blk_io_schedule block/blk-core.c` (only the definition file is cached; v6.1 lines 1167-1177); grep of cached v6.1 tree finds no caller |
+| plain `io_schedule()` when that is 0 | plain `io_schedule()` when the timeout value is 0 | v6.1 `block/blk-core.c` lines 1167-1177 |
+| present at v5.14 to v6.12; v4.18 has plain `io_schedule()` | in `blk-core.c` at the cached tags v5.14 to v6.12; v4.18 has plain `io_schedule()` there; no tag boundary provable | `tools/kgrep blk_io_schedule`, `tools/kgrep io_schedule block/blk-core.c` (v4.18 line 1552) |
+| the first report averages since boot (no source named) | the first iostat report averages since boot (host iostat(1)); source attribution added, claim unchanged | host iostat(1) DESCRIPTION ("time since the system was booted, unless the -y option is used") |
