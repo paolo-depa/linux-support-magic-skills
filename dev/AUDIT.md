@@ -613,3 +613,45 @@ Rows per lane, one table per card.
 | - | - | - |
 | line 4: excerpt "Suppressed 1204 messages from sshd.service" not marked | suffix "(synthetic excerpt; number and unit form are invented, the rendered form is not checked)" | Q-A.jsonl convention; card says unit form not checked |
 | line 8: "Where does the SLES support collector come from and which options trim ..." | "Which supportconfig options trim what gets collected on SLES, and what should I check before running it?" | card content |
+
+## RT-1 man re-tags
+
+Rows per card; the re-tag source is dev/worker-brief.md section 4.
+
+### Lane RT-1
+
+## oops-address-to-source-line
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `gdb -batch -ex "list *(<FUNC>+<OFF>)" <VMLINUX>` is tagged man | `gdb -batch -ex "list *(<FUNC>+<OFF>)" <VMLINUX>` is tagged unverified | dev/worker-brief.md section 4 |
+| card `verified: unverified` | card `verified: unverified` (unchanged; lowest row tag still unverified) | dev/worker-brief.md section 4 |
+
+`updated` moved 2026-12-01 -> 2026-12-02.
+
+## kdump-capture-chain
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `grep -v "^#" /etc/kdump.conf` is tagged man | `grep -v "^#" /etc/kdump.conf` is tagged unverified | dev/worker-brief.md section 4 |
+| card `verified: unverified` | card `verified: unverified` (unchanged; lowest row tag still unverified) | dev/worker-brief.md section 4 |
+
+`updated` moved 2026-12-01 -> 2026-12-02.
+
+## kdump-failure-modes
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `df -h /var/crash` is tagged man | `df -h /var/crash` is tagged unverified | dev/worker-brief.md section 4 |
+| card `verified: unverified` | card `verified: unverified` (unchanged; lowest row tag still unverified) | dev/worker-brief.md section 4 |
+
+`updated` moved 2026-12-01 -> 2026-12-02.
+
+## makedumpfile-dump-levels
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `grep -i makedumpfile /etc/default/kdump-tools` is tagged man | `grep -i makedumpfile /etc/default/kdump-tools` is tagged unverified | dev/worker-brief.md section 4 |
+| card `verified: unverified` | card `verified: unverified` (unchanged; lowest row tag still unverified) | dev/worker-brief.md section 4 |
+
+`updated` moved 2026-12-01 -> 2026-12-02.
