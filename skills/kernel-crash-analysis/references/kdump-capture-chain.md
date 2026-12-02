@@ -11,7 +11,7 @@ artifacts: [vmcore]
 symptoms: [kernel panic left no dump, crashkernel reserved memory, how does kdump work, dump target full]
 verified: unverified
 risk: read-only
-updated: 2026-12-01
+updated: 2026-12-02
 sources: [https://docs.kernel.org/admin-guide/kdump/kdump.html]
 ---
 
@@ -35,7 +35,7 @@ kdump reserves a small region of memory at boot and keeps a second kernel image 
 | - | - | - |
 | all | `cat /proc/cmdline` | unverified |
 | all | `journalctl -k -g crashkernel` | unverified |
-| rhel | `grep -v "^#" /etc/kdump.conf` | man |
+| rhel | `grep -v "^#" /etc/kdump.conf` | unverified |
 | sles | `grep KDUMP_SAVEDIR /etc/sysconfig/kdump` | unverified |
 | debian | `grep KDUMP_COREDIR /etc/default/kdump-tools` | unverified |
 
