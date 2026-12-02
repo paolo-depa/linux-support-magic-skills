@@ -1,0 +1,10 @@
+#! title: bpftrace and BCC tracing
+#! description: Use when a live kernel or process question needs bpftrace or BCC: decide whether tracing is needed, check privileges and lockdown, get the human's yes and a bounded window before any probe, and report with the safety limits stated.
+#! compatibility: Needs a shell on the host to trace, the privilege the cards name to run the tool and a human yes before any probe.
+#! topics: performance
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+bpftrace-privileges-list-probes-and-dry-run
+ebpf-tracing-blocked-by-kernel-lockdown-or-capabilities
+ebpf-tracing-overhead-and-measure-before-use
+bcc-tools-biolatency-runqlat-and-fs-slower-flags
+bpftrace-one-liners-vfs-read-openat-and-run-queue-wait
