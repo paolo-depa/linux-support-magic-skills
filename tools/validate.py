@@ -41,6 +41,25 @@ SKILL_BODY_WARN, SKILL_BODY_ERROR = 1000, 1500
 DESC_WARN = 300
 CONFIRM = "CONFIRM WITH HUMAN:"
 
+# Lints (dev/card-spec.md T011). Each one warns and never errors.
+PLACEHOLDER_RE = re.compile(r"<[A-Z][A-Z0-9_]*>")
+DEFINITION_MARKERS = (" is ", " are ", " means ", " names ", " holds ",
+                      " stands for ", " is the ", ":")
+SESSION_MARKERS = ("crash> ", "gdb> ", " -ex ", " -iex ", "-ex '")
+PATH_TOKEN_RE = re.compile(r"(?:^|\s)/\S")
+REDIRECT_RE = re.compile(r"(?<![<>&])(>>?)(?![>&])\s*(\S+)")
+# Verbs and flags that write state; a heuristic, so a match needs a check.
+# A verb counts only as the command word of a pipeline segment, so a search
+# pattern such as `grep kill` or `journalctl -g shutdown` does not match.
+STATE_WORDS = ("rpcdebug", "kill", "rmmod", "modprobe", "mount", "umount",
+               "swapoff", "reboot", "shutdown")
+STATE_FLAGS = ("--vacuum", "--rotate", "--flush")
+READER_WORDS = ("cat", "grep", "egrep", "fgrep", "head", "tail", "less",
+                "more", "ls", "stat", "wc", "awk", "sed")
+SEGMENT_SPLIT_RE = re.compile(r"\|\||&&|[|;`]|\$\(")
+SYSTEMCTL_VERBS_RE = re.compile(
+    r"\bsystemctl\b.*\b(restart|stop|start|enable|disable|mask|reload)\b")
+
 
 class Report:
     def __init__(self):
@@ -61,6 +80,140 @@ def table_rows(text):
         if stripped.startswith("|"):
             rows.append([cell.strip() for cell in stripped.strip("|").split("|")])
     return rows
+
+
+BULLET_DEFINES_RE = re.compile(r"\s*[-*]\s+`?<[A-Z][A-Z0-9_]*>")
+
+
+def check_placeholders(rep, where, body):
+    """Warn when a command placeholder is used before a definition (lint).
+
+    Only a placeholder that appears in the `Commands` section is checked: it is
+    the one the reader must fill in. Placeholder-like text that only describes
+    a log line in `Details` or `Pitfalls` (for example `<N>` in a quoted
+    message) is not checked. The first occurrence of a checked placeholder, in
+    any section, must be on a defining line. A defining line is a line of
+    `Summary`, `Details` or of the `Commands` section outside a table row that
+    either starts as a bullet with a placeholder (`- <A> ...`), or carries a
+    definition marker after its first placeholder. That treats a definition
+    list ("`<A>` is ..., `<B>` the rest") as defining every entry in the list.
+    Placeholders in the front matter are not seen: `body` is the text after it.
+    Lower-case angle forms are ignored.
+    """
+    lines = body.split("\n")
+    in_commands = False
+    command_names = set()
+    for line in lines:
+        if line.startswith("## "):
+            in_commands = line[3:].strip() == "Commands"
+        elif in_commands:
+            command_names.update(PLACEHOLDER_RE.findall(line))
+    section = None
+    started = False
+    seen = set()
+    for line in lines:
+        if not started:
+            started = line.strip().startswith("# ")
+            continue
+        if line.startswith("## "):
+            section = line[3:].strip()
+            continue
+        names = PLACEHOLDER_RE.findall(line)
+        if not names:
+            continue
+        first = PLACEHOLDER_RE.search(line)
+        after = line[first.end():]
+        can_define = section in ("Summary", "Details") or (
+            section == "Commands" and not line.lstrip().startswith("|"))
+        defining = can_define and (
+            bool(BULLET_DEFINES_RE.match(line))
+            or any(marker in after for marker in DEFINITION_MARKERS))
+        for name in names:
+            if name in seen:
+                continue
+            seen.add(name)
+            if not defining and name in command_names:
+                rep.warn(where, f"placeholder {name} is used before it is defined")
+
+
+def state_changing(command):
+    """Heuristic: does `command` look like it may change host state (lint)?
+
+    This is a heuristic, not a proof. It looks for `sysctl` writes, shell
+    redirections into `/proc` or `/sys`, `echo` with a redirection, and a list
+    of verbs and flags known to write state. A match means a human must check
+    whether a `CONFIRM WITH HUMAN:` line is needed.
+    """
+    if re.search(r"\bsysctl\s+-w\b", command):
+        return True
+    match = re.search(r"\bsysctl\b(.*)", command)
+    if match and re.search(r"\b[A-Za-z0-9_.*/-]+\s*=", match.group(1)):
+        return True
+    for redirect in REDIRECT_RE.finditer(command):
+        if redirect.group(2).startswith(("/proc", "/sys")):
+            return True
+    if re.search(r"\becho\b", command):
+        tail = command[command.find("echo"):]
+        if REDIRECT_RE.search(tail):
+            return True
+    for segment in SEGMENT_SPLIT_RE.split(command):
+        words = segment.split()
+        while words and (words[0] in ("sudo", "env", "nohup")
+                         or re.match(r"[A-Za-z_]\w*=", words[0])):
+            skip = 1
+            if words[0] == "sudo":
+                while skip < len(words) and words[skip].startswith("-"):
+                    skip += 1
+            words = words[skip:]
+        if not words:
+            continue
+        head = words[0].rsplit("/", 1)[-1]
+        if head in STATE_WORDS and not (head == "mount" and len(words) == 1):
+            return True
+        if head not in READER_WORDS and "drop_caches" in segment:
+            return True
+        if head == "dmesg" and any(
+                word in ("-c", "-C", "--clear", "--read-clear")
+                for word in words[1:]):
+            return True
+        if head == "tee" and any(
+                word.startswith(("/proc", "/sys")) for word in words[1:]):
+            return True
+    for flag in STATE_FLAGS:
+        if re.search(r"(?<![\w-])" + re.escape(flag) + r"\b", command):
+            return True
+    return bool(SYSTEMCTL_VERBS_RE.search(command))
+
+
+def check_confirms(rep, where, section):
+    """Warn on a state-changing row with no `CONFIRM WITH HUMAN:` line above it.
+
+    The scan keeps the order of the `## Commands` section: a confirm line only
+    covers rows that come after it. Session rows (`crash> `, `gdb> `) are
+    skipped because they run inside the debugger, not on the host shell.
+    """
+    confirmed = False
+    for line in section.split("\n"):
+        if CONFIRM in line:
+            confirmed = True
+            continue
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) != 3:
+            continue
+        family, command, _tag = cells
+        if family.lower() == "family":
+            continue
+        command = command.strip(" `")
+        if not command or command.startswith("n/a"):
+            continue
+        if command.startswith(("crash> ", "gdb> ")):
+            continue
+        if state_changing(command) and not confirmed:
+            rep.warn(where, "command may change state; no CONFIRM WITH HUMAN "
+                            "line before it (heuristic, check)")
 
 
 def check_commands(rep, where, section, fm, tags_used):
@@ -98,6 +251,10 @@ def check_commands(rep, where, section, fm, tags_used):
         tags_used.add(tag)
         families.add(family)
         command_key = command.strip(" `")
+        if tag == "man" and (PATH_TOKEN_RE.search(command_key)
+                             or any(m in command_key for m in SESSION_MARKERS)):
+            rep.warn(where, "row tagged man names a path or a session; "
+                            "the brief says unverified")
         if family == "all":
             all_commands.add(command_key)
         else:
@@ -206,6 +363,8 @@ def check_card(rep, card, card_ids):
     tags_used = set()
     if "Commands" in sections:
         check_commands(rep, where, sections["Commands"], fm, tags_used)
+        check_confirms(rep, where, sections["Commands"])
+    check_placeholders(rep, where, body)
     if tags_used:
         lowest = min(tags_used, key=lib.TAGS.index)
         if fm["verified"] != lowest:

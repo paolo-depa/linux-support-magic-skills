@@ -74,7 +74,7 @@ Log excerpts are normalised before scoring: timestamps, monotonic stamps, syslog
 ## Validator rules (T011)
 
 Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; Related id that does not exist; duplicate ids.
-Warnings: over 600 tokens; no `symptoms`; a family row repeats the command of an `all` row.
+Warnings: over 600 tokens; no `symptoms`; a family row repeats the command of an `all` row; a placeholder used in `Commands` before it is defined; a row tagged `man` that names a path or a session; a state-changing command with no `CONFIRM WITH HUMAN:` line above it.
 
 ## Seeded defects for the T011 test (each must fail)
 

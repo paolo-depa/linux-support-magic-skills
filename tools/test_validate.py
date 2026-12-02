@@ -119,6 +119,116 @@ class ValidatorTest(unittest.TestCase):
                     "artifacts: [vmcore]", "artifacts: [journal]")
         self.assert_fails_with("`artifacts` must be a non-empty subset of")
 
+    # Lints (T011): each warns, never errors.
+
+    def test_placeholder_used_before_defined_warns(self):
+        self.mutate("vmcore/read-kernel-release-from-vmcore.md",
+                    "| all | `crash --osrelease <VMCORE>` | man |",
+                    "| all | `crash --osrelease <DUMPFILE>` | man |")
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("placeholder <DUMPFILE> is used before it is defined",
+                      result.stdout)
+
+    def test_placeholder_defined_before_use_is_quiet(self):
+        # crash-bootstrap-and-symbol-check defines <VMLINUX> and <VMCORE> in
+        # its Details definition list before any command row uses them.
+        result = self.run_validator()
+        self.assertNotIn(
+            "crash-bootstrap-and-symbol-check.md: placeholder", result.stdout)
+
+    def test_placeholder_defined_in_commands_text_before_table_is_quiet(self):
+        # nfs-hang defines <PID> on a line of the Commands section that comes
+        # before the table; removing that line must make the lint warn.
+        card = "kernel-log/nfs-hang-d-state-and-killable-waits.md"
+        result = self.run_validator()
+        self.assertNotIn(f"{card}: placeholder <PID>", result.stdout)
+        self.mutate(card, "`<PID>` is the process ID of a task shown in `D`.\n", "")
+        result = self.run_validator()
+        self.assertIn(f"{card}: placeholder <PID> is used before it is defined",
+                      result.stdout)
+
+    def test_placeholder_defined_by_bullet_list_is_quiet(self):
+        # oops-saved-log-decode-script defines five placeholders on one bullet
+        # that starts with a placeholder and has no definition word.
+        result = self.run_validator()
+        self.assertNotIn(
+            "oops-saved-log-decode-script.md: placeholder", result.stdout)
+
+    def test_log_notation_placeholder_outside_commands_is_quiet(self):
+        # nvme text shows <REQ> and <QID> as log-line notation, not as values
+        # the reader fills into a command.
+        result = self.run_validator()
+        self.assertNotIn(
+            "nvme-timeout-and-reset-lines.md: placeholder", result.stdout)
+
+    def test_man_tag_with_path_warns(self):
+        self.mutate("vmcore/vmcoreinfo-note-contents.md",
+                    "| all | `crash --osrelease <VMCORE>` | man |",
+                    "| all | `crash --osrelease /var/crash/<VMCORE>` | man |")
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("row tagged man names a path or a session; "
+                      "the brief says unverified", result.stdout)
+
+    def test_man_tag_without_path_or_session_is_quiet(self):
+        result = self.run_validator()
+        self.assertNotIn(
+            "crash-bootstrap-and-symbol-check.md: row tagged man", result.stdout)
+
+    def test_state_change_without_confirm_warns(self):
+        self.mutate("vmcore/kdump-failure-modes.md",
+                    "| all | `cat /proc/cmdline` | unverified |",
+                    "| all | `cat /proc/cmdline` | unverified |\n"
+                    "| all | `sysctl -w vm.test=1` | unverified |")
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("command may change state; no CONFIRM WITH HUMAN "
+                      "line before it (heuristic, check)", result.stdout)
+
+    def test_state_change_after_confirm_is_quiet(self):
+        # hung-task-knobs puts its CONFIRM line above the `sysctl -w` row.
+        result = self.run_validator()
+        self.assertNotIn(
+            "hung-task-knobs-and-live-d-state-evidence.md: command may change state",
+            result.stdout)
+
+    def test_state_changing_heuristic_matches_verbs_not_patterns(self):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import validate
+        finally:
+            sys.path.remove(str(TOOLS))
+        for command in ("sudo -n /sbin/rmmod foo", "sysctl -w vm.x=1",
+                        "echo 3 > /proc/sys/vm/drop_caches", "umount /mnt",
+                        "journalctl --vacuum-size=1G", "dmesg -c",
+                        "systemctl restart kdump", "mount -o ro /dev/x /mnt"):
+            self.assertTrue(validate.state_changing(command), command)
+        for command in ("grep -i kill /var/log/messages",
+                        'journalctl -b -g "shutdown"', "mount | grep nfs",
+                        "cat /proc/sys/vm/drop_caches", "sysctl vm.swappiness",
+                        "systemctl status kdump", "dmesg -T"):
+            self.assertFalse(validate.state_changing(command), command)
+
+    def test_lints_warn_without_changing_the_exit_code(self):
+        self.mutate("vmcore/read-kernel-release-from-vmcore.md",
+                    "| all | `crash --osrelease <VMCORE>` | man |",
+                    "| all | `crash --osrelease <DUMPFILE>` | man |")
+        self.mutate("vmcore/vmcoreinfo-note-contents.md",
+                    "| all | `crash --osrelease <VMCORE>` | man |",
+                    "| all | `crash --osrelease /var/crash/<VMCORE>` | man |")
+        self.mutate("vmcore/kdump-failure-modes.md",
+                    "| all | `cat /proc/cmdline` | unverified |",
+                    "| all | `cat /proc/cmdline` | unverified |\n"
+                    "| all | `sysctl -w vm.test=1` | unverified |")
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+        self.assertIn("placeholder <DUMPFILE> is used before it is defined",
+                      result.stdout)
+        self.assertIn("row tagged man names a path or a session", result.stdout)
+        self.assertIn("command may change state", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
