@@ -1,0 +1,17 @@
+#! title: Performance measurement
+#! description: Use when a host is slow and no error line explains it: measure CPU, memory, I/O or run-queue pressure on a live host or from a saved sysstat file, and separate saturation from utilization.
+#! compatibility: Needs a shell on the analysis host and the tools the cards name; a step marked CONFIRM WITH HUMAN needs a human yes.
+#! topics: performance
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+use-method-run-queue-and-saturation
+vmstat-columns-and-first-sample
+mpstat-and-pidstat-per-cpu-and-per-task
+iostat-extended-columns-and-first-report
+psi-some-and-full-pressure-files
+numa-layout-numastat-and-numactl-views
+sar-read-a-saved-sysstat-data-file
+sar-cpu-run-queue-memory-and-swap-reports
+sar-block-device-paging-and-network-reports
+sadf-export-formats-and-utc-timestamps
+sysstat-collection-restart-marks-and-retention
+perf-c2c-record-and-report-shared-cache-lines
