@@ -77,6 +77,8 @@ RELEASE_FALLBACK = ["all"]
 ARTIFACT_BY_TOPIC = {
     "vmcore": ["vmcore", "vmlinux", "debuginfo"],
     "support-bundles": ["sosreport", "supportconfig"],
+    "performance": ["kernel-log"],
+    "live-system": ["kernel-log"],
     "kernel-log": ["kernel-log"],
     "system-log": ["kernel-log"],
     "process-core": ["core", "binary"],

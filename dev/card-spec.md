@@ -15,6 +15,8 @@ A card is one self-contained topic for retrieval. It must make sense when return
 | `binary-analysis` | ELF, DWARF, disassembly, reverse engineering of binaries |
 | `debug-artifacts` | building or fetching vmlinux, debuginfo, debug kernels |
 | `support-bundles` | sosreport, supportconfig and other collected evidence |
+| `performance` | performance counters, sysstat archives, tracing and benchmark output |
+| `live-system` | live /proc state and stuck-process evidence |
 
 ## Front matter
 

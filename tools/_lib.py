@@ -19,6 +19,7 @@ AREAS = [
 TOPICS = [
     "vmcore", "kernel-log", "system-log", "process-core",
     "binary-analysis", "debug-artifacts", "support-bundles",
+    "performance", "live-system",
 ]
 TYPES = ["concept", "howto", "reference", "pitfall", "decode"]
 ARCHES = ["x86_64"]

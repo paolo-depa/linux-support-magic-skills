@@ -95,6 +95,61 @@ class ValidatorTest(unittest.TestCase):
                     "topic: kernel-log", "topic: vmcore")
         self.assert_fails_with("`topic` must equal the folder name")
 
+    def write_card(self, rel, text):
+        path = self.root / "deck" / "cards" / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def topic_fixture(self, ident, topic):
+        return f"""---
+id: {ident}
+title: A minimal card for the topic vocabulary
+topic: {topic}
+type: reference
+families: [all]
+releases: [all]
+arch: [x86_64]
+tools: [cat]
+artifacts: [kernel-log]
+symptoms: [one sample, a second sample]
+verified: none
+risk: read-only
+updated: 2026-12-02
+---
+
+# A minimal card for the topic vocabulary
+
+## Summary
+This card exists only to prove that the validator accepts the topic named in its front matter and that the topic equals the folder it is stored in. It carries no command, so its verified field stays none.
+
+## Details
+- The card works on the data the topic names, and a reader reaches it by the folder and the topic together.
+- if the topic and the folder differ -> the validator rejects the card, because retrieval filters by both.
+- if the topic is not in the vocabulary -> the validator rejects the card before it can enter the deck.
+"""
+
+    def test_topic_performance_in_its_folder_passes(self):
+        self.write_card("performance/sample-performance-card.md",
+                        self.topic_fixture("sample-performance-card",
+                                           "performance"))
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+
+    def test_topic_live_system_in_its_folder_passes(self):
+        self.write_card("live-system/sample-live-system-card.md",
+                        self.topic_fixture("sample-live-system-card",
+                                           "live-system"))
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+
+    def test_defect_unknown_topic(self):
+        self.write_card("performance/sample-performance-card.md",
+                        self.topic_fixture("sample-performance-card",
+                                           "nonsense"))
+        self.assert_fails_with("`topic` must equal the folder name and be one of")
+
     def test_mixed_table_with_different_commands_is_quiet(self):
         # kdump-failure-modes keeps an `all` row beside family rows whose
         # commands differ; that is allowed (ADR 0008).
