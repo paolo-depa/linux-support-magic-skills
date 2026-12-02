@@ -27,17 +27,13 @@ jobs:
       - name: Skill references are up to date
         run: python3 tools/build.py --check
 
-      - name: Validator tests
-        run: python3 tools/test_validate.py
-
-      - name: Message checker tests
-        run: python3 tools/test_kmsg.py
-
-      - name: Man checker tests
-        run: python3 tools/test_man.py
-
-      - name: Skeleton tests
-        run: python3 tools/test_skeleton.py
+      - name: Tool tests
+        run: |
+          set -e
+          for f in tools/test_*.py; do
+            echo "== $f"
+            python3 "$f"
+          done
 
       - name: Retrieval eval
         run: python3 tools/eval.py --fail-under 0.8
