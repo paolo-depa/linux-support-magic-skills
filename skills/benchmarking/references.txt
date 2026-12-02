@@ -1,0 +1,9 @@
+#! title: Benchmarking
+#! description: Use when a load or throughput number is needed from iperf3, sysbench or stress-ng: pick the tool by the question, take a baseline, repeat it, and report the tool version, host and limits. fio is not covered by this deck.
+#! compatibility: Needs a shell on the test host.
+#! topics: performance
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+benchmark-method-baseline-repeat-and-tool-limits
+stress-ng-load-generation-and-safety-limits
+iperf3-server-and-client-throughput-run
+sysbench-cpu-memory-and-fileio-runs
