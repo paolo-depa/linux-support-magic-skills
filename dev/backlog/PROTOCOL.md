@@ -37,7 +37,7 @@ Escalation: a blocked task moves up one tier, with its log. Each tier gets at mo
 
 ## Worker prompts
 
-A worker reads `dev/worker-brief.md` and the matching template under `dev/backlog/templates/` (`writer.md`, `reviewer.md`, `survey.md`, `commit.md`) instead of receiving the rules pasted into its prompt. The dispatcher adds only the task-specific lines: task id, lane, goal, files it may change, fact sources and acceptance. Do not restate this file in a prompt.
+A worker reads `dev/worker-brief.md` and the matching template under `dev/backlog/templates/` (`writer.md`, `reviewer.md`, `survey.md`, `commit.md`) instead of receiving the rules pasted into its prompt. The dispatcher builds every prompt from `dev/backlog/templates/dispatch.md` and adds only the task-specific lines: task id, lane, goal, files it may change, fact sources and acceptance. Do not restate this file in a prompt.
 
 ## Card definition of done
 
@@ -45,7 +45,7 @@ A card is done when it has two retrieval questions in `deck/eval/questions.jsonl
 
 ## Cost log
 
-Each task log records `cost: in=<tokens> out=<tokens>` (approximate, from the provider's usage view) and the tier that ran it. T079 reads these to compare tiers and decide the review policy. Record the provider's usage figure when a human supplies it; otherwise write an estimate and mark it as one (`(estimate)`).
+Each task log records `cost: in=<tokens> out=<tokens>` (approximate) and the tier that ran it. Worker figures in task logs stay marked `(estimate)`; they are only a rough weight. Per epic and per tier, a human copies the provider's usage totals (tokens in and out for H, M and L) at the end of an epic and the orchestrator pastes them into the final report. T079 reads these to compare tiers and decide the review policy.
 
 ## Review rule
 

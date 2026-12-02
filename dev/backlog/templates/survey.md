@@ -17,7 +17,7 @@ Steps:
 Output file shape (per task row):
 - `## <task id>: <topic>`
 - `### Card split`: card id, one line of scope.
-- `### Claims`: table with columns Claim, Source, Provable locally?, How. Source is a local file or tool, or `none`.
+- `### Claims`: table with columns Claim, Source, Provable locally?, How, Exact command and result per tag. Source is a local file or tool, or `none`. A claim marked `yes` must have its command and its result in that column: for a kernel claim the `tools/kgrep` command and its per-tag result, for a host claim the command; write `none` if it is not provable.
 - `### Fetch list (NOT APPROVED)`: ranked lines, each with what it would settle and which claims depend on it.
 
 Reply: `DONE`, the output path, counts of claims provable and not provable locally, the top three fetch items, temporary files removed.

@@ -66,7 +66,7 @@ One list of the open decisions. Each entry gives context, options, a recommendat
     - Context: cost lines are worker estimates; a real figure needs the provider's usage view.
     - Options: copy the figure, or keep the estimate.
     - Recommendation: a step on the human's side.
-    - Status: open.
+    - Status: answered 2026-12-02: per epic and per tier, copied by the human at the end of an epic; task-level figures stay estimates.
 
 12. Push.
     - Context: nothing is pushed.
@@ -83,3 +83,9 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - `dev/AUDIT.md` card sub-headings at H2 inside a lane section: open.
     - Recommendation: none beyond the fixes named.
     - Status: one fixed here, three open.
+
+14. T193 two-pass review trial.
+    - Context: E5 baseline: 19 of 19 cards fixed under single-pass H review; the pre-review card text was not kept, so a replay is not possible.
+    - Options: run live on the next card epic; skip.
+    - Recommendation: run live on an epic with command-heavy cards.
+    - Status: answered 2026-12-02: run T193 on the next card epic with command-heavy cards.

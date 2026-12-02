@@ -29,17 +29,21 @@ A gap is filled by the word `unverified` or `not checked`, never by recall.
 - `unverified`: every path row, subcommand row, `-ex` or `-iex` text, and `crash> ` or `gdb> ` session row.
 - Card-level `verified` equals the lowest row tag.
 - Never set `lab` or `lab_record`.
+- The validator warns on these; fix them before review: a `<PLACEHOLDER>` used before it is defined, a `man` tag on a row that names a path or a session, a state-changing command with no `CONFIRM WITH HUMAN` line before it.
 
 ## 5. Size and structure
 - 120 to 700 tokens, whole file, characters divided by 3.5. Split at design time; do not trim meaning.
+- Writer target: aim at about 550 tokens per card so the review fixes still fit under 700; split at design time if a card needs more.
 - Section order as in `dev/card-spec.md`. Every `Related` id exists. `sources` holds only https URLs.
 
 ## 6. Evidence limits
 - A host man page or run proves that host only, never a family.
 - The man-check cache holds a few images (almalinux_10, debian_13, SLE BCI 15.6) and few tools.
 - The kernel cache holds 7 tags. A boundary between two tags is not provable from it.
+- `tools/kgrep STRING KERNEL_PATH` shows in one call, per cached tag, whether a string is in a kernel file (usage: `tools/kgrep [--cache DIR] [--tags v4.18,v5.14,...] [-F | -E] [--lines] STRING KERNEL_PATH`; check `tools/kgrep --help` for the exact current form; `absent` proves nothing).
 
 ## 7. Output
 - Log after each card, not at the end.
+- Notes for the reviewer go in the task log, never inside a retrieval question text (no `(synthetic)` or similar label in `q`).
 - The task log ends with one `STATUS:` line and one cost line `cost: in=<n> out=<n> (estimate)`.
 - Reports in English. Keep tool output short; print no file twice; read only what you need.
