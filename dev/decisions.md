@@ -89,3 +89,15 @@ One list of the open decisions. Each entry gives context, options, a recommendat
     - Options: run live on the next card epic; skip.
     - Recommendation: run live on an epic with command-heavy cards.
     - Status: answered 2026-12-02: run T193 on the next card epic with command-heavy cards.
+
+15. `Tag man on rows that name a path or a session.`
+   - Context: AGENTS.md defines `man` as tool and flags checked against the man page; dev/worker-brief.md section 4 says path, subcommand and session rows stay `unverified`; the `man-tag-evidence` lint flagged 4 cards.
+   - Options: the brief wins (re-tag), or AGENTS.md wins (relax the lint).
+   - Recommendation: the brief wins.
+   - Status: answered 2026-12-02: the brief wins; the flagged rows of the 4 cards are re-tagged unverified (task RT-1).
+
+16. `Where a placeholder is defined.`
+   - Context: the lint `placeholder-defined` accepts a definition on a Summary or Details line, or on a plain line of the Commands section before the table; the lint flags 15 cards (26 placeholders) today: 7 cards first use the placeholder in the table; the others define it in a form the lint does not accept.
+   - Options: before the table; anywhere in the Commands section.
+   - Recommendation: before the table.
+   - Status: answered 2026-12-02: before the table; the 15 flagged cards are fixed with the next writing epic; no card is edited now.

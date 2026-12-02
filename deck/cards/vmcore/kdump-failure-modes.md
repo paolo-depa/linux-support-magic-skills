@@ -11,7 +11,7 @@ artifacts: [vmcore]
 symptoms: [no vmcore after panic, vmcore-incomplete, kdump service failed, crashkernel not reserved, kdump status not operational]
 verified: unverified
 risk: read-only
-updated: 2026-12-01
+updated: 2026-12-02
 sources: [https://docs.kernel.org/admin-guide/kdump/kdump.html]
 ---
 
@@ -36,7 +36,7 @@ A missing dump has a short list of causes, each leaving a different trace: no me
 | rhel | `kdumpctl status` | unverified |
 | sles | `systemctl status kdump` | unverified |
 | debian | `kdump-config show` | unverified |
-| all | `df -h /var/crash` | man |
+| all | `df -h /var/crash` | unverified |
 
 ## Pitfalls
 - `kdumpctl status` only reads `/sys/kernel/kexec_crash_loaded`, so a dump target on a mount absent at crash time still passes status.

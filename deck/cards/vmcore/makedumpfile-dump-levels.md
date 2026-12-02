@@ -11,7 +11,7 @@ artifacts: [vmcore]
 symptoms: [vmcore too small, user process memory missing from dump, dump_level 31, cannot inspect a userspace process in the vmcore]
 verified: unverified
 risk: read-only
-updated: 2026-12-01
+updated: 2026-12-02
 sources: [https://manpages.debian.org/trixie/makedumpfile/makedumpfile.8.en.html]
 ---
 
@@ -34,7 +34,7 @@ makedumpfile can drop whole classes of page while it writes the dump, which is w
 | - | - | - |
 | rhel | `grep core_collector /etc/kdump.conf` | unverified |
 | sles | `grep KDUMP_DUMPLEVEL /etc/sysconfig/kdump` | unverified |
-| debian | `grep -i makedumpfile /etc/default/kdump-tools` | man |
+| debian | `grep -i makedumpfile /etc/default/kdump-tools` | unverified |
 
 ## Pitfalls
 - A dump that looks "too small" is usually correct: cache and user pages were excluded on purpose.

@@ -11,7 +11,7 @@ artifacts: [kernel-log, vmlinux, debuginfo]
 symptoms: [RIP func+0x offset, Call Trace, BUG unable to handle page fault, which line crashed]
 verified: unverified
 risk: read-only
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Turn an oops function offset into a source line
@@ -32,7 +32,7 @@ An oops prints the faulting place as `RIP: <segment>:<FUNC>+<OFF>/<SIZE>`, and e
 | Family | Command | Verified |
 | - | - | - |
 | all | `<KERNEL_SRC>/scripts/faddr2line <VMLINUX> <FUNC>+<OFF>/<SIZE>` | unverified |
-| all | `gdb -batch -ex "list *(<FUNC>+<OFF>)" <VMLINUX>` | man |
+| all | `gdb -batch -ex "list *(<FUNC>+<OFF>)" <VMLINUX>` | unverified |
 
 ## Pitfalls
 - Fault headline changed at 5.2, not 5.14; `BUG: unable to handle kernel paging request at` and `BUG: unable to handle kernel NULL pointer dereference at` became `BUG: unable to handle page fault for address:` and `BUG: kernel NULL pointer dereference, address:`. Source: arch/x86/mm/fault.c at tags v5.1 and v5.2.
