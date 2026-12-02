@@ -1,0 +1,14 @@
+#! title: Stuck process debugging
+#! description: Use when a process sits in D state or is otherwise stuck on a live host: split it by state letter, read live wait evidence, find the holders of a file or mount, and attach strace only after a human yes.
+#! compatibility: Needs a shell on the live host; attaching a tracer needs a human yes.
+#! topics: live-system, kernel-log, process-core
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+stuck-process-first-split-by-state-letter-and-syscall
+hung-task-knobs-and-live-d-state-evidence
+hung-task-blocked-report-lines-decode
+d-state-storage-wait-causes-and-first-evidence
+lsof-and-fuser-find-holders-of-a-file-or-mount
+strace-attach-to-a-live-process-limits-and-cost
+strace-last-syscalls-before-a-crash
+strace-output-line-formats
+nfs-hang-d-state-and-killable-waits
