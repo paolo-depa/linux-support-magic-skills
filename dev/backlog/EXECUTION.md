@@ -37,7 +37,7 @@ Logs carry the per-task verdict; this section is a pointer, not the record.
 | M5 | M | 3 | T064 (E2-E5 questions) | H4 done | |
 | H5-E15 | H | 4 | T167 (log-inspection evaluation at three levels), after T169 | H4-E15 done, T165 and T166 done | E15 eval stop: human decides E3 |
 | H5 | H | 3 | lanes: T065 (baseline run, misses, fix list) | M5 done, T166 done | G4 core checkpoint, including the log-eval report |
-| M6 | M | 48 | wave a: T101, T103, T106, T120, T121, T122, T123, T130, T131, T132, T133, T140, T142; wave b: T102, T104, T105 | G4; wave b also needs T100 | |
+| M6 | M | 48 | wave a: T101, T103, T106, T120, T121, T122, T123, T130, T131, T132, T133, T140, T142; wave b: T102, T104, T105 | G4 (E10 runs in INDEX order without waiting for G4, decided 2026-12-02); wave b does not wait for T100 (postponed) | |
 | H6 | H | 16 | lanes: T072, T073, T074, T075 | M6 done | |
 | M7 | M | 3 | T066 pass 1 (cards rejected in H4 and H6) | H4, H5, H6 done | |
 | H7 | H | 2 | T078 (skill map) | M7 done | G5 approve skill map |

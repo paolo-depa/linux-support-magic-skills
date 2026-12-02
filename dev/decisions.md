@@ -107,3 +107,25 @@ One list of the open decisions. Each entry gives context, options, a recommendat
     - Options: approve with the decisions above; do not approve.
     - Recommendation: approve, start T094 and T097.
     - Status: answered 2026-12-02: approved as the working map with the eight decisions recorded in dev/skill-map.md; T094 and T097 start; T093 held for the T156 check.
+
+18. Topics performance and live-system for the E10 cards.
+    - Context: dev/card-spec.md had seven topics and none fits live counters, tracing, benchmarks or live /proc state.
+    - Options: an ADR adding two topics, or put the cards in kernel-log.
+    - Recommendation: two topics.
+    - Status: answered 2026-12-02: approved; recorded in ADR 0009.
+
+19. T100 fact sheets for epic E10.
+    - Context: the E10 fact survey (dev/e10-fact-survey.md section 4) shows 13 of the 15 cards of T102, T104 and T105 can be written from host evidence.
+    - Options: wait for T100, or postpone it.
+    - Recommendation: postpone.
+    - Status: answered 2026-12-02: T100 postponed; the fio card and the sysfs card are postponed with it; no fetch is approved for E10.
+
+20. E10 order and the two-pass trial.
+    - Context: E10 follows the INDEX order.
+    - Options: wait for G4, or start.
+    - Recommendation: start.
+    - Status: answered 2026-12-02: E10 starts without waiting for G4; T193 runs live on lanes B1 and B2 (M runner, H reviewer) with the single-pass reviews of the other lanes as control.
+
+21. Smaller E10 choices.
+    - Context: three small points came up at the E10 plan.
+    - Options and status: (a) artifacts value for live-tool cards: kernel-log as in E5, a new value would need an ADR; answered 2026-12-02: kernel-log. (b) the 15 cards flagged by the placeholder-defined lint (decision 16): not added to E10, still open; answered 2026-12-02: not now. (c) provider cost totals: copied by the human at the end of the epic only; answered 2026-12-02.

@@ -78,12 +78,12 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T052 | Cards from research: journald corruption and limits (boot logs moved to T153 and T159) | M | 2 | T010 | 2 cards validate |
 | T053 | Reshape sos and supportconfig runbooks into cards | L | 1 | T010 | 2 cards validate |
 | T054 | Cards from research: NFS and SunRPC D-state evidence | M | 2 | T010 | 2 cards validate |
-| T100 | Human: build notebooks and export fact sheets for sysstat and sar, procfs and sysfs, benchmarking tools (fio, iperf3, sysbench, stress-ng) into `dev/research/` | human | 2 | - | sheets saved |
-| T101 | Cards: performance method (USE, run queue, saturation), live tools (vmstat, iostat, mpstat, pidstat), PSI, NUMA and perf c2c (port research 04_03 04_04) | M | 3 | T010 | 4 cards validate |
-| T102 | Cards: sysstat archives (sar -f, sadf export, saN files, reading peaks) | M | 3 | T010 T100 | 3 cards validate |
-| T103 | Cards: bpftrace and BCC (handling, one-liners, overhead, availability, lockdown) (port 04_01 04_02) | M | 3 | T010 | 4 cards validate |
-| T104 | Cards: benchmarking (fio, iperf3, sysbench, stress-ng; method, pitfalls) | M | 3 | T010 T100 | 4 cards validate |
-| T105 | Cards: procfs and sysfs inspection (per-process and system files, parsing pitfalls) | M | 3 | T010 T100 | 4 cards validate |
+| T100 | Human: build notebooks and export fact sheets for sysstat and sar, procfs and sysfs, benchmarking tools (fio, iperf3, sysbench, stress-ng) into `dev/research/` Postponed 2026-12-02: only the fio and sysfs sheets are still needed. | human | 2 | - | sheets saved |
+| T101 | Cards: performance method (USE, run queue, saturation), live tools (vmstat, iostat, mpstat, pidstat), PSI, NUMA and perf c2c (port research 04_03 04_04) | M | 3 | T010 | 7 cards validate |
+| T102 | Cards: sysstat archives (sar -f, sadf export, saN files, reading peaks) | M | 3 | T010 | 5 cards validate |
+| T103 | Cards: bpftrace and BCC (handling, one-liners, overhead, availability, lockdown) (port 04_01 04_02) | M | 3 | T010 | 5 cards validate |
+| T104 | Cards: benchmarking (fio, iperf3, sysbench, stress-ng; method, pitfalls) | M | 3 | T010 | 4 cards validate; fio card postponed (needs the T100 fio sheet) |
+| T105 | Cards: procfs and sysfs inspection (per-process and system files, parsing pitfalls) | M | 3 | T010 | 4 cards validate; sysfs card postponed (needs the T100 sysfs sheet) |
 | T106 | Cards: stuck processes and D state (stack, wchan, strace -p, lsof, fuser, NFS and storage wait causes) (port 04_05 11_01) | M | 3 | T010 | 4 cards validate |
 | T120 | Cards: systemd investigation (boot chain, emergency mode and fstab, unit failures, analyze) (port 06_01 06_02) | M | 3 | T010 | 4 cards validate |
 | T121 | Cards: access control forensics (SELinux AVC and dontaudit, AppArmor, kauditd backlog, SSSD and PAM latency) (port 08_*) | M | 3 | T010 | 4 cards validate |
