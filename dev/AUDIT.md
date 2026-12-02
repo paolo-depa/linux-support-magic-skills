@@ -655,3 +655,31 @@ Rows per card; the re-tag source is dev/worker-brief.md section 4.
 | card `verified: unverified` | card `verified: unverified` (unchanged; lowest row tag still unverified) | dev/worker-brief.md section 4 |
 
 `updated` moved 2026-12-01 -> 2026-12-02.
+
+## SR skill review
+
+Rows per skill, one table each.
+
+### Lane SR
+
+## kernel-hang-analysis
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 2 "Collect evidence read-only first" with the SysRq dump card | Step 2 copies the existing kernel log read-only; the SysRq dump is step 5 behind its CONFIRM line | card `sysrq-dump-blocked-tasks-and-cpu-backtraces`: risk intrusive, CONFIRM WITH HUMAN line for w, l, t, m |
+| Gotcha "a wait-function name is not proof" | "Knob or file missing on this host" (pointer) | card `hung-task-knobs-and-live-d-state-evidence`: the statement is not in the card; its Pitfalls say knob presence per family is not checked |
+| Gotcha "spurious lockups on virtual hosts" | "Lockup line seen on a virtual machine" (pointer) | card `soft-and-hard-lockup-report-lines-decode`: the claim is tagged unverified, no local source |
+| Gotcha "panic-on settings need capture armed" under `kdump-capture-chain` | "Panic-on setting before capture is armed" (pointer) | card `kdump-capture-chain` Pitfalls: a panic with no reservation writes no dump |
+| Rules: "Never restart or crash the host before the evidence is copied off it" | "...before the log is copied off it", plus a rule: no SysRq letter or sysctl change without a yes for that action | cards `sysrq-letters-that-crash-sync-remount-or-reboot` (`c` crashes for a dump) and `hung-task-knobs-and-live-d-state-evidence` (`sysctl -w` behind CONFIRM) |
+| Step 6 "If the host must be restarted" | "crashed for a dump or restarted" | card `sysrq-letters-that-crash-sync-remount-or-reboot`: `c` panics, `b` restarts |
+
+## support-archive-reading
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 1 "read family and release from the files; do not extract" | Work on a copy outside the repository, collect nothing; the human names the paths and the family/release file (step 2) | steps 3 to 7 read files inside the archive; card `log-journalctl-previous-boot-and-saved-journal` (copied journal read from a directory or files) |
+| Step 3 gave no target for the cards' commands | Run the cards' commands against the archive's copies, never the analysis host's own logs | card `log-journalctl-previous-boot-and-saved-journal`: a bare `-b` on a copied journal looks for the running host's boot; `log-sources-journald-and-rsyslog` and `log-journal-persistence-check` commands read the local host |
+| Step 5 "Damaged or copied journal" | "Damaged journal file", no step that rotates, flushes or deletes | card `journald-corrupt-journal-files-verify-and-read`: intrusive, rotate, flush and vacuum rows behind CONFIRM; copied journals belong to `log-journalctl-previous-boot-and-saved-journal` |
+| Step 7 done when "you can say what explains the gap" | "...or record it as unexplained" | card `journald-rate-limit-and-size-limit-settings`: a limit is one possible cause, not a guaranteed one |
+| Step 8 done when "the human approves" | "...and the archive path stays outside this repository" | AGENTS.md Truth: customer data is never committed |
+| Rules repeated the standard unverified, data and CONFIRM lines | One relay line, one data line naming archive contents, one never-copy line | skeleton standard Rules (dev/skeleton.md section 2); task check 6 |
