@@ -8,7 +8,7 @@ Rules in `PROTOCOL.md`; decisions in `dev/adr/0004`, `0005` (vocabulary) and `00
 | - | - | - |
 | E0 | Repo restructure, naming, rules and skill-set decision | 6 / 0 / 15 |
 | E1 | Card format, tooling and man-check | 1 / 14 / 6 |
-| E14 | Cost control and pilot gate | 0 / 15 / 12 |
+| E14 | Cost control and pilot gate | 0 / 24 / 17 |
 | E2 | Kernel crash dumps (pilot) | 0 / 11 / 8 |
 | E15 | Log inspection (the daily work) | 0 / 36 / 33 |
 | E3 | User-space cores and reverse engineering | 0 / 13 / 11 |
@@ -177,7 +177,13 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T194 | Fixture kit `tools/fixtures/` for tiny test programs and cores | M | 3 | T079 | kit builds on a host with gcc, tests pass |
 | T195 | Update `PROTOCOL.md` and `EXECUTION.md`, register T190 to T196, add `dev/decisions.md` | M | 2 | T190 T191 | docs consistent, totals recounted |
 | T196 | Retrieval questions for every card without one (E15, E3 and pilot cards) and a recall report | M | 3 | T165 | questions validate, recall reported per topic and class |
+| T197 | Design of workflow v3: lane-brief block markers for surveys, claims-table columns with a page quote, lane-cost line in merged logs, mkmanifest spec, new template rules (card at 560 tokens or fewer, reply at 8 lines or fewer, writer self-check); edits the writer, reviewer, dispatch and survey templates | H | 2 | T190 T195 T193 | design doc and templates written |
+| T198 | Tool tools/lane-brief with tests | M | 2 | T197 | tests pass |
+| T199 | Tool tools/claimcheck with tests | M | 2 | T197 | tests pass |
+| T200 | tools/eval.py --baseline and tools/export.py --cards-dir with tests | M | 2 | T197 | tests pass |
+| T201 | tools/taskcommit keeps lane costs when it merges logs; tool tools/mkmanifest; tests | M | 3 | T197 | tests pass |
+| T202 | Review of the workflow v3 design and tools | H | 3 | T197 T198 T199 T200 T201 | verdict per tool logged |
 
 ## Totals
 
-143 tasks. Points: H 147 (47 tasks), M 211 (81 tasks), L 13 (11 tasks), human 6 (4 tasks).
+149 tasks. Points: H 152 (49 tasks), M 220 (85 tasks), L 13 (11 tasks), human 6 (4 tasks).

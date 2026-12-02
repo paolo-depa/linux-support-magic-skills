@@ -52,8 +52,9 @@ Logs carry the per-task verdict; this section is a pointer, not the record.
 | W-v2a | H + M | 10 | T190, T191 (H) and T194, T196 (M), in parallel as separate sessions per tier | G3; T165 done for T196 | |
 | W-v2b | M | 5 | lanes: T192, T195 | T191 done | |
 | H-2P | H | 3 | T193 two-pass review trial: an M-tier runner executes every command of a claims table on the fixture kit and logs the output, an H-tier reviewer judges only the disagreements | T192 and T194 done, and the next writing epic chosen | cost comparison with the single-pass reviews logged |
+| W-v3 | H + M | 14 | T197 (H); then T198, T199, T200, T201 (M, four lanes in parallel); then T202 (H, two review lanes) | E10 done; human approval 2026-12-02 | commit batch with allow-protected for tools/ |
 
-Totals: 143 tasks; L 13, M 211, H 147, human 6, recounted from the `INDEX.md` rows by script. Every task of a tier sits in exactly one run of that tier, except T066 (pass 1 in M7, pass 2 in M10 by design), W-v2a (a planned parallel group that holds H and M lanes which run as separate sessions per tier), and the tasks no run row names: T001, T006, T010, T015, and the human tasks T100, T068, T080 and T171, which the Human steps line and the L4 gate carry.
+Totals: 149 tasks; L 13, M 220, H 152, human 6, recounted from the `INDEX.md` rows by script. Every task of a tier sits in exactly one run of that tier, except T066 (pass 1 in M7, pass 2 in M10 by design), W-v2a (a planned parallel group that holds H and M lanes which run as separate sessions per tier), and the tasks no run row names: T001, T006, T010, T015, and the human tasks T100, T068, T080 and T171, which the Human steps line and the L4 gate carry.
 
 Human steps: G1 approve `dev/skill-set.md`; G2 approve the rewritten `AGENTS.md`, ADR 0005 and ADR 0006; G7 approve ADR 0007 and the log-inspection targets (approved 2026-11-30); T171 optional list of your frequent log lines; T100 notebook fact sheets (any time before M6 wave b); G3 (approved 2026-12-01), G4, G5 approvals; the E15 eval stop after T167, where you decide on E3; G6 spot-check, push, deletions.
 

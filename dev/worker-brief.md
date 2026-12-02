@@ -33,7 +33,7 @@ A gap is filled by the word `unverified` or `not checked`, never by recall.
 
 ## 5. Size and structure
 - 120 to 700 tokens, whole file, characters divided by 3.5. Split at design time; do not trim meaning.
-- Writer target: aim at about 550 tokens per card so the review fixes still fit under 700; split at design time if a card needs more.
+- Writer limit: 560 tokens per card (hard, see dev/backlog/templates/writer.md) so the review fixes still fit under 700; split at design time if a card needs more.
 - Section order as in `dev/card-spec.md`. Every `Related` id exists. `sources` holds only https URLs.
 
 ## 6. Evidence limits

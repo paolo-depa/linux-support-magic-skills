@@ -129,3 +129,9 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 21. Smaller E10 choices.
     - Context: three small points came up at the E10 plan.
     - Options and status: (a) artifacts value for live-tool cards: kernel-log as in E5, a new value would need an ADR; answered 2026-12-02: kernel-log. (b) the 15 cards flagged by the placeholder-defined lint (decision 16): not added to E10, still open; answered 2026-12-02: not now. (c) provider cost totals: copied by the human at the end of the epic only; answered 2026-12-02.
+
+22. Workflow v3 tooling step before E11.
+    - Context: the E10 cost analysis (dev/logs/T193.md and the orchestrator's self-assessment) shows H review takes about 54 percent of input tokens, tiny jobs cost as much as skills, and lane rules were pasted into prompts.
+    - Options: a tooling step (lane-brief, claimcheck, eval baseline, export cards-dir, taskcommit lane costs, mkmanifest) before E11; only workflow changes without tools; none.
+    - Recommendation: tooling first.
+    - Status: answered 2026-12-02: approved, tooling first, then E11; the review policy decision (T079) stays open.
