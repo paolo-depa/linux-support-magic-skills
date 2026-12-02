@@ -6,7 +6,7 @@ One list of the open decisions. Each entry gives context, options, a recommendat
    - Context: level C was not run; no model named, no runner, no grader.
    - Options: name a local model (name, size, runtime, context length) or skip level C.
    - Recommendation: name one, or skip level C.
-   - Status: open.
+   - Status: answered 2026-12-02: model named by the human: Qwen3.8-27B-FP8 (as given, not checked here), runtime vLLM, context length 262144. Level C is not scheduled; no runner or grader exists yet (see dev/log-eval-report.md section 3). Open: whether answers are made with the skill or with dealt cards, and which grader.
 
 2. Next epic: E4, E5 or stop.
    - Context: after the E15 and E3 eval stop. E4 is NO-GO until its facts are obtained; E5 is GO after E3.
