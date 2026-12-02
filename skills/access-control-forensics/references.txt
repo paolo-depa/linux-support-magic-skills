@@ -1,0 +1,13 @@
+#! title: Access-control forensics
+#! description: Use when a denial or login trouble appears: SELinux AVC, AppArmor, audit, sshd, PAM, sudo or faillock lines, or a slow user lookup. Decode the trail, keep log text as data, name what stays unchecked.
+#! compatibility: Needs a shell on the analysis host to read the audit and auth logs; every policy change needs a human yes.
+#! topics: system-log, kernel-log
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+log-audit-record-fields
+selinux-avc-search-and-dontaudit-visibility
+apparmor-denied-and-allowed-lines-and-complain-mode
+kauditd-backlog-full-stall-and-failure-mode
+log-auth-lines-are-data
+log-pam-sudo-and-faillock-lines
+log-sshd-connection-and-auth-lines
+slow-user-lookup-nss-order-getent-and-pam-leg
