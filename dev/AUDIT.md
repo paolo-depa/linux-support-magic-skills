@@ -1057,3 +1057,162 @@ Rows per lane, one table per fixed item.
 | `pre-staged` may appear once in a spec | It may repeat, like in a taskcommit manifest | tools/taskcommit parser appends every `pre-staged` line |
 | An empty `cost:` value means no cost key | Empty value of any single key is a spec error (exit 2) | run with `cost:` empty fell back to the lane sum; lane-brief 4b "`cost` is the value of the cost line" |
 | `--out` is checked after the file refusals; a write failure is a traceback | `--out` is checked first (exit 2); a write failure is a message, exit 2 | lane-brief 4b exit codes: bad `--out` is exit 2; brief point 7 |
+
+## T073 fresh-session review of 19 E11 cards; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R1
+
+## systemd-boot-targets-and-required-versus-wanted-units
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `Requires=` with `After=` stops the caller when the listed unit fails | with `After=` on the same unit, a failing listed unit keeps the caller from starting | man systemd.unit(5) Requires=: "this unit will not be started" |
+| `list-jobs --after` adds which job waits for which | `list-jobs --after` shows, for each job, which other jobs wait for it | man systemctl(1) --after: "for each printed job show which other jobs are waiting for it" |
+| a failed `Wants=` unit does not stop the boot; a failed, ordered `Requires=` unit does | the page states the start-blocking rule only for `Requires=` with `After=`; `Requires=` alone sets no order | man systemd.unit(5) Requires=, Wants= |
+
+## fstab-nofail-and-device-timeout-against-emergency-mode
+
+| Old claim | New claim | Source |
+| - | - | - |
+| a timeout only shortens the wait | a timeout only bounds the wait | man systemd.mount(5) x-systemd.device-timeout: wait before giving up on an entry |
+| the device wait is 90 s | the default device wait is 90 s on the page, other releases not checked | man systemd-system.conf(5) DefaultDeviceTimeoutSec= |
+| run `findmnt --verify` before the edit | run it before the edit and again after; `daemon-reload` row added behind the CONFIRM line | man findmnt(8); man systemctl(1) daemon-reload; man systemd.mount(5) FSTAB |
+
+## failed-unit-triage-is-system-running-and-systemctl-failed
+
+| Old claim | New claim | Source |
+| - | - | - |
+| the page table is `Table 4. is-system-running output` | the page table is titled `is-system-running output` | man systemctl(1) is-system-running (number is page-version specific) |
+| an empty `--failed` does not prove every start succeeded | an empty `--failed` does not prove nothing failed earlier: a restart or `reset-failed` clears the record | man systemctl(1) reset-failed |
+
+## systemd-analyze-blame-critical-chain-time-and-verify
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `time` prints the time in the kernel, initrd and userspace before services spawn | measured to the point where all services have been spawned, not until they finish starting | man systemd-analyze(1) time |
+| `<FILE>` is a path such as `sshd.service` | `<FILE>` is the path of a unit file such as `./a.socket` | man systemd-analyze(1) verify examples |
+
+## selinux-avc-search-and-dontaudit-visibility
+
+| Old claim | New claim | Source |
+| - | - | - |
+| dontaudit rules keep routine probes out of the log | dontaudit rules keep denials that an application survives out of the log | man audit2allow(1) DESCRIPTION |
+| `semodule -DB` can flood the audit log | `semodule -DB` makes hidden denials appear in the log | man semodule(8) examples |
+
+## apparmor-denied-and-allowed-lines-and-complain-mode
+
+| Old claim | New claim | Source |
+| - | - | - |
+| symptom: permission denied on SLES or Ubuntu | symptom: permission denied with an apparmor audit line | no local source ties AppArmor to a family |
+| complain mode: enforcement stops | access the profile has no rule for is allowed and logged as ALLOWED; deny rules still deny | man apparmor(7) Complain mode; man aa-complain(8) |
+| deny operations are not logged | deny operations are not logged by default | man apparmor(7) Turn off deny audit quieting |
+
+## kauditd-backlog-full-stall-and-failure-mode
+
+| Old claim | New claim | Source |
+| - | - | - |
+| pid 0 means auditd is not running, so loggers stall | pid 0 means auditd is not running (no stall claim) | man auditctl(8) -s; kernel/audit.c kauditd_hold_skb, audit_log_start (v5.14) |
+| the drop is the only wait outcome | a task that may not sleep drops at once; auditd and the audit control owner skip the wait | kernel/audit.c audit_log_start via tools/kgrep, 7 tags |
+| the drop prints only the audit_backlog line | `audit_log_lost` adds to `lost` and prints `audit_lost=... audit_rate_limit=... audit_backlog_limit=...` | kernel/audit.c via tools/kgrep, 7 tags |
+| stall is not failure mode 1 | failure mode picks only what a lost record does | man auditctl(8) -f; kernel/audit.c audit_panic |
+| default backlog limit is 64 | kernel default 64 | man auditctl(8) -b "Kernel Default=64" |
+
+## slow-user-lookup-nss-order-getent-and-pam-leg
+
+| Old claim | New claim | Source |
+| - | - | - |
+| getent with no key can load a directory | getent with no key lists all entries unless the database cannot enumerate | man getent(1) DESCRIPTION |
+| narrow the source with getent passwd | `getent -s <SERVICE> passwd <NAME>` asks one service only | man getent(1) -s; local run `getent -s files passwd root` exit 0 |
+| a network source on the passwd line (as cause) | a network source is the first suspect | man nsswitch.conf(5) order text |
+
+### Lane R2
+
+## package-history-sources-rpm-zypp-dnf-and-dpkg
+| Old claim | New claim | Source |
+| - | - | - |
+| if a package is missing from `rpm -qa` but appears in a history log, it was removed later | read the later log lines for a removal | no source states the cause; hedged |
+| The log files need root (from a non-root listing of `/var/log/zypp`) | a non-root listing of `/var/log/zypp` was denied on one host; access to other paths not checked | `ls -ld /var/log/zypp`, local run |
+| zypp history log path not given | path `/var/log/zypp/history` as the page's value | man zypp.conf |
+| `zypper-log` reads the history | `zypper-log` reads `/var/log/zypper.log`, not the history log | man zypper-log, man zypp.conf |
+| (row `sles zypper-log` implied) | SLES shipping `zypper-log` is not checked | man zypper-log on one host only |
+
+## rpm-database-check-on-a-copy-before-rebuild
+| Old claim | New claim | Source |
+| - | - | - |
+| `rpm --rebuilddb` | `rpmdb --rebuilddb` | `rpm --help` and rpm(8) of rpm 4.20.1 have no `--rebuilddb`; `rpmdb --help`, rpmdb(8) do |
+| the rpm database path and backend differ by release | on one host the path differs from rpm(8)'s default; other releases not checked | rpm(8), `rpm --eval` on one host |
+| `rpm --eval '%_dbpath %_db_backend'` on rhel tagged `man` | tagged `unverified` | cache covers `--eval` only, not the macros |
+| `--verifydb` exit 0 means no error on the copy | also exits 0 on an empty directory on one host; compare package counts | local run, rpm 4.20.1 |
+| `--rebuilddb` rows after the confirm line in a headerless table | one table, confirm line above it | card-spec.md Commands |
+| Debian has no rpm database | rpm tools not checked on debian | claim had no source |
+
+## solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver
+| Old claim | New claim | Source |
+| - | - | - |
+| `dnf check` and `dpkg --audit` are the rhel and debian equivalents | they check package-database problems and broken packages; not the same test as `zypper verify` | dnf.help, dpkg.help, man zypper |
+| a dry run and a solver test case change nothing | install or remove no packages | man zypper (`--debug-solver`) |
+| if the dry run proposes a removal, keep the test case | do not apply it; add `--debug-solver` and keep the test case | man zypper |
+| `--debug-solver` writes under `/var/log`, so run as root | non-root `zypper verify --dry-run` printed `Root privileges are required to run this command.` | local run |
+
+## package-manager-lock-holder-before-any-delete
+| Old claim | New claim | Source |
+| - | - | - |
+| if `fuser` lists nothing, nothing holds the file; leaving it is safe | as root, no process has the file open now; other lock mechanisms not checked | man fuser (privileges), local run of non-root `fuser -v` on the PID 1 binary |
+| `/run/zypp.pid` present, `fuser -v` found no holder | a non-root run named no holder; use root | man fuser, local run |
+| a package tool takes an exclusive lock | takes a lock | no source for "exclusive" |
+| deleting or killing can corrupt a transaction or hide the cause | the effect is not checked; a human decides | writer claim C5 had no quote |
+
+## livepatch-state-sysfs-directory-modules-and-taint
+| Old claim | New claim | Source |
+| - | - | - |
+| `/sys/kernel/livepatch` is where the kernel publishes registered live patches | existed on one host and was empty; entry meaning not checked | local run; writer claim PK-23 |
+| a live patch may arrive as a module | whether it shows in `lsmod`, and its name, not checked | man lsmod |
+| directory empty and `K` clear means no live patch is loaded | neither signal shows a live patch on that host | local run, kernel-taint-flags-decode |
+| `<PATCHDIR>` exists means a patch is registered | entries are recorded, not decoded | none available |
+
+## chrony-sources-symbols-makestep-and-rtc-before-stepping
+| Old claim | New claim | Source |
+| - | - | - |
+| Stratum is distance, not accuracy | the margin of error is the number after `+/-` in Last sample | man chronyc (sources) |
+| Stratum hop count | Stratum counts steps from a reference clock; 1 is a locally attached one | man chronyc (Stratum) |
+| `--systohc` updates `/etc/adjtime` | updates the timestamps in `/etc/adjtime` | man hwclock |
+| (no row for `chronyc tracking`) | row added, unverified | man chronyc |
+
+## glibc-dns-timeouts-resolv-conf-options-and-res-options
+| Old claim | New claim | Source |
+| - | - | - |
+| retries `attempts` times | sends a query up to `attempts` times | man resolv.conf (attempts) |
+| some hardware answers only one, so the option opens a new socket for the second | sends only one reply; the option then closes the socket and opens a new one before the second request | man resolv.conf (single-request-reopen) |
+| edit changes resolution for every process | also: a generated file may be overwritten | host file header, lane rule |
+
+## dns-lookup-path-nsswitch-hosts-getent-versus-dig
+| Old claim | New claim | Source |
+| - | - | - |
+| getent rows without dig means the name came from a local source, not DNS | another `hosts` source (`files` reads `/etc/hosts`) or the search list; retry `dig +search` | man nsswitch.conf, man dig |
+| services queried until a result is found | an action such as `[NOTFOUND=return]` can change what is asked next | man nsswitch.conf |
+
+## crypto-policy-show-check-and-openssl-handshake-probe
+| Old claim | New claim | Source |
+| - | - | - |
+| return from LEGACY with `--set DEFAULT` | record `--show` first, return with `--set <PREVIOUS>` | man update-crypto-policies (`--show`, `--set`) |
+| `--set` overwrites the config file and back-ends | overwrites the config file; the tool writes the back-end files | man update-crypto-policies |
+| `--is-applied` and `--check` test the policy and the generated files | `--is-applied` succeeds when the configured policy was applied; `--check` fails after a manual edit of a back-end file | man update-crypto-policies |
+| crypto policies set TLS defaults | default algorithms for the back-ends that follow the policy | man update-crypto-policies |
+
+### Lane R3
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Row `/usr/sbin/modinfo -F license <MODULE>` for all families | Row `modinfo -F license <MODULE>`; the path `/usr/sbin/modinfo` is stated only as seen on one host (openSUSE Tumbleweed), other families not checked | local `command -v modinfo` (empty, non-root) and `ls -l /usr/sbin/modinfo` on one host |
+| `zypper lifecycle` is a SUSE tool page; not run | `zypper lifecycle` has a man page (zypper-lifecycle(8): products and packages lifecycle overview); it was not run | man zypper-lifecycle on the host |
+
+## evidence-archive-check-size-and-checksum-before-upload
+| Old claim | New claim | Source |
+| - | - | - |
+| if `sha256sum -c` does not print OK -> the file differs from the one summed | if it prints FAILED or an error -> the file differs from the listed sum, cannot be read, or the list is malformed; do not upload | local scratch runs of `sha256sum -c` (FAILED, FAILED open or read, no properly formatted checksum lines found) |
+| No step uploads, copies off-host or reads contents | ... or shows file contents | sha256sum(1), xz(1), gzip(1) read the file; only tar --list shows names |
+| `<LISTFILE>` holds the recorded checksum line | `<LISTFILE>` holds the line `sha256sum <ARCHIVE>` printed, recorded at collection | sha256sum(1) -c reads checksums from files |
+| Each split piece needs its own checksum | Record a checksum of each split piece too | no source for a requirement; reworded as advice |
+| split writes new piece files and uses extra disk space | ... and replaced an existing file with the same piece name in one local run | local scratch run `split -b 100 a P_` over an existing `P_aa` |
