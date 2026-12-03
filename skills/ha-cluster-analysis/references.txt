@@ -1,0 +1,12 @@
+#! title: HA cluster analysis
+#! description: Use when a Corosync or Pacemaker cluster loses quorum, fences, loops STONITH, or shows SBD or DLM trouble: read membership, quorum, fencing and timeout evidence in order, then name a cause; confirm, acknowledge and unblock actions are the human's.
+#! compatibility: Needs a shell on the host to read cluster logs and run the cards' tools, and a human yes before any confirm, acknowledge, unblock or SBD message action.
+#! topics: ha-cluster
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+corosync-token-loss-and-node-eviction-evidence
+corosync-votequorum-two-node-wait-for-all-and-quorum-status
+pacemaker-quorum-loss-and-split-brain-evidence
+stonith-fencing-loop-evidence-and-delay-options
+sbd-watchdog-and-storage-based-fencing-evidence
+sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations
+dlm-lock-stall-and-cluster-filesystem-recovery-evidence
