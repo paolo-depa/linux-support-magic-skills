@@ -1420,3 +1420,32 @@ Rows per lane, one table per card.
 | `-dusage=0` helps when balance returns ENOSPC | Helps if balance returns ENOSPC and the filesystem is not too full | btrfs-balance(8) `usage` filter |
 | (absent) | Btrfs normally frees space asynchronously after `snapper delete` | snapper(8) `delete --sync` |
 | (absent) | `snapper list` marks the mounted snapshot with `-` and the next-boot default with `+`; check before deleting | snapper(8) `list` Number column |
+
+## T076-e12 fresh-session review of the three E12 skills; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R1
+
+## network-drop-analysis
+| Old claim | New claim | Source |
+| - | - | - |
+| Step 9: done when a path-MTU fault is shown or ruled out | Done when counters, socket fields and probe results are recorded | card tcp-retransmit-counters-and-path-mtu-black-hole-checks (no size rule, no exclusion rule) |
+| Step 10 relayed "adds load" only | also writes `perf.data` | CONFIRM line of perf-kfree-skb-tracing-drop-reasons-and-dropwatch |
+| Rule: never change a ring size or a filter value on an unnamed host | ring size only | rp-filter-values-and-reverse-path-counter-live-read is read-only; no card changes a filter |
+| Gotcha: a retransmit as congestion | a stall read as congestion before the path MTU | tcp-retransmit-counters-and-path-mtu-black-hole-checks Summary |
+
+## storage-latency-analysis
+| Old claim | New claim | Source |
+| - | - | - |
+| Gotcha: an abort line read before the reset line | an abort line read without the controller-down line before it | nvme-timeout-and-reset-lines, `controller is down; will reset` row |
+| Step 5: log replay and dump both write; done when the dump is written and sized, or the step waited | replay and dump both write, both CONFIRM lines relayed; done when both were answered and an approved dump and its size are recorded | xfs-metadump-before-repair-flags-dirty-log-and-limits CONFIRM lines |
+
+## nfs-analysis
+| Old claim | New claim | Source |
+| - | - | - |
+| Description: a task sits in D state, a client shows retransmissions, a boot-time entry stalls | NFS-qualified: an NFS task, NFS retransmissions, a boot-time NFS entry | dev/skill-map.md triggers of stuck-process-debugging, systemd-investigation, network-drop-analysis |
+| Gotcha: stuck tasks read before the wait channel | no hung-task report read as no wait | nfs-hang-d-state-and-killable-waits Summary |
+| Gotcha: a debug capture started before the counters are read | a debug flag set without a yes, or left set | nfs-client-evidence-nfsstat-ss-and-rpcdebug Summary and CONFIRM lines |
+| Gotcha: a boot stall blamed on NFS before the unit ordering is read | a boot wait read before the fg or bg option and the unit ordering | nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering |
+| Rule: clear RPC debug flags when the capture ends | clear them after the capture, also with a yes | second CONFIRM line of nfs-client-evidence-nfsstat-ss-and-rpcdebug |
