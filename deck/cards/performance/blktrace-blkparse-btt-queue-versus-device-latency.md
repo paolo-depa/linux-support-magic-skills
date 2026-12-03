@@ -40,3 +40,5 @@ CONFIRM WITH HUMAN: `blktrace` needs debugfs (root-only on the checked host), lo
 
 ## Related
 - iostat-extended-columns-and-first-report: the `await` to explain
+- bcc-tools-biolatency-runqlat-and-fs-slower-flags: latency histograms per block device without a trace file
+- block-io-error-line-fields: failed-request lines to check beside the slow requests
