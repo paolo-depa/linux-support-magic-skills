@@ -90,10 +90,10 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T122 | Cards: package and livepatch forensics (history, RPM database, solver conflicts, kpatch and livepatch state) (port 07_* 12_04) | M | 3 | T010 | 5 cards validate |
 | T123 | Cards: time, DNS and TLS (chrony drift, glibc DNS, resolved, crypto policies) (port 09_*) | M | 3 | T010 | 4 cards validate |
 | T124 | Cards: vendor escalation package (support state, evidence bundle, what each vendor needs) | H | 3 | T010 T025 | 2 cards validate |
-| T130 | Cards: network drops (NIC counters, softnet, conntrack, rp_filter, PMTU, dropwatch) (port 01_*) | M | 3 | T010 | 6 cards validate |
-| T131 | Cards: storage latency and evidence (blk-mq and btt, multipath, NVMe-oF, XFS metadump, Btrfs space) (port 02_08-02_11 12_02) | M | 3 | T010 | 5 cards validate |
-| T132 | Cards: NFS (SunRPC, ESTALE, NFSv4 grace, mountstats, mount options) (port 11_*) | M | 3 | T010 | 5 cards validate |
-| T133 | Cards: HA cluster (Corosync, quorum, STONITH loops, SBD, DLM; pcs vs crm) (port 03_*) | M | 3 | T010 | 5 cards validate |
+| T130 | Cards: network drops (NIC counters, softnet, conntrack, rp_filter, PMTU, dropwatch) (port 01_*) | M | 3 | T010 | 6 cards validate; `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
+| T131 | Cards: storage latency and evidence (blk-mq and btt, multipath, NVMe-oF, XFS metadump, Btrfs space) (port 02_08-02_11 12_02) | M | 3 | T010 | 6 cards validate; `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
+| T132 | Cards: NFS (SunRPC, ESTALE, NFSv4 grace, mountstats, mount options) (port 11_*) | M | 3 | T010 | 6 cards validate (3 in T132, 3 in T132b after the second survey); `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
+| T133 | Cards: HA cluster (Corosync, quorum, STONITH loops, SBD, DLM; pcs vs crm) (port 03_*) | M | 3 | T010 | 7 cards validate (written in T133 after the second survey); `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
 | T140 | Cards: GPU, HPC and fabric (Xid paraphrased, DCGM, InfiniBand, RoCE, IOMMU, CXL) (port 10_*) | M | 3 | T010 | 7 cards validate |
 | T142 | Cards: BMC and SEL, SMART and NVMe telemetry, enclosure LEDs (port 02_04-02_07) | M | 3 | T010 | 4 cards validate |
 | T090 | Rework `kernel-crash-analysis` over E2 cards (generated references) | M | 2 | T006 T020-T025 T095 | validates, `skills-ref` ok |
@@ -114,10 +114,10 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T127 | New skill `package-and-livepatch-forensics` | M | 2 | T006 T122 | validates, `skills-ref` ok |
 | T128 | New skill `time-dns-tls` | M | 2 | T006 T123 | validates, `skills-ref` ok |
 | T129 | New skill `vendor-escalation-package` | M | 2 | T006 T124 | validates, `skills-ref` ok |
-| T134 | New skill `network-drop-analysis` | M | 2 | T006 T130 | validates, `skills-ref` ok |
-| T135 | New skill `storage-latency-analysis` | M | 2 | T006 T131 | validates, `skills-ref` ok |
-| T136 | New skill `nfs-analysis` | M | 2 | T006 T132 | validates, `skills-ref` ok |
-| T137 | New skill `ha-cluster-analysis` | M | 2 | T006 T133 | validates, `skills-ref` ok |
+| T134 | New skill `network-drop-analysis` | M | 2 | T006 T130 | built over 10 cards; `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
+| T135 | New skill `storage-latency-analysis` | M | 2 | T006 T131 | built over 11 cards; `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
+| T136 | New skill `nfs-analysis` | M | 2 | T006 T132 | built over 8 cards (5 in T136, reworked in T136b); `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
+| T137 | New skill `ha-cluster-analysis` | M | 2 | T006 T133 | built over 7 cards; `tools/validate.py` passes; review logged in T074, T074b and T076-e12, T076-e12b |
 | T141 | New skill `gpu-hpc-fabric` | M | 2 | T006 T140 | validates, `skills-ref` ok |
 | T150 | Log inspection gap analysis and design: coverage count, accuracy design, check-kmsg spec, backlog changes (`dev/log-inspection.md`) | H | 3 | - | document written, human reads it |
 | T151 | ADR 0007: topic `system-log`, skill `log-triage`, recovery of deleted log-reading content | H | 1 | T150 | ADR 0007 accepted, human approves |

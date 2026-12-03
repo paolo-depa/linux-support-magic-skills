@@ -6,6 +6,8 @@ Date: 2026-12-02. Status: `interim, approved as working map 2026-12-02 (G5)`. Au
 
 ## 0. G5 decisions (2026-12-02)
 
+Note 2026-12-03: updated for entries 18 to 21 only; entries 8 to 17, the section-2 counts and the verdict totals still describe the deck of 2026-12-02 and are stale (E10 and E11 skills have been built since).
+
 1. This interim map is the working map; skill tasks may run before T078 closes. T078 itself stays open. Start now: T094 and T097 only.
 2. T091 `user-core-analysis` splits in two; the split and the names are the map's proposal (section 4, finding 1, option 2): `user-core-analysis` (20 cards, 12766 tokens) and `binary-reverse-engineering` (13 cards, 8284 tokens). T091 runs the split.
 3. T168 `log-triage` deals the 17 generic cards plus routing to other skills (section 4, finding 6), not the 60+ cards of ADR 0007 read literally.
@@ -123,29 +125,29 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 - Cards still missing (task): T124 support state, evidence bundle, what each vendor needs (tier H)
 - Verdict: **partly**. T129 waits for T124; T124 itself has its Needs done (T010 T025). G5: `kernel-taint-flags-decode` was dropped as a weak fit and stays only in `kernel-oops-triage`.
 
-### 18. `network-drop-analysis` (T134)
+### 18. `network-drop-analysis` (T134 (done))
 - Trigger: Packets or connections drop: link flaps, TX timeouts, conntrack full, martian source.
-- Hand now: 4 cards, 2555 tokens. kernel-log: link-state-lines-from-bonding-and-ipv6-core, martian-source-and-reverse-path-drops, netdev-watchdog-tx-queue-timeout, nf-conntrack-table-full-and-tcp-memory-lines
-- Cards still missing (task): T130 NIC counters, softnet, conntrack, rp_filter, PMTU, dropwatch
-- Verdict: **partly**. T134 waits for T130. 4 log-line cards exist.
+- Hand now: 10 cards, 5559 tokens. kernel-log: link-state-lines-from-bonding-and-ipv6-core, netdev-watchdog-tx-queue-timeout, martian-source-and-reverse-path-drops, nf-conntrack-table-full-and-tcp-memory-lines; performance: nic-drops-ip-link-ethtool-statistics-and-ring-size, softnet-stat-per-cpu-drops-and-time-squeeze, conntrack-count-max-and-stat-counters-live-read, tcp-retransmit-counters-and-path-mtu-black-hole-checks, perf-kfree-skb-tracing-drop-reasons-and-dropwatch; live-system: rp-filter-values-and-reverse-path-counter-live-read
+- Cards still missing (task): none
+- Verdict: **can start now**. Built by T134 over 10 cards; reviewed in T074, T074b and T076-e12, T076-e12b.
 
-### 19. `storage-latency-analysis` (T135)
+### 19. `storage-latency-analysis` (T135 (done))
 - Trigger: Storage latency or errors: block, SCSI, NVMe, ext4, XFS lines.
-- Hand now: 5 cards, 3217 tokens. kernel-log: block-io-error-line-fields, scsi-command-failure-and-sense-lines, nvme-timeout-and-reset-lines, ext4-error-line-and-journal-abort, xfs-corruption-and-shutdown-lines
-- Cards still missing (task): T131 blk-mq and btt, multipath, NVMe-oF, XFS metadump, Btrfs space
-- Verdict: **partly**. T135 waits for T131. 5 log-line cards exist.
+- Hand now: 11 cards, 6216 tokens. kernel-log: block-io-error-line-fields, scsi-command-failure-and-sense-lines, nvme-timeout-and-reset-lines, ext4-error-line-and-journal-abort, xfs-corruption-and-shutdown-lines; performance: blktrace-blkparse-btt-queue-versus-device-latency; live-system: multipath-state-marginal-path-settings-and-multipathd-show, nvme-of-subsystem-paths-ana-state-and-reconnect-options, btrfs-space-evidence-df-show-usage-and-snapper-list, btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete; support-bundles: xfs-metadump-before-repair-flags-dirty-log-and-limits
+- Cards still missing (task): none
+- Verdict: **can start now**. Built by T135 over 11 cards; reviewed in T074, T074b and T076-e12, T076-e12b.
 
-### 20. `nfs-analysis` (T136)
+### 20. `nfs-analysis` (T136 (done))
 - Trigger: NFS mounts hang or fail: SunRPC, ESTALE, grace period, mountstats.
-- Hand now: 2 cards, 1235 tokens. kernel-log: nfs-client-evidence-nfsstat-ss-and-rpcdebug, nfs-hang-d-state-and-killable-waits
-- Cards still missing (task): T132 SunRPC, ESTALE, NFSv4 grace, mountstats, mount options
-- Verdict: **partly**. T136 waits for T132. 2 cards from T054 exist.
+- Hand now: 8 cards, 4228 tokens. kernel-log: nfs-hang-d-state-and-killable-waits, nfs-client-evidence-nfsstat-ss-and-rpcdebug, nfsv4-grace-period-stale-clientid-and-state-recovery; live-system: nfs-estale-stale-file-handle-cause-and-client-evidence, nfs-timeo-retrans-soft-and-softreval-behaviour, nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect; performance: nfs-mountstats-rtt-versus-execution-time-per-operation; system-log: nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering
+- Cards still missing (task): none
+- Verdict: **can start now**. Built by T136 over 8 cards (5 in T136, reworked in T136b); reviewed in T074, T074b and T076-e12, T076-e12b.
 
-### 21. `ha-cluster-analysis` (T137)
+### 21. `ha-cluster-analysis` (T137 (done))
 - Trigger: A Corosync or Pacemaker cluster loses quorum, fences or loops STONITH.
-- Hand now: 0 cards, 0 tokens. none
-- Cards still missing (task): T133 Corosync, quorum, STONITH loops, SBD, DLM; pcs vs crm
-- Verdict: **blocked**. T137 waits for T133. No card.
+- Hand now: 7 cards, 3498 tokens. ha-cluster: corosync-token-loss-and-node-eviction-evidence, corosync-votequorum-two-node-wait-for-all-and-quorum-status, pacemaker-quorum-loss-and-split-brain-evidence, stonith-fencing-loop-evidence-and-delay-options, sbd-watchdog-and-storage-based-fencing-evidence, sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations, dlm-lock-stall-and-cluster-filesystem-recovery-evidence
+- Cards still missing (task): none
+- Verdict: **can start now**. Built by T137 over 7 cards (written in T133 after the second survey); reviewed in T074, T074b and T076-e12, T076-e12b.
 
 ### 22. `gpu-hpc-fabric` (T141)
 - Trigger: GPU, InfiniBand, RoCE, IOMMU or CXL errors on an HPC node.
@@ -246,10 +248,10 @@ Cards in more than one skill:
 | `package-and-livepatch-forensics` | 0 | 0 |
 | `time-dns-tls` | 2 | 1283 |
 | `vendor-escalation-package` | 2 | 1176 |
-| `network-drop-analysis` | 4 | 2555 |
-| `storage-latency-analysis` | 5 | 3217 |
-| `nfs-analysis` | 2 | 1235 |
-| `ha-cluster-analysis` | 0 | 0 |
+| `network-drop-analysis` | 10 | 5559 |
+| `storage-latency-analysis` | 11 | 6216 |
+| `nfs-analysis` | 8 | 4228 |
+| `ha-cluster-analysis` | 7 | 3498 |
 | `gpu-hpc-fabric` | 2 | 1285 |
 | `log-triage` | 17 | 10445 |
 
