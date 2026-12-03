@@ -1247,6 +1247,8 @@ Rows per lane, one table per card.
 
 ### Lane R5
 
+## package-and-livepatch-forensics
+
 | Old claim | New claim | Source |
 | - | - | - |
 | Step 2: look for the holder as root before anything else | find the holder as root before calling the lock stale | card package-manager-lock-holder-before-any-delete (Summary) |

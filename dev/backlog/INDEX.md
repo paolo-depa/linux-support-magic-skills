@@ -87,9 +87,9 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T106 | Cards: stuck processes and D state (stack, wchan, strace -p, lsof, fuser, NFS and storage wait causes) (port 04_05 11_01) | M | 3 | T010 | 4 cards validate |
 | T120 | Cards: systemd investigation (boot chain, emergency mode and fstab, unit failures, analyze) (port 06_01 06_02) | M | 3 | T010 | 4 cards validate |
 | T121 | Cards: access control forensics (SELinux AVC and dontaudit, AppArmor, kauditd backlog, SSSD and PAM latency) (port 08_*) | M | 3 | T010 | 4 cards validate |
-| T122 | Cards: package and livepatch forensics (history, RPM database, solver conflicts, kpatch and livepatch state) (port 07_* 12_04) | M | 3 | T010 | 4 cards validate |
+| T122 | Cards: package and livepatch forensics (history, RPM database, solver conflicts, kpatch and livepatch state) (port 07_* 12_04) | M | 3 | T010 | 5 cards validate |
 | T123 | Cards: time, DNS and TLS (chrony drift, glibc DNS, resolved, crypto policies) (port 09_*) | M | 3 | T010 | 4 cards validate |
-| T124 | Cards: vendor escalation package (support state, evidence bundle, what each vendor needs) | H | 3 | T010 T025 | 3 cards validate |
+| T124 | Cards: vendor escalation package (support state, evidence bundle, what each vendor needs) | H | 3 | T010 T025 | 2 cards validate |
 | T130 | Cards: network drops (NIC counters, softnet, conntrack, rp_filter, PMTU, dropwatch) (port 01_*) | M | 3 | T010 | 6 cards validate |
 | T131 | Cards: storage latency and evidence (blk-mq and btt, multipath, NVMe-oF, XFS metadump, Btrfs space) (port 02_08-02_11 12_02) | M | 3 | T010 | 5 cards validate |
 | T132 | Cards: NFS (SunRPC, ESTALE, NFSv4 grace, mountstats, mount options) (port 11_*) | M | 3 | T010 | 5 cards validate |

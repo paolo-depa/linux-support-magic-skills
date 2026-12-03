@@ -135,3 +135,32 @@ One list of the open decisions. Each entry gives context, options, a recommendat
     - Options: a tooling step (lane-brief, claimcheck, eval baseline, export cards-dir, taskcommit lane costs, mkmanifest) before E11; only workflow changes without tools; none.
     - Recommendation: tooling first.
     - Status: answered 2026-12-02: approved, tooling first, then E11; the review policy decision (T079) stays open.
+
+23. E11 gate decisions.
+    - Context: the E11 survey (dev/e11-fact-survey.md) proposed 20 cards and the human decided the open choices at the gate on 2026-12-02.
+    - Options: write the 20 proposed cards as they stand, or settle the open choices at the gate first.
+    - Recommendation: settle them at the gate before writing.
+    - Status: answered 2026-12-02 with these decisions:
+      - the cards for package state, DNS and TLS (rpm database check, solver conflicts, lock holder, glibc DNS timeouts, DNS lookup path, crypto policy) are written in topic live-system, although its card-spec wording is about live /proc state and stuck-process evidence (a topic ADR is a later human decision);
+      - the systemd-analyze card goes to system-log;
+      - the case-summary card (D21) is postponed, so T124 has 2 cards;
+      - the systemd-resolved card (D18) and the SSSD-specific content are postponed;
+      - every fetch item stays NOT APPROVED;
+      - no new topic and no schema change.
+
+24. Open items after E11.
+    - Context: items found while running E11.
+    - Options and status: open for each:
+      - (a) the card log-pam-sudo-and-faillock-lines names `faillock --reset` as a state change but has no `CONFIRM WITH HUMAN` line (needs a card task);
+      - (b) whether `live-system` should get a topic ADR or a wording change;
+      - (c) the postponed cards D18, D21 and the SSSD content wait for an approved fetch or a human decision;
+      - (d) the 15 cards flagged by the placeholder-defined lint (decision 16) are still not fixed;
+      - (e) the review policy (T079) and G5 decision 4 for stuck-process-debugging and kernel-hang-analysis;
+      - (f) an artifacts value for live tools (ADR needed);
+      - (g) the man-check cache fetch list;
+      - (h) lab runs;
+      - (i) push;
+      - (j) workers deleted the git-ignored tools/__pycache__ in two skill lanes (a recurrence of the E10 lesson);
+      - (k) taskcommit merge-audit drops a lane's first card heading when the lane file has no carrier H1 (seen on the R5 audit lane of T076-e11).
+    - Recommendation: take the items up one at a time, no action now.
+    - Status: open.
