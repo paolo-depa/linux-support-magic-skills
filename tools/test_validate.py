@@ -144,6 +144,22 @@ This card exists only to prove that the validator accepts the topic named in its
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("0 errors", result.stdout)
 
+    def test_topic_packages_in_its_folder_passes(self):
+        self.write_card("packages/sample-packages-card.md",
+                        self.topic_fixture("sample-packages-card",
+                                           "packages"))
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+
+    def test_topic_time_dns_tls_in_its_folder_passes(self):
+        self.write_card("time-dns-tls/sample-time-dns-tls-card.md",
+                        self.topic_fixture("sample-time-dns-tls-card",
+                                           "time-dns-tls"))
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+
     def test_defect_unknown_topic(self):
         self.write_card("performance/sample-performance-card.md",
                         self.topic_fixture("sample-performance-card",
@@ -173,6 +189,13 @@ This card exists only to prove that the validator accepts the topic named in its
     def test_artifact_log_accepted(self):
         self.mutate("vmcore/kdump-failure-modes.md",
                     "artifacts: [vmcore]", "artifacts: [log]")
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+
+    def test_artifact_live_accepted(self):
+        self.mutate("vmcore/kdump-failure-modes.md",
+                    "artifacts: [vmcore]", "artifacts: [live]")
         result = self.run_validator()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("0 errors", result.stdout)

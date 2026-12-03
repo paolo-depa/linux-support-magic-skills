@@ -17,6 +17,8 @@ A card is one self-contained topic for retrieval. It must make sense when return
 | `support-bundles` | sosreport, supportconfig and other collected evidence |
 | `performance` | performance counters, sysstat archives, tracing and benchmark output |
 | `live-system` | live /proc state and stuck-process evidence |
+| `packages` | package manager state, RPM database, solver conflicts, locks and livepatch state |
+| `time-dns-tls` | clock sync, name resolution, TLS and crypto-policy probes |
 
 ## Front matter
 
@@ -32,7 +34,7 @@ Restricted YAML: `key: value`, inline lists `[a, b]`, no nesting, no commas insi
 | `releases` | subset of `rhel8 rhel9 rhel10 sles15sp6 sles15sp7 sles16 debian12 debian13 ubuntu2204 ubuntu2404`, or `[all]` |
 | `arch` | `[x86_64]` for now |
 | `tools` | lowercase tool names used or explained, for filtering |
-| `artifacts` | what the card works on: `vmcore`, `core`, `vmlinux`, `debuginfo`, `kernel-log` (kernel ring buffer text such as dmesg), `log` (journals, rsyslog output and other plain-text log files), `binary`, `sosreport`, `supportconfig`, `source`, `build` |
+| `artifacts` | what the card works on: `vmcore`, `core`, `vmlinux`, `debuginfo`, `kernel-log` (kernel ring buffer text such as dmesg), `log` (journals, rsyslog output and other plain-text log files), `live` (output of commands run on a live host), `binary`, `sosreport`, `supportconfig`, `source`, `build` |
 | `symptoms` | 2 to 6 short phrases: the words a user would type or paste (error strings, log lines, a question in shorthand) |
 | `verified` | lowest command tag in the card (`man`, `unverified`, `lab`), or `none` when it has no commands |
 | `risk` | highest risk of any command: `read-only`, `intrusive`, `disruptive` |

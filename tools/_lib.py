@@ -19,13 +19,13 @@ AREAS = [
 TOPICS = [
     "vmcore", "kernel-log", "system-log", "process-core",
     "binary-analysis", "debug-artifacts", "support-bundles",
-    "performance", "live-system",
+    "performance", "live-system", "packages", "time-dns-tls",
 ]
 TYPES = ["concept", "howto", "reference", "pitfall", "decode"]
 ARCHES = ["x86_64"]
 ARTIFACTS = [
     "vmcore", "core", "vmlinux", "debuginfo", "kernel-log",
-    "log", "binary", "sosreport", "supportconfig", "source", "build",
+    "log", "live", "binary", "sosreport", "supportconfig", "source", "build",
 ]
 CARD_SECTIONS = ["Summary", "Details", "Commands", "Pitfalls", "Related"]
 CARD_KEYS = [
