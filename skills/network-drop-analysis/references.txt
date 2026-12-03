@@ -1,0 +1,15 @@
+#! title: Network drop analysis
+#! description: Use when packets, connections or interfaces drop: read link, watchdog, martian and conntrack log lines first, then the NIC, softnet, conntrack, rp_filter, retransmit and path MTU counters on the live host; a ring change or a trace needs a human yes.
+#! compatibility: Needs a shell on the target host to read logs and counters and run the cards' tools, and a human yes before a ring size change or a tracing run.
+#! topics: kernel-log, performance, live-system
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+link-state-lines-from-bonding-and-ipv6-core
+netdev-watchdog-tx-queue-timeout
+martian-source-and-reverse-path-drops
+nf-conntrack-table-full-and-tcp-memory-lines
+nic-drops-ip-link-ethtool-statistics-and-ring-size
+softnet-stat-per-cpu-drops-and-time-squeeze
+conntrack-count-max-and-stat-counters-live-read
+rp-filter-values-and-reverse-path-counter-live-read
+tcp-retransmit-counters-and-path-mtu-black-hole-checks
+perf-kfree-skb-tracing-drop-reasons-and-dropwatch
