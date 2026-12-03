@@ -197,3 +197,19 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - (e) the survey decisions D2 to D8 are still open: topic mapping, the thin rp_filter card, the six storage cards, the wdctl card, the index counts.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-03; the open items are left open.
+
+27. E12 gate decisions after the second survey.
+    - Context: the E12B survey (dev/e12b-fact-survey.md) proposed 10 cards for the NFS and HA cluster items; the human answered its decisions on 2026-12-03.
+    - Options: write the cards as surveyed, or hold them; the choices are recorded below.
+    - Recommendation: none in the inputs.
+    - Status: answered 2026-12-03 with these decisions:
+      - the fetch approved for the NFS and cluster items has landed;
+      - ten cards are approved: three NFS cards, seven cluster cards, and the two split cards among them;
+      - topic `ha-cluster` is approved and recorded in ADR 0012;
+      - the ESTALE card and the STONITH card are renamed to `nfs-estale-stale-file-handle-cause-and-client-evidence` and `stonith-fencing-loop-evidence-and-delay-options`;
+      - fence, confirm and acknowledge steps appear only as human-only pitfalls;
+      - sources that disagree are stated both ways;
+      - the NFSv4 grace card goes in `kernel-log`;
+      - log text is decoded from source strings;
+      - the approved sanitised corosync excerpt never arrived;
+      - fetch items still NOT APPROVED stay NOT APPROVED.
