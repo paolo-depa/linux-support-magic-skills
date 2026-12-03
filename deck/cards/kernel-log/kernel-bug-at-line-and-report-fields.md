@@ -28,12 +28,12 @@ A BUG() or BUG_ON() in kernel code makes x86 take an invalid-instruction trap. l
 
 ## Commands
 
+`<LOG>`: a saved kernel log file.
+
 | Family | Command | Verified |
 | - | - | - |
 | all | `grep -n -i -F -B 1 -A 12 "kernel bug at" <LOG>` | man |
 | all | `journalctl -k -g "kernel BUG at"` | unverified |
-
-`<LOG>`: a saved kernel log file.
 
 ## Pitfalls
 - An `invalid opcode` oops with no `kernel BUG at` line is not proof of BUG(): lib/bug.c prints nothing when the address has no bug-table entry.

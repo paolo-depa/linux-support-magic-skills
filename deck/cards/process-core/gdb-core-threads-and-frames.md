@@ -23,8 +23,8 @@ A multithreaded core holds one register set per thread, and only one thread took
 - Quoted output: one host, gdb 17.2, a two-thread test; `<BIN>` is the executable and `<CORE>` the core file.
 - `info threads` prints a row per thread with `Id` (gdb's number), `Target Id` (shows `LWP <TID>`, the kernel thread id) and the stopped frame; `*` marks the current thread.
 - The `Id` is not the LWP: on the test the faulting thread was thread 2 while the program ran and Id 1 in the core.
+- `<N>` is a thread ID in `thread <N>`, which selects that thread, and a frame level in `frame <N>` (`0` is innermost).
 - `thread apply all bt` prints every thread under a `Thread <N> (...)` header that repeats its LWP.
-- `thread <N>` selects a thread and `frame <N>` a frame inside it, `0` being the innermost.
 - `info frame` prints the level, `rip`, saved `rip`, and where arguments and locals sit.
 - `bt full` (or `bt -full`) adds each frame's locals.
 - if `frame <N>` answers `No frame at level <N>.` -> the stack is shorter; `bt` shows its depth. gdb's help says the backtrace ends at `main` unless `set backtrace past-main on`; with that set the test showed `__libc_start_call_main` after `main`.
@@ -42,7 +42,7 @@ A multithreaded core holds one register set per thread, and only one thread took
 | all | `gdb -batch -ex 'thread apply all bt' <BIN> <CORE>` | unverified |
 
 ## Pitfalls
-- With a library not found, gdb 17.2 showed `??` frames, ending in one test with `Backtrace stopped: frame did not save the PC` and in another with odd addresses and `0x0`. Load the libraries first.
+- With a library not found, gdb 17.2 showed `??` frames, ending in one test with `Backtrace stopped: frame did not save the PC` and in another with odd addresses and `0x0`.
 
 ## Related
 - gdb-open-a-core-and-read-the-crash-frame: the opening lines and the innermost frame

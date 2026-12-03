@@ -30,12 +30,12 @@ An unhandled general protection fault in x86_64 kernel code prints as `general p
 
 ## Commands
 
+`<LOG>`: a saved kernel log file.
+
 | Family | Command | Verified |
 | - | - | - |
 | all | `grep -n -F -A 3 "general protection fault" <LOG>` | man |
 | all | `journalctl -k -g "general protection fault"` | unverified |
-
-`<LOG>`: a saved kernel log file.
 
 ## Pitfalls
 - v4.18 (RHEL 8 base) prints only plain `general protection fault`; the other three wordings exist from v5.14 (first release between: not checked).

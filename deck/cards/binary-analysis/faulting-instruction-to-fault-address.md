@@ -30,13 +30,13 @@ In a SIGSEGV core, the instruction at `$pc` in frame 0 and the registers give th
 
 ## Commands
 
+`<BIN>` is the executable, `<CORE>` its core, `<REG>` a register in the operand. Never run a customer's crashed program.
+
 | Family | Command | Verified |
 | - | - | - |
 | all | `gdb --batch --nx -ex 'x/i $pc' -ex 'info registers <REG>' <BIN> <CORE>` | unverified |
 | all | `gdb --batch --nx -ex 'p $_siginfo.si_code' -ex 'p $_siginfo._sifields._sigfault.si_addr' <BIN> <CORE>` | unverified |
 | all | `gdb --batch --nx -ex 'set disassembly-flavor intel' -ex 'x/i $pc' <BIN> <CORE>` | unverified |
-
-`<BIN>` is the executable, `<CORE>` its core, `<REG>` a register in the operand. Never run a customer's crashed program.
 
 ## Pitfalls
 - `frame 1` showed `$pc` after the call: use frame 0.

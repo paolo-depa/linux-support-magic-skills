@@ -30,13 +30,13 @@ A system call uses other registers than a function call. In a core just after a 
 
 ## Commands
 
+`<BIN>` is the executable, `<CORE>` its core, `<NUMBER>` a call number, `<NAME>` its name; header path per family: not checked.
+
 | Family | Command | Verified |
 | - | - | - |
 | all | `gdb --batch --nx -ex 'info registers rax orig_rax rdi rsi rdx r10 r8 r9' -ex 'x/2i $pc-2' <BIN> <CORE>` | unverified |
 | all | `gdb --batch --nx -ex 'catch syscall <NUMBER>' <BIN>` | unverified |
 | all | `grep -w '__NR_<NAME>' /usr/include/asm/unistd_64.h` | unverified |
-
-`<BIN>` is the executable, `<CORE>` its core, `<NUMBER>` a call number, `<NAME>` a name; header path per family: not checked.
 
 ## Pitfalls
 - With no program loaded, gdb 17.2 answered `catch syscall write` with number 4 and 202 with `getegid32`: the i386 table. Load the executable first.

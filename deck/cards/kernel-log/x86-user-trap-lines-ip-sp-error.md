@@ -28,12 +28,12 @@ A user-mode x86 exception other than a page fault makes traps.c log one line and
 
 ## Commands
 
+`<LOG>`: a saved kernel log file.
+
 | Family | Command | Verified |
 | - | - | - |
 | all | `grep -n -E "ip:[0-9a-f]+ sp:[0-9a-f]+ error:[0-9a-f]+" <LOG>` | man |
 | all | `journalctl -k -g "ip:.* sp:.* error:"` | unverified |
-
-`<LOG>`: a saved kernel log file.
 
 ## Pitfalls
 - v4.18 (RHEL 8 base) prints `general protection ip:...` without `fault`; v5.14 and later print `general protection fault ip:...`. `trap <NAME> ip:` is the same at all seven tags.

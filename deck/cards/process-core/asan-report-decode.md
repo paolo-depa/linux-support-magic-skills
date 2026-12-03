@@ -30,9 +30,9 @@ AddressSanitizer is compiled into the program and checks each memory access; a r
 
 ## Commands
 
-CONFIRM WITH HUMAN: this builds and runs `<SRC>` with its own side effects; never a customer binary on a production host.
-
 `<SRC>` is the reproducer source, `<BIN>` the executable.
+
+CONFIRM WITH HUMAN: this builds and runs `<SRC>` with its own side effects; never a customer binary on a production host.
 
 | Family | Command | Verified |
 | - | - | - |

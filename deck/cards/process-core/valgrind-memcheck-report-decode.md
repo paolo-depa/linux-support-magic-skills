@@ -30,9 +30,9 @@ Memcheck runs a program under its own allocator and reports each bad access, bad
 
 ## Commands
 
-CONFIRM WITH HUMAN: this runs `<BIN>` with its own inputs and side effects; never a customer binary on a production host.
-
 `<BIN>` is the executable built with debug info.
+
+CONFIRM WITH HUMAN: this runs `<BIN>` with its own inputs and side effects; never a customer binary on a production host.
 
 | Family | Command | Verified |
 | - | - | - |

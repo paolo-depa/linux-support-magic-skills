@@ -22,8 +22,8 @@ Each journal entry carries a kernel boot id and a monotonic timestamp that toget
 ## Details
 - Each entry stores `_BOOT_ID=` (128-bit hex), `__MONOTONIC_TIMESTAMP=` (CLOCK_MONOTONIC) and `__REALTIME_TIMESTAMP=` (CLOCK_REALTIME); the monotonic value addresses an entry only with the boot id (systemd.journal-fields(7)). A wall-clock step can send the realtime value backwards within a boot, the monotonic one never (not run).
 - `--list-boots` prints each boot's offset, id, and first and last message time.
-- `-b <BOOT_ID>` selects it; `-b -1` the one before the newest; `-b` alone the newest (on a copied journal it looks for this host's boot); positive offsets count from the journal's start, the rest from its end (journalctl(1)).
-- `-m` interleaves all available journals, remote ones too; `--file=<GLOB>` reads the matching journal files (journalctl(1)).
+- `<BOOT_ID>` is an id from `--list-boots`; `-b <BOOT_ID>` selects it; `-b -1` the one before the newest; `-b` alone the newest (on a copied journal it looks for this host's boot); positive offsets count from the journal's start, the rest from its end (journalctl(1)).
+- `-m` interleaves all available journals, remote ones too; `<GLOB>` is a file glob and `--file=<GLOB>` reads the matching journal files (journalctl(1)).
 - `-o short-monotonic` prints the monotonic value instead of wall time; it restarts each boot. With the default output, `--utc` prints every journal's wall times in UTC so zones line up (journalctl(1)).
 
 ## Commands
@@ -37,7 +37,7 @@ Each journal entry carries a kernel boot id and a monotonic timestamp that toget
 
 ## Pitfalls
 - `-b -1` counts from the journal's end and names a different boot after another reboot; match by id.
-- Plain text logs have no journal fields; infer a reboot there, for example from the kernel's startup lines.
+- Plain text logs have no journal fields; infer a reboot there.
 
 ## Related
 - log-journalctl-previous-boot-and-saved-journal: reading one boot

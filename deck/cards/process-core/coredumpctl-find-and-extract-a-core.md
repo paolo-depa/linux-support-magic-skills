@@ -22,8 +22,8 @@ Where systemd-coredump handles crashes, `coredumpctl` lists, describes and extra
 ## Details
 - `list` header on systemd 262: TIME PID UID GID SIG COREFILE EXE SIZE.
 - COREFILE: `none` (not stored), `-` (not available), `present`, `journal`, `truncated`, `error` (access), `missing` (file removed: no core to extract).
-- Match by `<PID>` (from `list`), COMM (no slash), EXE (has a slash) or `NAME=value`; no match gives a non-zero exit.
-- `dump` writes the core to stdout or to `-o <FILE>`; `debug` starts gdb by default.
+- Match by `<PID>` from `list`: COMM (no slash), EXE (has a slash) or `NAME=value`; no match gives a non-zero exit.
+- `dump` writes the core to stdout or to `-o <FILE>`: the path; `debug` starts gdb by default.
 - With several matches the man page says `dump` and `debug` take the last, `--help` the first (systemd 262): not settled; use a unique `<PID>`.
 - Default: file under `/var/lib/systemd/coredump/`, compressed, plus a journal entry.
 - `coredump.conf` `[Coredump]`: `Storage=` (none/external/journal), `Compress=` (default yes), size caps `ProcessSizeMax=`, `ExternalSizeMax=`.

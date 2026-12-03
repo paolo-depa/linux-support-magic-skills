@@ -30,13 +30,13 @@ This card records what one compiler did, not what the System V x86-64 ABI docume
 
 ## Commands
 
+`<SRC>` is your own test source, without `.c`, `<ASM>` the output file, `<BIN>` an executable, `<CORE>` its core. Never run a customer's crashed program.
+
 | Family | Command | Verified |
 | - | - | - |
 | all | `gcc -S -O0 -o <ASM> <SRC>.c` | unverified |
 | all | `objdump -d <BIN>` | unverified |
 | all | `gdb --batch --nx -ex "info registers" <BIN> <CORE>` | unverified |
-
-`<SRC>` is your own test source, `<ASM>` the output file, `<BIN>` an executable, `<CORE>` its core. Never run a customer's crashed program.
 
 ## Pitfalls
 - Floating-point and structure arguments, stack alignment: not checked.

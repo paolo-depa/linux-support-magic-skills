@@ -17,12 +17,12 @@ updated: 2026-12-01
 # Last syscalls before a crash in a saved strace trace
 
 ## Summary
-Read a saved trace from its end: the closing line gives the exit status or the signal, and the lines above it are the program's last calls. A new capture writes files and slows the program, so the human agrees first.
+Read a saved trace from its end: the closing line gives the exit status or the signal, and the lines above it are the program's last calls. A new capture writes files and slows the program.
 
 ## Details
-- `<TRACE>` is the saved trace; `<PREFIX>` the capture file name; `<PROG> <ARGS>` the program and arguments.
+- `<TRACE>` is the saved trace; `<PREFIX>` the capture file name; `<PID>` a process ID; `<SUMMARY_FILE>` the file `-o` writes to; `<PROG> <ARGS>` the program and arguments.
 - a killed process ends with `+++ killed by SIGSEGV (core dumped) +++`; a fault in user code is no syscall: its signal line follows the last call.
-- if the last calls include a failed `openat` -> a missing file may be the cause, but normal runs also show failures (one host: `/etc/ld.so.preload`); read the lines around it.
+- if the last calls include a failed `openat` -> a missing file may be the cause, but normal runs also show failures (one host: `/etc/ld.so.preload`).
 - if the signal line carries `si_code=SEGV_MAPERR` -> no mapping for the fault address, which is in `si_addr`.
 - if a closing line is `+++ exited with 0 +++` -> that process ended normally; with `-ff` read every file.
 - `-c` counts calls, time and errors per syscall (aggregate totals under `-f`) and cannot be combined with `-ff`.
