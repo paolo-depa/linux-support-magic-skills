@@ -1,7 +1,7 @@
 ---
 id: package-manager-lock-holder-before-any-delete
 title: Find the package manager lock holder before any delete
-topic: live-system
+topic: packages
 type: howto
 families: [all]
 releases: [all]

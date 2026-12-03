@@ -1,7 +1,7 @@
 ---
 id: rpm-database-check-on-a-copy-before-rebuild
 title: Check an rpm database copy before a rebuild
-topic: live-system
+topic: packages
 type: howto
 families: [rhel, sles, debian]
 releases: [all]

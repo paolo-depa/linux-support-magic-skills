@@ -1,7 +1,7 @@
 #! title: Package and livepatch forensics
 #! description: Use when a package state, RPM database or livepatch state must be explained: find which tool ran the transaction, who holds a lock before any delete, capture solver conflict evidence without installing, check a database copy before a rebuild, and read livepatch state.
 #! compatibility: Needs a shell on the host, read access to the paths a card names, and a human yes before any state-changing step.
-#! topics: system-log, live-system, kernel-log
+#! topics: packages
 #! license: CC-BY-4.0 (text), Apache-2.0 (code)
 package-history-sources-rpm-zypp-dnf-and-dpkg
 package-manager-lock-holder-before-any-delete

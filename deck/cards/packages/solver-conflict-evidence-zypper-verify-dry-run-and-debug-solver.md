@@ -1,7 +1,7 @@
 ---
 id: solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver
 title: Collect solver conflict evidence with zypper dry-run
-topic: live-system
+topic: packages
 type: howto
 families: [rhel, sles, debian]
 releases: [all]

@@ -1,7 +1,7 @@
 ---
 id: glibc-dns-timeouts-resolv-conf-options-and-res-options
 title: glibc DNS timeouts, resolv.conf options and RES_OPTIONS
-topic: live-system
+topic: time-dns-tls
 type: howto
 families: [all]
 releases: [all]

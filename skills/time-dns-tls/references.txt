@@ -1,7 +1,7 @@
 #! title: Time, name resolution and TLS
 #! description: Use when log timestamps drift, a clock jumps, a name resolves in one tool but not another, name lookups pause, or a TLS handshake fails: read the clock against its sources, follow the lookup path and resolver timeouts, then the crypto policy; any clock step or policy change needs a human yes.
 #! compatibility: Needs a shell on the host to read logs and run the cards' tools, and a human yes before any clock step, resolver change or policy change.
-#! topics: system-log, live-system
+#! topics: system-log, time-dns-tls
 #! license: CC-BY-4.0 (text), Apache-2.0 (code)
 log-clock-jumps-and-time-source
 log-dmesg-ctime-drift

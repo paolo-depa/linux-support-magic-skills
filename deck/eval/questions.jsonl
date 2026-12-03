@@ -238,24 +238,24 @@
 {"q": "audit: audit_backlog=65 > audit_backlog_limit=64", "expect": ["kauditd-backlog-full-stall-and-failure-mode"], "k": 3, "topic": "kernel-log", "class": "log"}
 {"q": "why is a user lookup slow when the passwd line has a network source", "expect": ["slow-user-lookup-nss-order-getent-and-pam-leg"], "k": 3, "topic": "system-log", "class": "prose"}
 {"q": "which nsswitch service answers a user name and what does getent exit status mean", "expect": ["slow-user-lookup-nss-order-getent-and-pam-leg"], "k": 3, "topic": "system-log", "class": "prose"}
-{"q": "2026-11-30 10:14:02 install linux-image-amd64:amd64 <none> 6.1.128-1", "expect": ["package-history-sources-rpm-zypp-dnf-and-dpkg"], "k": 3, "topic": "system-log", "class": "log"}
-{"q": "where does zypper keep its install history and which command lists past zypper runs", "expect": ["package-history-sources-rpm-zypp-dnf-and-dpkg"], "k": 3, "topic": "system-log", "class": "prose"}
-{"q": "rpm queries fail with database errors and I want to know whether the db is corrupt without touching the live one", "expect": ["rpm-database-check-on-a-copy-before-rebuild"], "k": 3, "topic": "live-system", "class": "prose"}
-{"q": "rpmdb verifydb low level integrity check and rebuilddb from installed package headers", "expect": ["rpm-database-check-on-a-copy-before-rebuild"], "k": 3, "topic": "live-system", "class": "prose"}
-{"q": "zypper wants to remove packages to fix dependencies, how do I capture the solver's reasoning without changing anything", "expect": ["solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver"], "k": 3, "topic": "live-system", "class": "prose"}
-{"q": "solver refuses to move a package because of vendor change or no-allow-vendor-change", "expect": ["solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver"], "k": 3, "topic": "live-system", "class": "prose"}
-{"q": "a package install refuses to start because something holds a lock, how do I find the process before removing the lock file", "expect": ["package-manager-lock-holder-before-any-delete"], "k": 3, "topic": "live-system", "class": "prose"}
-{"q": "the lock file exists but no process holds it, fuser shows nothing", "expect": ["package-manager-lock-holder-before-any-delete"], "k": 3, "topic": "live-system", "class": "prose"}
-{"q": "is a live patch loaded, sys kernel livepatch directory empty and tainted K bit 15", "expect": ["livepatch-state-sysfs-directory-modules-and-taint"], "k": 3, "topic": "kernel-log", "class": "prose"}
-{"q": "does zypper lifecycle show livepatch state or product support end dates", "expect": ["livepatch-state-sysfs-directory-modules-and-taint"], "k": 3, "topic": "kernel-log", "class": "prose"}
-{"q": "which chronyc sources state symbol means the source is a falseticker", "expect": ["chrony-sources-symbols-makestep-and-rtc-before-stepping"], "k": 3, "topic": "system-log"}
-{"q": "chronyc sources shows a question mark and Reach 0 for my server, is it usable and should I step the clock", "expect": ["chrony-sources-symbols-makestep-and-rtc-before-stepping"], "k": 3, "topic": "system-log", "class": "prose"}
-{"q": "DNS lookups pause about five seconds then answer, how do I check the resolver timeout options", "expect": ["glibc-dns-timeouts-resolv-conf-options-and-res-options"], "k": 3, "topic": "live-system"}
-{"q": "what does single-request-reopen do in resolv.conf and can I test it without editing the file", "expect": ["glibc-dns-timeouts-resolv-conf-options-and-res-options"], "k": 3, "topic": "live-system"}
-{"q": "getent ahosts finds a name but dig returns nothing, which file decides the lookup path", "expect": ["dns-lookup-path-nsswitch-hosts-getent-versus-dig"], "k": 3, "topic": "live-system"}
-{"q": "what order does nsswitch use for the hosts database and does dig read it", "expect": ["dns-lookup-path-nsswitch-hosts-getent-versus-dig"], "k": 3, "topic": "live-system"}
-{"q": "how do I check which crypto policy is applied without changing it", "expect": ["crypto-policy-show-check-and-openssl-handshake-probe"], "k": 3, "topic": "live-system"}
-{"q": "does openssl s_client showcerts prove that the server chain is trusted", "expect": ["crypto-policy-show-check-and-openssl-handshake-probe"], "k": 3, "topic": "live-system"}
+{"q": "2026-11-30 10:14:02 install linux-image-amd64:amd64 <none> 6.1.128-1", "expect": ["package-history-sources-rpm-zypp-dnf-and-dpkg"], "k": 3, "topic": "packages", "class": "log"}
+{"q": "where does zypper keep its install history and which command lists past zypper runs", "expect": ["package-history-sources-rpm-zypp-dnf-and-dpkg"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "rpm queries fail with database errors and I want to know whether the db is corrupt without touching the live one", "expect": ["rpm-database-check-on-a-copy-before-rebuild"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "rpmdb verifydb low level integrity check and rebuilddb from installed package headers", "expect": ["rpm-database-check-on-a-copy-before-rebuild"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "zypper wants to remove packages to fix dependencies, how do I capture the solver's reasoning without changing anything", "expect": ["solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "solver refuses to move a package because of vendor change or no-allow-vendor-change", "expect": ["solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "a package install refuses to start because something holds a lock, how do I find the process before removing the lock file", "expect": ["package-manager-lock-holder-before-any-delete"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "the lock file exists but no process holds it, fuser shows nothing", "expect": ["package-manager-lock-holder-before-any-delete"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "is a live patch loaded, sys kernel livepatch directory empty and tainted K bit 15", "expect": ["livepatch-state-sysfs-directory-modules-and-taint"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "does zypper lifecycle show livepatch state or product support end dates", "expect": ["livepatch-state-sysfs-directory-modules-and-taint"], "k": 3, "topic": "packages", "class": "prose"}
+{"q": "which chronyc sources state symbol means the source is a falseticker", "expect": ["chrony-sources-symbols-makestep-and-rtc-before-stepping"], "k": 3, "topic": "time-dns-tls"}
+{"q": "chronyc sources shows a question mark and Reach 0 for my server, is it usable and should I step the clock", "expect": ["chrony-sources-symbols-makestep-and-rtc-before-stepping"], "k": 3, "topic": "time-dns-tls", "class": "prose"}
+{"q": "DNS lookups pause about five seconds then answer, how do I check the resolver timeout options", "expect": ["glibc-dns-timeouts-resolv-conf-options-and-res-options"], "k": 3, "topic": "time-dns-tls"}
+{"q": "what does single-request-reopen do in resolv.conf and can I test it without editing the file", "expect": ["glibc-dns-timeouts-resolv-conf-options-and-res-options"], "k": 3, "topic": "time-dns-tls"}
+{"q": "getent ahosts finds a name but dig returns nothing, which file decides the lookup path", "expect": ["dns-lookup-path-nsswitch-hosts-getent-versus-dig"], "k": 3, "topic": "time-dns-tls"}
+{"q": "what order does nsswitch use for the hosts database and does dig read it", "expect": ["dns-lookup-path-nsswitch-hosts-getent-versus-dig"], "k": 3, "topic": "time-dns-tls"}
+{"q": "how do I check which crypto policy is applied without changing it", "expect": ["crypto-policy-show-check-and-openssl-handshake-probe"], "k": 3, "topic": "time-dns-tls"}
+{"q": "does openssl s_client showcerts prove that the server chain is trusted", "expect": ["crypto-policy-show-check-and-openssl-handshake-probe"], "k": 3, "topic": "time-dns-tls"}
 {"q": "what facts about the kernel and modules should I write down before opening a vendor support case", "expect": ["support-state-facts-to-record-before-escalation"], "k": 3, "topic": "support-bundles"}
 {"q": "is a tainted kernel with a third party module a support problem, what do I record", "expect": ["support-state-facts-to-record-before-escalation"], "k": 3, "topic": "support-bundles"}
 {"q": "how do I check a sosreport archive is not corrupt and record its sha256 before sending it", "expect": ["evidence-archive-check-size-and-checksum-before-upload"], "k": 3, "topic": "support-bundles"}

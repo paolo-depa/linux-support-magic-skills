@@ -1,7 +1,7 @@
 ---
 id: package-history-sources-rpm-zypp-dnf-and-dpkg
 title: Package install history sources for rpm zypp dnf dpkg
-topic: system-log
+topic: packages
 type: howto
 families: [rhel, sles, debian]
 releases: [all]

@@ -1,7 +1,7 @@
 ---
 id: chrony-sources-symbols-makestep-and-rtc-before-stepping
 title: chronyc sources symbols before stepping the clock
-topic: system-log
+topic: time-dns-tls
 type: howto
 families: [all]
 releases: [all]
