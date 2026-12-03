@@ -1,0 +1,10 @@
+#! title: NFS mount and timeout analysis
+#! description: Use when an NFS mount hangs or fails, an NFS task sits in D state, a client shows NFS retransmissions or server not responding, options differ from mount time, or a boot-time NFS entry stalls: read the options in effect, then client counters and sockets, then the timeout behaviour.
+#! compatibility: Needs a shell on the host to read the mount and /proc state and run the cards' tools, and a human yes before RPC debug flags, an fstab edit or a daemon-reload.
+#! topics: kernel-log, live-system, system-log
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+nfs-hang-d-state-and-killable-waits
+nfs-client-evidence-nfsstat-ss-and-rpcdebug
+nfs-timeo-retrans-soft-and-softreval-behaviour
+nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect
+nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering
