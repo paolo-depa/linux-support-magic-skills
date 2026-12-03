@@ -15,6 +15,7 @@ path, no cost); 2 usage or spec error.
 """
 
 import argparse
+import fnmatch
 import re
 import sys
 from dataclasses import dataclass, field
@@ -26,12 +27,16 @@ TOP_KEYS = ("batch", "protected-file", "pre-staged")
 ENTRY_TYPES = ("verdict", "task", "questions", "generated")
 ENTRY_KEYS = {
     "verdict": {"text", "title", "intro", "cost", "lane", "audit-lane",
-                "audit-heading", "audit-sentence"},
-    "task": {"text", "title", "intro", "cost", "card", "lane"},
+                "audit-heading", "audit-sentence", "path"},
+    "task": {"text", "title", "intro", "cost", "card", "lane", "path"},
     "questions": {"text"},
     "generated": {"text"},
 }
 SINGLE_KEYS = {"text", "title", "intro", "cost", "audit-heading", "audit-sentence"}
+GLOB_CHARS = ("*", "?", "[", "]")
+SKILL_REFERENCE = re.compile(r"^skills/[^/]+/references/")
+DRIVE_PATH = re.compile(r"^[A-Za-z]:[/\\]")
+DEBUG_GLOBS = ("vmcore*", "vmlinux*", "core", "core.*", "*.debug")
 SUBJECT_MAX = 100
 QUESTIONS_PATH = "deck/eval/questions.jsonl"
 AUDIT_PATH = "dev/AUDIT.md"
@@ -69,6 +74,7 @@ class Entry:
     audit_lanes: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     card_paths: list = field(default_factory=list)
+    paths: list = field(default_factory=list)
 
 
 @dataclass
@@ -103,6 +109,24 @@ def split_pair(value, path, number, key):
     if len(parts) != 2 or not parts[1].strip():
         raise SpecError(f"{path}:{number}: `{key}` reads `<id> <file>`")
     return parts[0], parts[1].strip()
+
+
+def check_path_form(value, path, number):
+    """A `path` value must be a plain repository-relative POSIX file path."""
+    if not value:
+        raise SpecError(f"{path}:{number}: `path` needs a value")
+    if value.startswith(("/", "~")) or DRIVE_PATH.match(value):
+        raise SpecError(f"{path}:{number}: `path` must be repository-relative: {value}")
+    if value.endswith("/"):
+        raise SpecError(f"{path}:{number}: `path` must name a file: {value}")
+    if any(char in value for char in GLOB_CHARS):
+        raise SpecError(f"{path}:{number}: `path` must not hold a glob: {value}")
+    parts = value.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise SpecError(
+            f"{path}:{number}: `path` must not hold `.`, `..` or an empty part: {value}")
+    if parts[0] == ".git":
+        raise SpecError(f"{path}:{number}: `path` must not lie inside `.git/`: {value}")
 
 
 def parse_spec(path):
@@ -161,6 +185,9 @@ def parse_spec(path):
             if not value:
                 raise SpecError(f"{path}:{number}: `card` needs an id")
             current.cards.append(value)
+        elif key == "path":
+            check_path_form(value, path, number)
+            current.paths.append(value)
         elif key == "text":
             current.text = value
         elif key == "title":
@@ -229,6 +256,38 @@ def resolve_cards(spec, root):
         if len(set(entry.cards)) != len(entry.cards):
             raise Refusal(f"`card`: {entry.id}: a card id is repeated in the task")
         entry.card_paths = [resolve_card(root, card) for card in entry.cards]
+
+
+def forbidden_path(value):
+    """Why a `path` must not be listed by hand, or None."""
+    if value == "deck/index.jsonl":
+        return "the index is generated; use a `generated` entry"
+    if value.startswith("deck/cards/"):
+        return "cards go through `card`"
+    if value.startswith("dist/"):
+        return "dist/ is generated"
+    if SKILL_REFERENCE.match(value):
+        return "skill references are generated; use a `generated` entry"
+    return None
+
+
+def check_paths(spec, root):
+    for entry in spec.entries:
+        for value in entry.paths:
+            reason = forbidden_path(value)
+            if reason:
+                raise Refusal(f"`path`: {value}: {reason}")
+            parts = value.split("/")
+            if any(fnmatch.fnmatchcase(parts[-1], glob) for glob in DEBUG_GLOBS):
+                raise Refusal(f"`path`: {value}: a debug artifact name is refused")
+            current = root
+            for part in parts:
+                current = current / part
+                if current.is_symlink():
+                    raise Refusal(f"`path`: {value}: a symlink is refused")
+            if not (root / value).is_file():
+                raise Refusal(
+                    f"`path`: {entry.id}: {value} is missing or not a regular file")
 
 
 def resolve_card(root, card_id):
@@ -356,6 +415,8 @@ def build(spec, root):
             if entry.audit_lanes:
                 add_path(AUDIT_PATH, entry)
             add_path(f"dev/logs/{entry.id}.md", entry)
+            for extra in entry.paths:
+                add_path(extra, entry)
             lines.append(f"log: dev/logs/{entry.id}.md")
             lines.append("merge-logs")
             lines.append(f"log-title: {title}")
@@ -374,6 +435,8 @@ def build(spec, root):
             for path in entry.card_paths:
                 add_path(path, entry)
             add_path(f"dev/logs/{entry.id}.md", entry)
+            for extra in entry.paths:
+                add_path(extra, entry)
             lines.append(f"log: dev/logs/{entry.id}.md")
             if entry.cards:
                 if verdict is None:
@@ -427,6 +490,7 @@ def main(argv=None):
         target = check_out(root, args.out) if args.out is not None else None
         spec = parse_spec(args.spec)
         resolve_cards(spec, root)
+        check_paths(spec, root)
         check_lanes(spec, root)
         check_inputs(spec, root)
         text = build(spec, root)

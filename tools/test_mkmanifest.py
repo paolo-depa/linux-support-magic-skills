@@ -400,6 +400,192 @@ class MkManifestTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(self.files_of(self.root), before)
 
+    # -- path keys --------------------------------------------------------
+
+    def test_task_path_keys_order_and_position(self):
+        self.card("vmcore", "pc")
+        self.write(self.root / "dev/notes/one.md", "one\n")
+        self.write(self.root / "dev/notes/two.md", "two\n")
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        lane = self.lane(self.base / "p" / "R1.md", "in=1 out=2")
+        spec = (
+            "batch: B\n"
+            "verdict: V\n"
+            "text: v\n"
+            f"lane: R1 {lane}\n"
+            "task: T1\n"
+            "text: x\n"
+            "card: pc\n"
+            "path: dev/notes/one.md\n"
+            "path: dev/notes/two.md\n")
+        proc = self.run_tool(spec, name="taskpaths.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        lines = proc.stdout.splitlines()
+        start = lines.index("path: deck/cards/vmcore/pc.md")
+        self.assertEqual(lines[start:start + 5], [
+            "path: deck/cards/vmcore/pc.md",
+            "path: dev/logs/T1.md",
+            "path: dev/notes/one.md",
+            "path: dev/notes/two.md",
+            "log: dev/logs/T1.md",
+        ])
+
+    def test_verdict_path_key_position(self):
+        self.write(self.root / "dev/notes/v.md", "v\n")
+        lane = self.lane(self.base / "v" / "R1.md", "in=1 out=2")
+        spec = ("batch: B\nverdict: V\ntext: v\n"
+                "path: dev/notes/v.md\n"
+                f"lane: R1 {lane}\n")
+        proc = self.run_tool(spec, name="verdictpath.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        lines = proc.stdout.splitlines()
+        start = lines.index("path: dev/logs/V.md")
+        self.assertEqual(lines[start:start + 3], [
+            "path: dev/logs/V.md",
+            "path: dev/notes/v.md",
+            "log: dev/logs/V.md",
+        ])
+
+    def test_path_keys_round_trip_with_taskcommit(self):
+        self.card("vmcore", "pc")
+        self.write(self.root / "deck/eval/questions.jsonl", "{}\n")
+        self.init_repo()
+        # the extra files are new work, so taskcommit must stage them
+        self.write(self.root / "dev/notes/task-extra.md", "t\n")
+        self.write(self.root / "dev/notes/verdict-extra.md", "v\n")
+
+        verdict_lane = self.lane(self.root / "dev/lanes/R1.md", "in=100 out=20")
+        task_lane = self.lane(self.root / "dev/lanes/W1.md", "in=200 out=30")
+        with (self.root / "deck/eval/questions.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write('{"q": "x"}\n')
+        spec = (
+            "batch: E10\n"
+            "verdict: T072\n"
+            "text: review {n} cards\n"
+            "path: dev/notes/verdict-extra.md\n"
+            f"lane: R1 {verdict_lane}\n"
+            "task: T101\n"
+            "text: cards ({n})\n"
+            "card: pc\n"
+            "path: dev/notes/task-extra.md\n"
+            f"lane: W1 {task_lane}\n"
+            "questions: T072Q\n"
+            "text: questions\n"
+            "generated: T072G\n"
+            "text: regenerate\n")
+        built = self.run_tool(spec, name="roundtrip-paths.txt")
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        self.assertIn("path: dev/notes/verdict-extra.md", built.stdout)
+        self.assertIn("path: dev/notes/task-extra.md", built.stdout)
+        manifest = self.base / "roundtrip-paths-manifest.txt"
+        self.write(manifest, built.stdout)
+
+        before = self.files_of(self.root)
+        proc = subprocess.run(
+            [sys.executable, "-B", "tools/taskcommit", str(manifest),
+             "--root", str(self.root), "--input-root", str(self.base)],
+            cwd=str(self.root), capture_output=True, text=True,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertNotEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("check (dry run)", proc.stdout)
+        self.assertEqual(self.files_of(self.root), before)
+        # taskcommit owns the extra files: each shows up in the right entry
+        staged = [line for line in proc.stdout.splitlines()
+                  if line.startswith("would stage:")]
+        self.assertTrue(any("dev/notes/verdict-extra.md" in line for line in staged),
+                        proc.stdout)
+        self.assertTrue(any("dev/notes/task-extra.md" in line for line in staged),
+                        proc.stdout)
+
+    def test_path_refusals_exit_1(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        self.write(self.root / "dev/logs/T2.md", log_text("T2"))
+        self.write(self.root / "dev/notes/ok.md", "x\n")
+        base = "batch: B\ntask: T1\ntext: x\n"
+
+        proc = self.run_tool(base + "path: dev/notes/missing.md\n", name="p-missing.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("`path`", proc.stderr)
+        self.assertIn("missing.md", proc.stderr)
+
+        proc = self.run_tool(base + "path: dev/notes/ok.md\npath: dev/notes/ok.md\n",
+                             name="p-repeat.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("used by", proc.stderr)
+
+        proc = self.run_tool("batch: B\ntask: T1\ntext: x\npath: dev/notes/ok.md\n"
+                             "task: T2\ntext: y\npath: dev/notes/ok.md\n",
+                             name="p-two-entries.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("used by", proc.stderr)
+
+        forbidden = {
+            "p-cards.txt": ("deck/cards/vmcore/pc.md", "go through `card`"),
+            "p-index.txt": ("deck/index.jsonl", "generated"),
+            "p-dist.txt": ("dist/bundle.txt", "generated"),
+            "p-refs.txt": ("skills/s1/references/c1.md", "generated"),
+        }
+        for name, (value, needle) in forbidden.items():
+            with self.subTest(value=value):
+                proc = self.run_tool(base + f"path: {value}\n", name=name)
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("`path`", proc.stderr)
+                self.assertIn(needle, proc.stderr)
+
+    def test_path_cannot_escape_or_name_taskcommit_refusals(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        outside = self.base / "outside"
+        self.write(outside / "secret.txt", "s\n")
+        (self.root / "dev/notes").mkdir(parents=True, exist_ok=True)
+        os.symlink(outside / "secret.txt", self.root / "dev/notes/link.md")
+        os.symlink(outside, self.root / "dev/linkdir")
+        self.write(self.root / "dev/notes/vmcore-1", "d\n")
+        self.write(self.root / "dev/notes/core", "d\n")
+        self.write(self.root / "dev/notes/x.debug", "d\n")
+        base = "batch: B\ntask: T1\ntext: x\n"
+        cases = {
+            "p-link-file.txt": ("dev/notes/link.md", "symlink"),
+            "p-link-dir.txt": ("dev/linkdir/secret.txt", "symlink"),
+            "p-debug-vmcore.txt": ("dev/notes/vmcore-1", "debug artifact"),
+            "p-debug-core.txt": ("dev/notes/core", "debug artifact"),
+            "p-debug-suffix.txt": ("dev/notes/x.debug", "debug artifact"),
+        }
+        for name, (value, needle) in cases.items():
+            with self.subTest(value=value):
+                proc = self.run_tool(base + f"path: {value}\n", name=name)
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("`path`", proc.stderr)
+                self.assertIn(needle, proc.stderr)
+
+    def test_path_spec_errors_exit_2(self):
+        cases = {
+            "path-absolute": "batch: B\ntask: T1\ntext: x\npath: /etc/hosts\n",
+            "path-dotdot": "batch: B\ntask: T1\ntext: x\npath: dev/../x.md\n",
+            "path-dot": "batch: B\ntask: T1\ntext: x\npath: dev/./notes/ok.md\n",
+            "path-dot-lead": "batch: B\ntask: T1\ntext: x\npath: ./dev/notes/ok.md\n",
+            "path-tilde": "batch: B\ntask: T1\ntext: x\npath: ~/ok.md\n",
+            "path-git": "batch: B\ntask: T1\ntext: x\npath: .git/config\n",
+            "path-glob": "batch: B\ntask: T1\ntext: x\npath: dev/*.md\n",
+            "path-trailing": "batch: B\ntask: T1\ntext: x\npath: dev/notes/\n",
+            "path-empty": "batch: B\ntask: T1\ntext: x\npath:\n",
+            "path-in-questions": ("batch: B\nquestions: Q\ntext: q\n"
+                                  "path: dev/notes/ok.md\n"),
+            "path-in-generated": ("batch: B\ngenerated: G\ntext: g\n"
+                                  "path: dev/notes/ok.md\n"),
+        }
+        for label, spec in cases.items():
+            with self.subTest(case=label):
+                proc = self.run_tool(spec, name=f"{label}.txt")
+                self.assertEqual(proc.returncode, 2, label + proc.stdout + proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+
+    def test_golden_example_stays_byte_identical(self):
+        spec, expected = self.example_spec()
+        proc = self.run_tool(spec)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(proc.stdout, expected)
+        self.assertEqual(proc.stdout.count("path: "), 6)
+
 
 if __name__ == "__main__":
     unittest.main()

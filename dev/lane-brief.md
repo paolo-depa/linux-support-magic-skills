@@ -402,8 +402,8 @@ The same line grammar as a manifest: `key: value`, split at the first colon, val
 
 | Entry | Keys |
 | - | - |
-| `verdict: <id>` | `text` (required), `lane: <id> <file>` (repeat, at least one), `audit-lane: <id> <file>` (repeat), `title`, `intro`, `cost`, `audit-heading`, `audit-sentence` |
-| `task: <id>` | `text` (required), `card: <card id>` (repeat), `lane: <id> <file>` (repeat), `title`, `intro`, `cost` |
+| `verdict: <id>` | `text` (required), `lane: <id> <file>` (repeat, at least one), `audit-lane: <id> <file>` (repeat), `path: <file>` (repeat), `title`, `intro`, `cost`, `audit-heading`, `audit-sentence` |
+| `task: <id>` | `text` (required), `card: <card id>` (repeat), `lane: <id> <file>` (repeat), `path: <file>` (repeat), `title`, `intro`, `cost` |
 | `questions: <id>` | `text` (required) |
 | `generated: <id>` | `text` (required) |
 
@@ -412,6 +412,7 @@ Rules:
 - Card path: the tool finds `deck/cards/*/<card id>.md` (one match; none is a refusal, two a refusal), reads the card's own front matter `topic` with the repo's reader (`lib.split_front_matter`, `lib.parse_yaml_subset`), refuses when the folder name and the topic differ, and emits `deck/cards/<topic>/<card id>.md`.
 - Verdict entry: paths `dev/AUDIT.md` (only when it has `audit-lane`) and `dev/logs/<id>.md`; `log` is that log; `merge-logs` from its lanes; `merge-audit` from its audit lanes. Defaults: `title` is `<id> <text>`; `intro` is `Lanes: <lane ids>.`; `audit-heading` is the title; `audit-sentence` is `Rows per lane, one table per card.`; the status is always `STATUS: DONE`; `cost` is the value of the cost line, and by default the sum of the lane files' `cost: in=<n> out=<n>` lines written as `cost: in=<sum> out=<sum> (sum of the lane estimates)` (no sum possible and no `cost` key: refusal).
 - Task entry: paths are the cards, then `dev/logs/<id>.md`; `log` is that log. With `lane` keys the log is merged from the lane files (same defaults); without, the log must already exist. A task entry with cards gets `verdict-log: dev/logs/<verdict id>.md` (the verdict entry's log); with cards and no verdict entry, a refusal.
+- Path key: `path` is optional and repeatable on `verdict` and `task` entries; its value is a repository-relative POSIX path of an existing regular file (a leading slash or `~`, a drive prefix, a `.` or `..` or empty component, a first component `.git`, a glob character, a trailing slash or an empty value is a spec error, exit 2). Its lines come after the entry's card paths (or the verdict's `dev/AUDIT.md` and log) and before `log:`, in spec order. A missing file is a refusal naming the key, as is a symlink (the file or a folder on the way), a debug artifact name (`vmcore*`, `vmlinux*`, `core`, `core.*`, `*.debug`), a path listed twice or by two entries; `deck/cards/`, `deck/index.jsonl`, `dist/` and `skills/<name>/references/` are refused because cards and generated files go through their own entry.
 - Questions entry: path `deck/eval/questions.jsonl` (must exist), no log. Generated entry: `generated`, no path, last.
 - Refusals (exit 1), each naming the key: a missing lane file, audit lane file, card, questions file or existing task log; a path used by two entries; a card id repeated in one task. Lane files outside the repository are fine (read only), as in taskcommit.
 - The tool reads the lane files only for the cost sum and the existence check; it does not judge STATUS or tables (taskcommit does).
