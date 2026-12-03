@@ -1,0 +1,558 @@
+#!/usr/bin/env python3
+"""Fetch the approved sources named in a fetch manifest.
+
+A manifest `dev/fetch/<NAME>.txt` holds one row per source item, marked `yes`
+or `no` by a human. This tool fetches only the `yes` rows of the groups named
+on the command line, and only when started with `--fetch`. Without `--fetch`
+it is a dry run: it prints what it would do and touches no file and no network.
+
+Usage:
+  tools/fetch-sources NAME --group G [--group G ...] [--item N ...] [--fetch]
+                      [--force] [--timeout SEC] [--retries N] [--delay SEC]
+                      [--max-bytes N] [--index FILE] [--allow-file-urls] [--repo DIR]
+
+Standard library only. The tests use `file://` URLs (with `--allow-file-urls`)
+and a recording opener; they never reach the internet.
+"""
+
+import argparse
+import hashlib
+import http.client
+import math
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # a dry run must touch no file, not even a .pyc
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+USER_AGENT = "fetch-sources/1"
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+GROUP_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+ITEM_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+DEFAULT_MAX_BYTES = 8388608
+DEFAULT_TIMEOUT = 30
+DEFAULT_RETRIES = 3
+DEFAULT_DELAY = 2
+WAIT_CAP = 60
+
+class HttpsOnlyRedirect(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only when it leads to https (design section 4, step 5)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlparse(newurl).scheme != "https":
+            raise urllib.error.HTTPError(
+                req.full_url, code,
+                f"redirect to a disallowed scheme: {newurl}", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def make_opener():
+    """An opener for https (and file: when a row names one) only.
+
+    No http, ftp or data handler, no cookie handler and no password manager, so
+    nothing but https can be reached and no credential is ever sent.
+    """
+    opener = urllib.request.OpenerDirector()
+    for handler in (urllib.request.ProxyHandler(), urllib.request.HTTPSHandler(),
+                    urllib.request.FileHandler(),
+                    urllib.request.HTTPDefaultErrorHandler(), HttpsOnlyRedirect(),
+                    urllib.request.HTTPErrorProcessor(),
+                    urllib.request.UnknownHandler()):
+        opener.add_handler(handler)
+    return opener
+
+
+# Module-level so a test can swap the opener and the sleeper.
+opener = make_opener()
+
+
+def sleep(seconds):
+    time.sleep(seconds)
+
+
+class FormatError(Exception):
+    """A manifest or usage fault: exit 2."""
+
+
+class Refusal(Exception):
+    """A refusal before any network use: exit 1."""
+
+
+class Row:
+    def __init__(self, number, group, item, url, dest, approved):
+        self.number = number
+        self.group = group
+        self.item = item
+        self.url = url
+        self.dest = dest
+        self.approved = approved
+
+    @property
+    def label(self):
+        return f"{self.group}/{self.item}"
+
+
+def parse_manifest(path):
+    """Parse the manifest; raise FormatError on a missing file or a bad line."""
+    if not path.is_file():
+        raise FormatError(f"{path}: manifest not found")
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise FormatError(f"{path}: not UTF-8: {exc}")
+    rows = []
+    for number, raw in enumerate(text.split("\n"), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        cells = [cell.strip() for cell in line.split("|")]
+        if len(cells) != 5:
+            raise FormatError(
+                f"{path}:{number}: expected 5 fields separated by |, got {len(cells)}")
+        group, item, url, dest, approved = cells
+        if not GROUP_RE.match(group):
+            raise FormatError(f"{path}:{number}: bad group {group!r}")
+        if not ITEM_RE.match(item):
+            raise FormatError(f"{path}:{number}: bad item {item!r}")
+        if approved not in ("yes", "no"):
+            raise FormatError(
+                f"{path}:{number}: approved must be yes or no, got {approved!r}")
+        rows.append(Row(number, group, item, url, dest, approved))
+    return rows
+
+
+def check_scheme(row, allow_file_urls, manifest):
+    """Format and scheme checks that do not need the repository layout."""
+    if " " in row.url or "\t" in row.url:
+        raise FormatError(f"{manifest}:{row.number}: url contains a blank")
+    if row.url == "-":
+        if row.approved != "no" or row.dest != "-":
+            raise FormatError(
+                f"{manifest}:{row.number}: '-' url needs approved no and destination '-'")
+        return
+    if row.dest == "-":
+        raise FormatError(
+            f"{manifest}:{row.number}: '-' destination needs a '-' url")
+    parsed = urllib.parse.urlparse(row.url)
+    scheme = parsed.scheme
+    if parsed.username is not None or parsed.password is not None:
+        raise Refusal(f"line {row.number}: a user name or password in the url is "
+                      "not allowed (no credentials)")
+    allowed = {"https"} | ({"file"} if allow_file_urls else set())
+    if scheme not in allowed:
+        raise Refusal(
+            f"line {row.number}: scheme {scheme or '(none)'} not allowed for {row.url}")
+
+
+def resolve_destination(raw, repo, roots):
+    """Return the absolute destination, or raise Refusal when it is unsafe."""
+    path = Path(raw)
+    if ".." in path.parts:
+        raise Refusal(f"destination {raw} has '..'")
+    absolute = path if path.is_absolute() else repo / path
+    chosen = None
+    for root in roots:
+        try:
+            relative = absolute.relative_to(root)
+        except ValueError:
+            continue
+        if relative == Path("."):
+            raise Refusal(f"destination {raw} is a folder, not a file")
+        chosen = (root, relative)
+        break
+    if chosen is None:
+        raise Refusal(
+            f"destination {raw} is outside dev/cache/ and /tmp/opencode/")
+    root, relative = chosen
+    if repo in absolute.parents and roots[0] not in absolute.parents:
+        # A repository that itself lies under /tmp/opencode must not open deck/,
+        # tools/, skills/ or the rest of dev/ to a write.
+        raise Refusal(f"destination {raw} is inside the repository but outside "
+                      "dev/cache/")
+    anchor = repo if repo in root.parents else root.parent
+    current = anchor
+    for part in root.relative_to(anchor).parts:    # dev, dev/cache, /tmp/opencode
+        current = current / part
+        if current.is_symlink():
+            raise Refusal(f"destination {raw} goes through a symlink ({current})")
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise Refusal(f"destination {raw} goes through a symlink ({current})")
+        if not current.exists():
+            break
+    if absolute.exists() and not absolute.is_file():
+        raise Refusal(f"destination {raw} exists and is not a regular file")
+    return absolute
+
+
+def display(path, repo):
+    """Repository-relative path when inside the repo, else absolute."""
+    try:
+        return path.relative_to(repo).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def attempt(url, timeout, max_bytes):
+    """One request. Return a dict with status, final, body, error."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        response = opener.open(request, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        try:
+            exc.close()
+        except Exception:
+            pass
+        if 300 <= exc.code <= 399:      # a refused redirect: say why
+            return {"status": None, "final": None, "body": None,
+                    "error": f"{exc.code} {exc.msg}"}
+        return {"status": exc.code, "final": None, "body": None, "error": None}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            http.client.HTTPException) as exc:
+        return {"status": None, "final": None, "body": None, "error": str(exc)}
+    try:
+        status = getattr(response, "status", None)
+        if status is None:
+            status = response.getcode()
+        final = response.geturl()
+        if status is None and urllib.parse.urlparse(final or url).scheme == "file":
+            status = 200            # urllib gives a file: answer no status code
+        body = response.read(max_bytes + 1)
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        return {"status": None, "final": None, "body": None, "error": str(exc)}
+    finally:
+        response.close()
+    return {"status": status, "final": final, "body": body, "error": None}
+
+
+def fetch_body(url, timeout, max_bytes, retries, delay, allowed_schemes):
+    """Fetch and check one body.
+
+    Return {ok, body, final, note} or {ok: False, reason, overflow}.
+    """
+    attempt_number = 0
+    while True:
+        attempt_number += 1
+        result = attempt(url, timeout, max_bytes)
+        if result["error"] is not None:
+            return {"ok": False, "reason": result["error"]}
+        status = result["status"]
+        if status == 200:
+            final = result["final"] or url
+            if urllib.parse.urlparse(final).scheme not in allowed_schemes:
+                return {"ok": False,
+                        "reason": f"redirected to a disallowed scheme ({final})"}
+            body = result["body"] or b""
+            if len(body) > max_bytes:
+                return {"ok": False, "overflow": True,
+                        "reason": f"body over --max-bytes ({max_bytes})"}
+            try:
+                body.decode("utf-8")
+            except UnicodeDecodeError:
+                return {"ok": False,
+                        "reason": "not UTF-8 text; the first-line convention needs text"}
+            note = ""
+            if final != url:
+                note = f", redirected to {final}"
+            return {"ok": True, "body": body, "final": final, "note": note}
+        if status == 429 or (status is not None and 500 <= status <= 599):
+            if attempt_number - 1 >= retries:
+                return {"ok": False,
+                        "reason": f"gave up after {attempt_number} tries ({status})"}
+            sleep(min(delay * (2 ** (attempt_number - 1)), WAIT_CAP))
+            continue
+        if status == 404:
+            return {"ok": False, "reason": "404, no retry"}
+        return {"ok": False, "reason": f"{status}, no retry"}
+
+
+def store(destination, url, body, force):
+    """Write `SOURCE-URL` line then the body. Return the stored bytes."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    payload = f"SOURCE-URL: {url}\n".encode("utf-8") + body
+    mode = "wb" if force else "xb"
+    with open(destination, mode) as handle:
+        handle.write(payload)
+    return payload
+
+
+def read_existing_index(index_path):
+    """Map stored path -> hash line from an existing index, dropping comments."""
+    known = {}
+    if not index_path.is_file():
+        return known
+    for raw in index_path.read_text(encoding="utf-8").split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("  ", 1)
+        if len(parts) == 2:
+            known[parts[1]] = line
+    return known
+
+
+def write_index(index_path, name, groups, entries, repo):
+    """Write the index for this run, keeping other paths of an existing index."""
+    known = read_existing_index(index_path)
+    for path in entries:
+        shown = display(path, repo)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        known[shown] = f"{digest}  {shown}"
+    lines = [f"# fetch-sources index for {name}, groups {','.join(groups)}"]
+    lines += [known[key] for key in sorted(known)]
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def positive_float(text):
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}")
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError(f"must be a finite number above 0: {text!r}")
+    return value
+
+
+def nonneg_float(text):
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}")
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError(f"must be a finite number from 0: {text!r}")
+    return value
+
+
+def positive_int(text):
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {text!r}")
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"must be above 0: {text!r}")
+    return value
+
+
+def bounded_int(text):
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {text!r}")
+    if not 0 <= value <= 6:
+        raise argparse.ArgumentTypeError(f"must be 0 to 6: {text!r}")
+    return value
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("name", metavar="NAME", help="manifest name (dev/fetch/NAME.txt)")
+    parser.add_argument("--group", action="append", required=True, metavar="G",
+                        help="group to work on (repeatable)")
+    parser.add_argument("--item", action="append", default=[], metavar="N",
+                        help="narrow the named groups to this item (repeatable)")
+    parser.add_argument("--fetch", action="store_true",
+                        help="really fetch (default: dry run)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="the explicit default; cannot be combined with --fetch")
+    parser.add_argument("--force", action="store_true",
+                        help="overwrite a destination that exists")
+    parser.add_argument("--timeout", type=positive_float, default=DEFAULT_TIMEOUT,
+                        metavar="SEC", help=f"per request (default {DEFAULT_TIMEOUT})")
+    parser.add_argument("--retries", type=bounded_int, default=DEFAULT_RETRIES,
+                        metavar="N", help=f"retries after the first try, 0 to 6 (default {DEFAULT_RETRIES})")
+    parser.add_argument("--delay", type=nonneg_float, default=DEFAULT_DELAY,
+                        metavar="SEC", help=f"first retry wait; doubles, capped at 60 (default {DEFAULT_DELAY})")
+    parser.add_argument("--max-bytes", type=positive_int, default=DEFAULT_MAX_BYTES,
+                        metavar="N", help=f"ceiling per body (default {DEFAULT_MAX_BYTES})")
+    parser.add_argument("--index", type=Path, default=None, metavar="FILE",
+                        help="index file (default dev/cache/fetch-NAME-index.txt)")
+    parser.add_argument("--allow-file-urls", action="store_true",
+                        help="accept file:// URLs (tests)")
+    parser.add_argument("--repo", type=Path, default=None, metavar="DIR",
+                        help="repository root (default: parent of the tools folder)")
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.fetch and args.dry_run:
+        print("fetch-sources: --fetch and --dry-run cannot be combined", file=sys.stderr)
+        return 2
+    if not NAME_RE.match(args.name):
+        print(f"fetch-sources: bad name {args.name!r}", file=sys.stderr)
+        return 2
+
+    repo = Path(args.repo).resolve() if args.repo else lib.ROOT
+    manifest = repo / "dev" / "fetch" / f"{args.name}.txt"
+    cache_root = repo / "dev" / "cache"
+    roots = [cache_root, Path("/tmp/opencode")]
+
+    try:
+        rows = parse_manifest(manifest)
+    except FormatError as exc:
+        print(f"fetch-sources: {exc}", file=sys.stderr)
+        return 2
+
+    known_groups = sorted({row.group for row in rows})
+    for group in args.group:
+        if group not in known_groups:
+            print(f"fetch-sources: unknown group {group}; known groups: "
+                  f"{', '.join(known_groups)}", file=sys.stderr)
+            return 2
+
+    named = [row for row in rows if row.group in set(args.group)]
+
+    destinations = {}
+    seen = {}
+    try:
+        for row in named:
+            check_scheme(row, args.allow_file_urls, manifest)
+            if row.dest != "-":
+                destination = resolve_destination(row.dest, repo, roots)
+                destinations[row.number] = destination
+            if row.approved == "yes":
+                if row.number in destinations:
+                    key = str(destinations[row.number])
+                    if key in seen:
+                        raise Refusal(
+                            f"rows {seen[key]} and {row.number} share the destination "
+                            f"{row.dest}")
+                    seen[key] = row.number
+        index_path = (args.index if args.index is not None
+                      else repo / "dev" / "cache" / f"fetch-{args.name}-index.txt")
+        index_path = resolve_destination(str(index_path), repo, roots)
+        if index_path in destinations.values():
+            raise Refusal(f"the index {display(index_path, repo)} is also the "
+                          "destination of a row")
+    except FormatError as exc:
+        print(f"fetch-sources: {exc}", file=sys.stderr)
+        return 2
+    except Refusal as exc:
+        print(f"fetch-sources: {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        # A path the system cannot look at (name too long, folder not searchable).
+        print(f"fetch-sources: {exc.strerror or exc}"
+              + (f": {exc.filename}" if exc.filename else ""), file=sys.stderr)
+        return 1
+    try:
+        read_existing_index(index_path)        # fail before any network use
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"fetch-sources: cannot read the index {index_path}: {exc}",
+              file=sys.stderr)
+        return 2
+
+    items = args.item
+    if items:
+        for item in items:
+            if not any(row.item == item for row in named):
+                print(f"fetch-sources: unknown item {item} in groups "
+                      f"{', '.join(args.group)}", file=sys.stderr)
+                return 2
+        for row in named:
+            if row.approved == "no" and row.item in items:
+                print(f"fetch-sources: row {row.label} is not approved", file=sys.stderr)
+                return 1
+
+    selected = [row for row in named if not items or row.item in items]
+
+    plans = []
+    for row in selected:
+        if row.approved == "no":
+            plans.append((row, "skip", "not approved (approved: no)"))
+        else:
+            destination = destinations[row.number]
+            if destination.exists() and not args.force:
+                plans.append((row, "skip", "exists (use --force)"))
+            else:
+                plans.append((row, "fetch", None))
+
+    if not args.fetch:
+        would_fetch = skipped = 0
+        for row, action, reason in plans:
+            if action == "fetch":
+                print(f"WOULD FETCH  {row.label}  {row.url}  -> "
+                      f"{display(destinations[row.number], repo)}")
+                would_fetch += 1
+            else:
+                if reason == "exists (use --force)":
+                    print(f"SKIP     {row.label}  "
+                          f"{display(destinations[row.number], repo)}  {reason}")
+                else:
+                    print(f"SKIP     {row.label}  {reason}")
+                skipped += 1
+        print(f"--- fetch-sources {args.name}: dry run: would fetch {would_fetch}, "
+              f"skip {skipped}")
+        return 0
+
+    allowed_schemes = {"https"} | ({"file"} if args.allow_file_urls else set())
+    counts = {"fetched": 0, "skipped": 0, "failed": 0, "overflow": False}
+    index_entries = []
+    try:
+        fetch_loop(plans, args, destinations, repo, allowed_schemes, index_entries,
+                   counts)
+    finally:
+        write_index(index_path, args.name, args.group, index_entries, repo)
+    fetched, skipped, failed, overflow = (counts["fetched"], counts["skipped"],
+                                          counts["failed"], counts["overflow"])
+    print(f"--- fetch-sources {args.name}: groups {','.join(args.group)}: "
+          f"fetched {fetched}, skipped {skipped}, failed {failed}")
+    if overflow:
+        return 3
+    if failed:
+        return 1
+    return 0
+
+
+def fetch_loop(plans, args, destinations, repo, allowed_schemes, index_entries, counts):
+    """Work through the planned rows in manifest order; collect index entries."""
+    for row, action, reason in plans:
+        if action == "skip":
+            if reason == "exists (use --force)":
+                print(f"SKIP     {row.label}  "
+                      f"{display(destinations[row.number], repo)}  {reason}")
+            else:
+                print(f"SKIP     {row.label}  {reason}")
+            counts["skipped"] += 1
+            if row.approved == "yes" and row.number in destinations:
+                index_entries.append(destinations[row.number])
+            continue
+        destination = destinations[row.number]
+        result = fetch_body(row.url, args.timeout, args.max_bytes, args.retries,
+                            args.delay, allowed_schemes)
+        if result["ok"]:
+            try:
+                payload = store(destination, row.url, result["body"], args.force)
+            except OSError as exc:
+                result = {"ok": False,
+                          "reason": f"cannot store ({exc.strerror or exc})"}
+        if not result["ok"]:
+            print(f"FAILED   {row.label}  {row.url}  {result['reason']}")
+            counts["failed"] += 1
+            if result.get("overflow"):
+                counts["overflow"] = True
+            if destination.is_file():       # an old file kept by a failed --force
+                index_entries.append(destination)
+            continue
+        digest = hashlib.sha256(payload).hexdigest()[:8]
+        print(f"FETCHED  {row.label}  {row.url}  -> "
+              f"{display(destination, repo)}  ({len(payload)} bytes, "
+              f"sha256 {digest}{result['note']})")
+        counts["fetched"] += 1
+        index_entries.append(destination)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
