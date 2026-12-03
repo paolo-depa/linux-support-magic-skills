@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""Point a writer or reviewer at sentences that need re-reading.
+
+Design: `dev/workflow-v4.md` section 7. A word list (universal, default,
+version) is matched against the `Summary`, `Details` and `Pitfalls` sections of
+a card. A flagged sentence that itself carries a hedge phrase is marked
+`HEDGED`; the rest are `FLAG`. The report is advice only: no card is changed,
+no build is failed, and the exit code is 0 whenever a report was written.
+
+Usage:
+  tools/hedgelint CARD ... [--cards-dir DIR] [--out FILE]
+  tools/hedgelint --calibrate AUDIT [--blocks LIST] CARD ... [--cards-dir DIR] [--out FILE]
+
+CARD is a card id (found as <cards-dir>/*/<id>.md) or a path to a card file.
+--out must resolve inside /tmp/opencode/.
+"""
+
+import argparse
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+# The tool writes only its report; do not let the _lib import leave bytecode behind.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+OUT_ROOT = Path("/tmp/opencode")
+SECTIONS = ("Summary", "Details", "Pitfalls")
+
+# The word list is a data constant so a later task can change it with its
+# calibration (dev/workflow-v4.md section 7).
+UNIVERSAL = [
+    "always", "never", "only", "any", "all", "every",
+    "everywhere", "everything", "whenever", "anywhere",
+]
+DEFAULT_WORDS = ["default", "defaults", "by default"]
+VERSION_PHRASES = ["from version", "from release", "from kernel"]
+VERSION_FROM_V = re.compile(r"(?<![A-Za-z0-9])from\s+v[0-9]", re.I)
+VERSION_TOKEN = re.compile(r"v?[0-9]+(?:\.[0-9]+)+")
+UNIT_AFTER = re.compile(
+    r"\s*(?:ms|s|sec|seconds|MB|GB|KB|times|x|%)(?![A-Za-z0-9])", re.I)
+HEDGES = [
+    "on one host", "on this host", "not checked", "this page", "checked on",
+    "unverified", "not proven", "not stated", "in tag", "at tag",
+    "upstream main",
+]
+RELATED_RE = re.compile(r"^- [a-z0-9]+(?:-[a-z0-9]+)*: ")
+BLOCK_HEADING_RE = re.compile(r"^T\d")
+DEFAULT_BLOCKS = "T074,T074b,T074c,T076"
+
+NOTE = ("NOTE: advisory only. FLAG means a word of the list occurs and no "
+        "hedge phrase is in the sentence; re-read it against its quote. "
+        "No card was changed.")
+
+
+class UsageError(Exception):
+    """A usage or input-format error; the caller maps it to exit code 2."""
+
+
+def _phrase_re(phrase):
+    body = r"\s+".join(re.escape(part) for part in phrase.split())
+    return re.compile(r"(?<![A-Za-z0-9])" + body + r"(?![A-Za-z0-9])", re.I)
+
+
+WORD_RES = {word: _phrase_re(word) for word in UNIVERSAL}
+WORD_RES.update({word: _phrase_re(word) for word in DEFAULT_WORDS})
+SINCE_RE = _phrase_re("since")
+VERSION_PHRASE_RES = [_phrase_re(p) for p in VERSION_PHRASES]
+
+
+def blank_code_spans(text):
+    """Return text with every code span (backticks included) replaced by spaces."""
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] == "`":
+            j = text.find("`", i + 1)
+            if j == -1:
+                break
+            for k in range(i, j + 1):
+                out[k] = " "
+            i = j + 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+def has_bare_version(text):
+    """True for a bare version number, false for a unit, a file name or an IP."""
+    for match in VERSION_TOKEN.finditer(text):
+        token = match.group(0)
+        parts = token.lstrip("vV").split(".")
+        if len(parts) < 2 or len(parts) > 3:
+            continue
+        start, end = match.start(), match.end()
+        if start > 0 and (text[start - 1].isalnum() or text[start - 1] in "_/."):
+            continue
+        if end < len(text):
+            nxt = text[end]
+            if nxt.isalnum() or nxt in "_/":
+                continue
+            if nxt == "." and end + 1 < len(text) and text[end + 1].isdigit():
+                continue
+        if UNIT_AFTER.match(text, end):
+            continue
+        return True
+    return False
+
+
+def find_hits(sentence):
+    """Return the sorted list of word/pattern labels a sentence carries."""
+    plain = blank_code_spans(sentence)
+    hits = set()
+    for word, rx in WORD_RES.items():
+        if rx.search(plain):
+            hits.add(word)
+    if SINCE_RE.search(plain):
+        hits.add("since")
+    for rx in VERSION_PHRASE_RES:
+        if rx.search(sentence):
+            hits.add("version")
+    if VERSION_FROM_V.search(sentence):
+        hits.add("version")
+    if has_bare_version(sentence):
+        hits.add("version")
+    # "by default" always carries the word "default"; report one label.
+    if "default" in hits:
+        hits.discard("by default")
+    return sorted(hits)
+
+
+def is_hedged(sentence):
+    low = sentence.lower()
+    return any(hedge in low for hedge in HEDGES)
+
+
+def _abbreviation(low):
+    for abbrev in ("e.g.", "i.e.", "vs.", "etc."):
+        if low.endswith(abbrev):
+            before = len(low) - len(abbrev)
+            if before == 0 or not low[before - 1].isalnum():
+                return True
+    return False
+
+
+def split_sentences(line):
+    """Split one section line into sentences by the section 7 rule."""
+    line = line.lstrip()
+    if line.startswith("- "):
+        line = line[2:]
+    elif line.startswith("* "):
+        line = line[2:]
+    sentences = []
+    start, i, n, in_code = 0, 0, len(line), False
+    while i < n:
+        ch = line[i]
+        if ch == "`":
+            in_code = not in_code
+            i += 1
+            continue
+        if not in_code and ch in ".!?":
+            split = False
+            if i + 1 >= n:
+                split = True
+            elif line[i + 1] == " " and i + 2 < n:
+                nxt = line[i + 2]
+                if nxt.isupper() or nxt == "`":
+                    split = True
+            if split and ch == ".":
+                if (i > 0 and line[i - 1].isdigit()
+                        and i + 1 < n and line[i + 1].isdigit()):
+                    split = False
+                elif _abbreviation(line[:i + 1].lower()):
+                    split = False
+            if split:
+                piece = line[start:i + 1].strip()
+                if piece:
+                    sentences.append(piece)
+                start = i + 1
+        i += 1
+    tail = line[start:].strip()
+    if tail:
+        sentences.append(tail)
+    return sentences
+
+
+def _card_path(arg, cards_dir):
+    path = Path(arg)
+    if path.is_file():
+        return path
+    matches = sorted(Path(cards_dir).glob("*/" + arg + ".md"))
+    if not matches:
+        raise UsageError("no card file for %r under %s" % (arg, cards_dir))
+    if len(matches) > 1:
+        raise UsageError("two card files for %r: %s"
+                         % (arg, ", ".join(str(m) for m in matches)))
+    return matches[0]
+
+
+def load_card(path):
+    """Return (card id, units) for the linted sections of one card.
+
+    A unit is (line number in the file, section, raw line text).
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise UsageError("cannot read card %s: %s" % (path, exc))
+    fm_text, body = lib.split_front_matter(text)
+    if fm_text is None:
+        raise UsageError("card has no front matter: %s" % path)
+    fm, _errors = lib.parse_yaml_subset(fm_text)
+    card_id = fm.get("id", path.stem)
+    first_line = text[:len(text) - len(body)].count("\n") + 1
+    current = None
+    fenced = False
+    seen = set()
+    units = []
+    for idx, raw in enumerate(body.split("\n")):
+        line_no = first_line + idx
+        if raw.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if raw.startswith("## "):
+            current = raw[3:].strip()
+            seen.add(current)
+            continue
+        if current in SECTIONS and raw.strip():
+            units.append((line_no, current, raw))
+    if "Summary" not in seen or "Details" not in seen:
+        raise UsageError("card has no Summary or Details section: %s" % path)
+    return card_id, units
+
+
+def collect(cards):
+    """Return (sentences read, list of flagged records) in file order."""
+    total = 0
+    flagged_records = []
+    for path in cards:
+        card_id, units = load_card(path)
+        for line_no, section, raw in units:
+            for sentence in split_sentences(raw):
+                total += 1
+                hits = find_hits(sentence)
+                if not hits:
+                    continue
+                flagged_records.append({
+                    "name": path.name,
+                    "card_id": card_id,
+                    "line": line_no,
+                    "section": section,
+                    "class": "HEDGED" if is_hedged(sentence) else "FLAG",
+                    "words": hits,
+                    "sentence": sentence,
+                })
+    return total, flagged_records
+
+
+def report_plain(cards):
+    total, records = collect(cards)
+    lines = []
+    for record in records:
+        lines.append("%s:%d  %s  %s  %s  - %s" % (
+            record["name"], record["line"], record["section"],
+            record["class"], ", ".join(record["words"]),
+            record["sentence"][:160]))
+    hedged = sum(1 for r in records if r["class"] == "HEDGED")
+    unhedged = len(records) - hedged
+    counts = Counter()
+    for record in records:
+        for word in set(record["words"]):
+            counts[word] += 1
+    words = ", ".join("%s %d" % (w, counts[w]) for w in sorted(counts))
+    if not words:
+        words = ""
+    lines.append("--- hedgelint: %d cards, %d sentences read, %d flagged "
+                 "(%d hedged, %d unhedged); words: %s"
+                 % (len(cards), total, len(records), hedged, unhedged, words))
+    lines.append(NOTE)
+    return "\n".join(lines) + "\n", total, records
+
+
+def split_row(line):
+    cells, buf = [], []
+    in_code = False
+    prev = ""
+    for ch in line:
+        if ch == "`":
+            in_code = not in_code
+            buf.append(ch)
+        elif ch == "|" and not in_code and prev != "\\":
+            cells.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+        prev = ch
+    cells.append("".join(buf))
+    if cells and cells[0].strip() == "":
+        cells = cells[1:]
+    if cells and cells[-1].strip() == "":
+        cells = cells[:-1]
+    return [c.strip() for c in cells]
+
+
+def load_audit(path, block_names):
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise UsageError("cannot read audit %s: %s" % (path, exc))
+    lines = text.split("\n")
+    headings = []
+    for idx, line in enumerate(lines):
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            if BLOCK_HEADING_RE.match(heading):
+                headings.append((idx, heading))
+    blocks = []
+    for pos, (start, heading) in enumerate(headings):
+        end = headings[pos + 1][0] if pos + 1 < len(headings) else len(lines)
+        blocks.append((start, end, heading))
+    selected = []
+    for name in block_names:
+        matches = []
+        for start, end, heading in blocks:
+            if (heading == name or heading.startswith(name + " ")
+                    or heading.startswith(name + "-")):
+                matches.append((start, end, heading))
+        if not matches:
+            raise UsageError("no block named %r in %s" % (name, path))
+        selected.extend(matches)
+    if not selected:
+        raise UsageError("no block of the names found in %s" % path)
+    # de-duplicate and keep file order
+    unique = {}
+    for start, end, heading in selected:
+        unique[start] = (start, end, heading)
+    return lines, [unique[k] for k in sorted(unique)]
+
+
+def parse_audit(lines, blocks):
+    """Return (rows per block heading, rows list) with class per row."""
+    per_block = []
+    rows = []
+    for start, end, heading in blocks:
+        current_card = None
+        in_table = False
+        counts = Counter()
+        for idx in range(start, end):
+            line = lines[idx]
+            if line.startswith("## "):
+                title = line[3:].strip()
+                current_card = None if BLOCK_HEADING_RE.match(title) else title
+                in_table = False
+                continue
+            if line.startswith("|"):
+                cells = split_row(line)
+                if cells == ["Old claim", "New claim", "Source"]:
+                    in_table = True
+                    continue
+                if in_table:
+                    if all(cell.strip("-").strip() == "" for cell in cells):
+                        continue
+                    if len(cells) < 3:
+                        continue
+                    rows.append((heading, current_card, cells[0], cells[1]))
+                    counts["rows"] += 1
+                continue
+            in_table = False
+        per_block.append((heading, counts["rows"]))
+    return per_block, rows
+
+
+def classify_rows(rows, card_ids):
+    classified = []
+    for heading, card, old, new in rows:
+        stripped = old.strip().replace("`", "")
+        if heading.startswith("T074c") or RELATED_RE.match(stripped):
+            klass = "related"
+        elif card in card_ids:
+            klass = "card"
+        else:
+            klass = "other"
+        classified.append((heading, card, old, new, klass))
+    return classified
+
+
+def _words(text):
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def _grams(words, size=5):
+    return {tuple(words[i:i + size]) for i in range(len(words) - size + 1)}
+
+
+def calibration(cards, audit_path, block_names):
+    _total, records = collect(cards)
+    card_ids = set()
+    for path in cards:
+        card_id, _units = load_card(path)
+        card_ids.add(card_id)
+    lines, blocks = load_audit(audit_path, block_names)
+    per_block, rows = parse_audit(lines, blocks)
+    classified = classify_rows(rows, card_ids)
+
+    block_class = {}
+    for heading, _card, _old, _new, klass in classified:
+        block_class.setdefault(heading, Counter())[klass] += 1
+
+    out = []
+    for heading, _read in per_block:
+        counts = block_class.get(heading, Counter())
+        out.append("block %s: card=%d related=%d other=%d"
+                   % (heading, counts.get("card", 0),
+                      counts.get("related", 0), counts.get("other", 0)))
+
+    card_rows = [r for r in classified if r[4] == "card"]
+    n_rows = len(card_rows)
+    k_rows = 0
+    word_counts = Counter()
+    misses = []
+    for _heading, card, old, _new, _klass in card_rows:
+        hits = find_hits(old.replace("`", ""))
+        if hits:
+            k_rows += 1
+            for word in set(hits):
+                word_counts[word] += 1
+        elif len(misses) < 20:
+            misses.append((card, old))
+    pct = (k_rows * 100.0 / n_rows) if n_rows else 0.0
+    out.append("old claims (class card): N=%d" % n_rows)
+    out.append("old claims with a flagged word: K=%d (%.1f%%)" % (k_rows, pct))
+    words = ", ".join("%s=%d" % (w, word_counts[w])
+                      for w in sorted(word_counts))
+    out.append("words in old claims: %s" % (words or "none"))
+    out.append("misses (up to 20 old claims with no flagged word):")
+    if misses:
+        for card, old in misses:
+            out.append("  %s: %s" % (card, old[:160]))
+    else:
+        out.append("  none")
+
+    cell_grams = {}
+    for _heading, card, old, new, _klass in card_rows:
+        if card is None:
+            continue
+        cell_grams.setdefault(card, set()).update(_grams(_words(old)))
+        cell_grams.setdefault(card, set()).update(_grams(_words(new)))
+
+    f_count = len(records)
+    un_audit = 0
+    for record in records:
+        sentence_grams = _grams(_words(record["sentence"]))
+        if not (sentence_grams & cell_grams.get(record["card_id"], set())):
+            un_audit += 1
+    upct = (un_audit * 100.0 / f_count) if f_count else 0.0
+    out.append("flagged sentences in the named cards: F=%d" % f_count)
+    out.append("  in an audit row: %d" % (f_count - un_audit))
+    out.append("  not in an audit row: U=%d (%.1f%% of flags)"
+               % (un_audit, upct))
+    out.append("caveats: the cards now hold the reviewer's fixed text, so a "
+               "flagged sentence may be the fixed sentence; old claims are "
+               "the writer's text; the 25 cards are all E12 and give no "
+               "figure for other topics.")
+    out.append(NOTE)
+    return "\n".join(out) + "\n"
+
+
+def _check_out(value):
+    path = Path(value)
+    resolved = path.resolve()
+    root = OUT_ROOT.resolve()
+    if resolved == root or root not in resolved.parents:
+        raise UsageError("--out must be a file inside /tmp/opencode/: %s" % value)
+    if resolved.is_dir():
+        raise UsageError("--out is a directory: %s" % value)
+    return resolved
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="hedgelint",
+        description="Lint card sentences for universal, default and version words.")
+    parser.add_argument("cards", nargs="*", metavar="CARD",
+                        help="card id or path to a card file")
+    parser.add_argument("--cards-dir", default=str(lib.CARDS),
+                        help="where card ids are looked up (default deck/cards)")
+    parser.add_argument("--out", help="also write the report inside /tmp/opencode/")
+    parser.add_argument("--calibrate", metavar="AUDIT",
+                        help="calibration mode against dev/AUDIT.md or a copy")
+    parser.add_argument("--blocks", default=DEFAULT_BLOCKS,
+                        help="comma-separated block names for --calibrate")
+    args = parser.parse_args(argv)
+
+    try:
+        if not args.cards:
+            raise UsageError("at least one card is required")
+        out_path = _check_out(args.out) if args.out else None
+        cards = [_card_path(arg, args.cards_dir) for arg in args.cards]
+        if out_path is not None:
+            inputs = [c.resolve() for c in cards]
+            if args.calibrate is not None:
+                inputs.append(Path(args.calibrate).resolve())
+            if out_path in inputs:
+                raise UsageError("--out would overwrite an input file: %s" % args.out)
+        if args.calibrate is not None:
+            names = [name for name in args.blocks.split(",") if name]
+            report = calibration(cards, Path(args.calibrate), names)
+        else:
+            report, _total, _records = report_plain(cards)
+    except UsageError as exc:
+        sys.stderr.write("hedgelint: %s\n" % exc)
+        return 2
+
+    sys.stdout.write(report)
+    if out_path is not None:
+        try:
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(report, encoding="utf-8", newline="\n")
+        except OSError as exc:
+            sys.stderr.write("hedgelint: cannot write --out %s: %s\n" % (args.out, exc))
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
