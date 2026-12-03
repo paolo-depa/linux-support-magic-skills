@@ -404,8 +404,13 @@ def git_ls_files(root, path):
 
 
 def status_snapshot(root):
-    """[(code, path)] for `git status --porcelain=v1 -z --untracked-files=all`."""
-    out = git_stdout(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"])
+    """[(code, path)] for `git status --porcelain=v1 -z --untracked-files=all`.
+
+    `--no-renames` keeps a moved file as a deleted old path and an added new
+    path, so both are seen; a rename would hide the old path.
+    """
+    out = git_stdout(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all",
+                            "--no-renames"])
     records = out.split("\0")
     result, index = [], 0
     while index < len(records):
@@ -652,7 +657,8 @@ def plan_merges(manifest, root):
 
 def check_prestaged(manifest, root):
     staged = [path for path in
-              git_stdout(root, ["diff", "--cached", "--name-only", "-z"]).split("\0") if path]
+              git_stdout(root, ["diff", "--cached", "--name-only", "--no-renames",
+                                "-z"]).split("\0") if path]
     allowed = set(manifest.pre_staged)
     unexpected = [path for path in staged if path not in allowed]
     if unexpected:
@@ -865,9 +871,20 @@ def commit_entries(manifest, changes, root):
         if not paths:
             raise Refusal(f"entry {entry.id} has no change under its paths")
         print(f"stage: {' '.join(paths)}")
-        git(root, ["add", "--", *paths])
+        # A path already staged as deleted and gone from the work tree has no
+        # index entry left, so `git add` would fail on it; the deletion is
+        # already in the commit. A file still on disk is not skipped: `git add`
+        # puts it back and the staged-set check below reports it as missing.
+        deleted = {path for path in
+                   git_stdout(root, ["diff", "--cached", "--name-only", "--no-renames",
+                                     "--diff-filter=D", "-z"]).split("\0")
+                   if path and not os.path.lexists(root / path)}
+        stage_paths = [path for path in paths if path not in deleted]
+        if stage_paths:
+            git(root, ["add", "--", *stage_paths])
         staged = [path for path in
-                  git_stdout(root, ["diff", "--cached", "--name-only", "-z"]).split("\0") if path]
+                  git_stdout(root, ["diff", "--cached", "--name-only", "--no-renames",
+                                    "-z"]).split("\0") if path]
         if sorted(staged) != sorted(paths):
             extra = sorted(set(staged) - set(paths))
             missing = sorted(set(paths) - set(staged))

@@ -125,6 +125,10 @@ class TaskCommitTest(unittest.TestCase):
         out = self.git(root, "show", "--name-only", "--format=", ref)
         return sorted(line for line in out.split("\n") if line)
 
+    def commit_files_no_renames(self, root, ref):
+        out = self.git(root, "show", "--no-renames", "--name-only", "--format=", ref)
+        return sorted(line for line in out.split("\n") if line)
+
     def files_of(self, root):
         result = {}
         for path in sorted(root.rglob("*")):
@@ -603,6 +607,97 @@ class TaskCommitTest(unittest.TestCase):
         self.assertIn("named by", proc.stderr)
         self.assertEqual(self.head(root), head)
         self.assertEqual(self.staged(root), [])
+
+    # -- section 4b: a moved file is two paths -----------------------------
+
+    MOVE_OLD = "dev/notes/guide.md"
+    MOVE_NEW = "dev/archive/guide.md"
+
+    def move_repo(self, name):
+        """The old file is committed; the move (one extra line) waits unstaged."""
+        root = self.make_repo(name, {self.MOVE_OLD: "one\ntwo\nthree\n"})
+        (root / self.MOVE_OLD).unlink()
+        self.write(root / self.MOVE_NEW, "one\ntwo\nthree\nfour\n")
+        self.write(root / "dev/logs/M1.md", log_text("M1"))
+        return root
+
+    def move_manifest(self, prestaged=False):
+        prefix = "batch: M\n"
+        if prestaged:
+            prefix += (f"pre-staged: {self.MOVE_OLD}\n"
+                       f"pre-staged: {self.MOVE_NEW}\n")
+        return (prefix
+                + "commit: M1\n"
+                  "subject: M1: move the guide\n"
+                  f"path: {self.MOVE_NEW}\n"
+                  f"path: {self.MOVE_OLD}\n"
+                  "path: dev/logs/M1.md\n"
+                  "log: dev/logs/M1.md\n")
+
+    def assert_move_commit(self, root):
+        files = self.commit_files_no_renames(root, "HEAD")
+        self.assertEqual(files, [self.MOVE_NEW, "dev/logs/M1.md", self.MOVE_OLD])
+        status = self.git(root, "show", "--no-renames", "--name-status",
+                          "--format=", "HEAD")
+        self.assertIn(f"A\t{self.MOVE_NEW}", status)
+        self.assertIn(f"D\t{self.MOVE_OLD}", status)
+        self.assertFalse((root / self.MOVE_OLD).exists())
+        self.assertTrue((root / self.MOVE_NEW).is_file())
+
+    def test_move_commits_the_deleted_and_added_paths(self):
+        root = self.move_repo("move")
+        proc = self.run_tool(root, self.move_manifest(), "--apply", name="move")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assert_move_commit(root)
+        self.assertEqual(self.staged(root), [])
+        self.assert_safe_git()
+
+    def test_prestaged_move_is_applied_and_committed(self):
+        root = self.move_repo("move-pre")
+        self.git(root, "add", "--", self.MOVE_OLD, self.MOVE_NEW)
+        proc = self.run_tool(root, self.move_manifest(prestaged=True), "--apply",
+                             name="move-pre")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assert_move_commit(root)
+        self.assertEqual(self.staged(root), [])
+        self.assert_safe_git()
+
+    def test_move_with_space_and_non_ascii_names(self):
+        old, new = "dev/a b/gu ide \u00e9.md", "dev/\u00fc dir/gu ide \u00e9.md"
+        root = self.make_repo("move-names", {old: "one\ntwo\nthree\n"})
+        (root / old).unlink()
+        self.write(root / new, "one\ntwo\nthree\nfour\n")
+        self.git(root, "add", "--", old, new)
+        manifest = (f"batch: M\npre-staged: {old}\npre-staged: {new}\n"
+                    f"commit: M1\nsubject: M1: move\npath: {old}\npath: {new}\n")
+        proc = self.run_tool(root, manifest, "--apply", name="move-names")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        status = self.git(root, "-c", "core.quotepath=off", "show", "--no-renames",
+                          "--name-status", "--format=", "HEAD")
+        self.assertIn(f"D\t{old}", status)
+        self.assertIn(f"A\t{new}", status)
+
+    def test_prestaged_move_still_refuses_another_staged_path(self):
+        root = self.move_repo("move-extra")
+        self.write(root / "dev/other.md", "other\n")
+        self.git(root, "add", "--", self.MOVE_OLD, self.MOVE_NEW, "dev/other.md")
+        head = self.head(root)
+        proc = self.run_tool(root, self.move_manifest(prestaged=True), "--apply",
+                             name="move-extra")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("dev/other.md", proc.stderr)
+        self.assertEqual(self.head(root), head)
+
+    def test_staged_deletion_of_a_file_still_on_disk_is_not_skipped(self):
+        root = self.make_repo("rm-cached", {self.MOVE_OLD: "one\ntwo\n"})
+        self.git(root, "rm", "-q", "--cached", "--", self.MOVE_OLD)
+        manifest = (f"batch: M\npre-staged: {self.MOVE_OLD}\n"
+                    f"commit: M1\nsubject: M1: drop\npath: {self.MOVE_OLD}\n")
+        head = self.head(root)
+        proc = self.run_tool(root, manifest, "--apply", name="rm-cached")
+        self.assertEqual(proc.returncode, 4, proc.stdout + proc.stderr)
+        self.assertIn("missing", proc.stderr)
+        self.assertEqual(self.head(root), head)
 
     # -- acceptance 8 -----------------------------------------------------
 
