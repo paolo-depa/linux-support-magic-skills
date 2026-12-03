@@ -1344,3 +1344,79 @@ Rows per lane, one table per card.
 |---|---|---|
 | Fix skips every path already staged as deleted when running `git add` | The skip applies only to a path staged as deleted that is also absent from the work tree; a staged deletion of a file still on disk goes to `git add` and the staged-set check reports it as missing | scratch repository: `git rm --cached` on a tracked file leaves it untracked; the first version committed the deletion with exit 0 and left the file untracked, the fixed version stops with exit 4 and `missing` |
 | tools/test_taskcommit.py wrote its temporary repositories under `/tmp/opencode/WF-TC` when that folder existed | The test uses the default temporary directory only | `git diff tools/test_taskcommit.py`: the `TMP_PARENT` constant was a lane-specific path unrelated to the fix |
+
+## T074 fresh-session pass-2 review of 15 E12 cards; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R2-A
+
+## nic-drops-ip-link-ethtool-statistics-and-ring-size
+| Old claim | New claim | Source |
+| - | - | - |
+| if such a counter rises while ip -s link stays flat, the loss is below the stack | a driver counter for lost packets rising while ip -s link stays flat means the loss may sit in the NIC or driver, not proven | reviewer judgement; no local page states the inference |
+
+## rp-filter-values-and-reverse-path-counter-live-read
+| Old claim | New claim | Source |
+| - | - | - |
+| a reverse-path refusal drops a packet silently | a reverse-path refusal can drop a packet | no local source for silence |
+| nstat -s keeps the history | nstat -s leaves the history unchanged | nstat(8): -s, --noupdate, do not update history |
+
+## nfs-timeo-retrans-soft-and-softreval-behaviour
+| Old claim | New claim | Source |
+| - | - | - |
+| timeo growth and 600 s cap with no unit for timeo | timeo is in deciseconds | nfs(5): timeo=n, time in deciseconds |
+| softerr and softreval stated for all releases | read from this host's nfs(5); older releases not checked | tools/kgrep: no fs/nfs file cached |
+
+## nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect
+| Old claim | New claim | Source |
+| - | - | - |
+| rsize and wsize on the command line show in /etc/mtab | negotiated values show in /proc/mounts; nfs(5) also names /etc/mtab but classic mtab is off by default | mount(8) on the host, /etc/mtab -> ../proc/self/mounts |
+| mountinfo field 6 is the option field to read | read fields 6 and 11 (label 11 is per-superblock options) | proc_pid_mountinfo(5) |
+| nconnect=n allows at most 16 connections, no release caveat | nconnect and its limit come from this host's nfs(5); older releases not checked | tools/kgrep: no fs/nfs file cached |
+
+## nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering
+| Old claim | New claim | Source |
+| - | - | - |
+| findmnt -t nfs lists the NFS mounts | findmnt -t nfs,nfs4 lists them; -t matches type names exactly | findmnt(8) comma list; host test: -t tmp listed no tmpfs mount; nfs(5) names the nfs4 type |
+| the fstab generator rewrites a bg entry | the generator treats bg as a long mount timeout with retries plus fg,nofail | systemd.mount(5): acts as though the options were prepended and appended |
+| systemd.mount(5) behaviour for all releases | page read is systemd 262.2; older systemd not checked | host page version |
+
+### Lane R2-B
+
+## blktrace-blkparse-btt-queue-versus-device-latency
+| Old claim | New claim | Source |
+| - | - | - |
+| btt(1) contradicts itself; if btt rejects the file, try the other input | btt(1) names two inputs (binary data from blkparse; a trace file produced by blktrace); which one btt accepts is not checked | btt(1) DESCRIPTION and `-i` on the review host |
+
+## multipath-state-marginal-path-settings-and-multipathd-show
+| Old claim | New claim | Source |
+| - | - | - |
+| Two settings groups hold back intermittent paths | Marginal-path settings hold back or regroup intermittent paths | multipath.conf(5) "Shaky paths detection" lists three methods |
+| FPIN handling: not checked | The page lists FPIN as a third method; its details: not checked; `marginal_pathgroups` `on` or `fpin` sends a marginal path to a separate pathgroup, not held back | multipath.conf(5) `marginal_pathgroups` and "FPIN failure tracking" |
+| The page default of each san_path_err key is no; no key value is given here | Removed for size (the default is still no on the page) | multipath.conf(5) |
+
+## xfs-metadump-before-repair-flags-dirty-log-and-limits
+| Old claim | New claim | Source |
+| - | - | - |
+| Names hidden by default, four-character-or-shorter names clear | Most names obfuscated by default, 5 to 8 characters partly, 4 or fewer clear | xfs_metadump(8) DESCRIPTION |
+| Mount and unmount first for a clean log (no confirm line) | If possible, mount and unmount first; CONFIRM WITH HUMAN line says it replays the log and writes to the filesystem | xfs_metadump(8) ("if possible"), xfs_repair(8) DIRTY LOGS |
+| xfs_info prints geometry, no shutdown field to grep | xfs_info shows geometry; a shutdown field: not checked | xfs_info(8) describes geometry only |
+| xfs_metadump writes a possibly multi-gigabyte file | writes a possibly large file | xfs_metadump(8) gives no size |
+| Family packaging is not checked | Source is one host's man pages; `-v` on older xfsprogs: not checked | xfs_metadump(8) `-v` entry |
+
+## btrfs-space-evidence-df-show-usage-and-snapper-list
+| Old claim | New claim | Source |
+| - | - | - |
+| Snapshots keep references to changed space | A snapshot shares data blocks with its original | btrfs-subvolume(8) note on snapshots |
+| If used nears total for Metadata while Data has room, metadata is short | If Metadata used plus GlobalReserve total equals Metadata total, metadata is exhausted | btrfs-filesystem(8) `df` GlobalReserve text |
+| `usage` replaces `df` | `usage` is meant to replace `df` in the long run | btrfs-filesystem(8) `usage` |
+| `show` lists unmounted filesystems too | With no path argument it also lists unmounted ones | btrfs-filesystem(8) `show` |
+| `df -h` hides metadata full while data has room | `df` Avail is the statfs data estimate, so Metadata exhaustion is not shown (inference) | btrfs-filesystem(8) `usage` entry Free (statfs, df) |
+
+## btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete
+| Old claim | New claim | Source |
+| - | - | - |
+| `-dusage=0` helps when balance returns ENOSPC | Helps if balance returns ENOSPC and the filesystem is not too full | btrfs-balance(8) `usage` filter |
+| (absent) | Btrfs normally frees space asynchronously after `snapper delete` | snapper(8) `delete --sync` |
+| (absent) | `snapper list` marks the mounted snapshot with `-` and the next-boot default with `+`; check before deleting | snapper(8) `list` Number column |
