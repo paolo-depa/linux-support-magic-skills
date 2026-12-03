@@ -1608,3 +1608,77 @@ Rows per lane, one table per card.
 | Old claim | New claim | Source |
 | - | - | - |
 | `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace a local drop reason behind retransmits` | `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace where this host drops packets, if drops are suspected` | target card summary and Details (deck/cards) |
+
+## WF4-RV fresh-session review of the workflow v4 tools and documents; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R1
+
+## lanecheck
+| Old claim | New claim | Source |
+| - | - | - |
+| Importing `_lib` was allowed to write `tools/__pycache__`; the tool "writes nothing" | `sys.dont_write_bytecode = True` before the import; no file is written | dev/workflow-v4.md section 1 "Safety rules"; `test_9_review_edge_cases` (read-only) |
+| A card given by id that is a symlink out of `deck/cards/<topic>/` is read | Such a card is a `FAIL size ... resolves outside deck/cards/<topic>/` line | section 1 "Safety rules" (a card path never reads outside); `test_9_review_edge_cases` |
+| `--related-only` passes when the card has two `## Related` sections (the first is unchecked) | More than one Related section in either version is a FAIL | section 1 Input format, Related-only rule 4 and 6; `test_9_review_edge_cases` |
+| A reordered or blank-line-changed Related list is reported `unchanged` | `unchanged` only for byte-identical files, otherwise `+0 -0 lines` | section 1 Input format rule 8 ("no difference at all"); `test_9_review_edge_cases` |
+| Non-UTF-8 claimcheck output is a traceback; a very long `--base` is a traceback | FAIL line with the exit code; exit 2 with an `error` line | section 1 Output (claimcheck line) and Exit codes; `test_9_review_edge_cases` |
+| Help and docstring: "default 560" without saying who it is for | The text says 560 is the writer limit and `--limit 700` is for reviewed cards | worker-brief section 5; validator `TOKEN_WARN 600`, `TOKEN_ERROR 700` |
+
+## ledger
+| Old claim | New claim | Source |
+| - | - | - |
+| `cost: in=١٢ out=3` is read as in=12 (`\d` matches non-ASCII digits) | ASCII digits only; exit 2 with FILE:LINE | section 2 Input format ("integer"), Exit codes; `test_9_review_edge_cases` |
+| `--cards-of T=²` and a very long file name are tracebacks | exit 2 with an `error:` line | section 2 Exit codes (bad form, unreadable file); `test_9_review_edge_cases` |
+| A lane heading `## Lane a|b<ESC>` is printed into the table as it is | Control and format characters and `|` print as a space (lane id and file label) | section 2 Safety rules ("log text is data"); `test_9_review_edge_cases` |
+
+## snapshot
+| Old claim | New claim | Source |
+| - | - | - |
+| A source named `SHA256SUMS`, a file where a target folder is needed, or a name with a newline or non-UTF-8 byte fails after some files were copied (or with a traceback) | All three are refusals before any write, exit 1 with the rule named | section 3 Output ("no write happens if any rule fails"), Exit codes; `test_9_refusals_write_nothing` |
+| An unreadable source is a traceback (exit 1); too-long source or destination is a traceback | Unreadable source is exit 2; too-long names are exit 1 with an `error:` line | section 3 Exit codes (2: an unreadable argument); `test_9_refusals_write_nothing` |
+| `sums ok` is printed without reading `SHA256SUMS` | The file is read back; each line must equal the hash of the copy, else `FAIL ... sums:` | section 3 Output ("check the sums against the copies"); `test_10_sums_file_is_read_back` |
+| A non-UTF-8 `--dest` crashes the final print | Output is encoded with `replace` | section 3 Output; scratch run |
+
+## fetch-sources
+| Old claim | New claim | Source |
+| - | - | - |
+| `--allow-file-urls --fetch` works (only with the test stub; the real opener gives no status, row fails `None, no retry`) | A `file:` answer without a status counts as 200 | section 4 command line (`--allow-file-urls`); `test_real_opener_reads_a_file_url` |
+| Redirects to http or ftp are followed and only then rejected; the opener has http, ftp and data handlers | `make_opener()`: https, file, proxy and error handlers; a redirect to anything but https is refused before the request | section 4 "How rows are chosen" step 5; `test_redirect_only_to_https`, `test_opener_has_no_http_ftp_data_or_cookie_handler` |
+| A symlink at `dev`, `dev/cache` or `/tmp/opencode` is not examined | It is a refusal before network use | section 4 Input format (destination: no symlink on the way); `test_symlinked_cache_root_is_refused` |
+| A destination under the repository but outside `dev/cache/` is allowed when the repository lies under `/tmp/opencode/` | Refused (`inside the repository but outside dev/cache/`) | section 4 Safety rules (never writes under deck/, tools/, dev/ outside dev/cache/, skills/); `test_repository_folders_other_than_dev_cache_are_refused` |
+| `--index` may equal the destination of a row; a destination that is a folder crashes with `--force` | Both are refusals before network use | section 4 Safety rules (never overwrites a stored file without `--force`); `test_index_may_not_be_a_stored_file_or_outside`, `test_destination_that_is_a_folder_or_too_long` |
+| `https://user:pw@host/` is accepted | Refused (no credentials) | section 4 Safety rules ("no credentials"); `test_credentials_in_url_are_refused` |
+| A bad status line, an incomplete read, a store error, an unreadable index or a too-long name ends the run in a traceback, files fetched so far unindexed | A failed row or exit 2 or exit 1 with a message; the index is written in a `finally` | section 4 "How rows are chosen" step 6 and Exit codes; `test_transport_errors_fail_one_row_and_the_run_goes_on`, `test_store_failure_is_a_failed_row_not_a_crash`, `test_unreadable_index_stops_before_the_network`, `test_files_fetched_before_a_crash_are_still_indexed` |
+| A failed `--force` row whose old file stays gets no index line | It gets one ("every selected yes row whose destination exists after the run") | section 4 step 6; `test_failed_forced_row_keeps_and_indexes_the_old_file` |
+| A dry run may write a `.pyc` in `tools/` | `sys.dont_write_bytecode = True` before importing `_lib` | section 4 step 4 ("no write"); `test_dry_run_leaves_no_trace_even_for_the_index` |
+
+### Lane R2
+
+## mkprompt
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Worked example of `dispatch.md` starts `Task T000 (an example id, not a real task). Lane: vmcore. ...`; the golden test records the difference from the skeleton line | Worked example starts `Task T000. Lane: vmcore. ...`; a closing line says it is the output of `tools/mkprompt writer vmcore T000 --tier M ...` and T000 is an example id; the golden test asserts the prompt equals the example line by line | `dev/workflow-v4.md` section 5 (Output) and section 8 (dispatch edit 3); `tools/mkprompt` output run on the real files |
+| Tests pass: reply-cap rules and control characters have no test | `test_reply_cap_rules` and `test_control_characters_are_refused` added; mutants of the four checks are killed | mutation run in `/tmp/opencode/WF4-R2/` (log) |
+
+## hedgelint
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `--out` must be inside `/tmp/opencode/` (the folder itself and a directory passed, ending in a traceback, exit 1) | `--out` must be a file inside `/tmp/opencode/`; a directory, the folder itself and a write error give a message and exit 2; `--out` equal to an input card or audit file is refused | `dev/workflow-v4.md` section 7 (Exit codes: 1 unused, 2 `--out` outside; Safety: never modifies a card or the audit file); run of the tool |
+| A sentence with `by default` prints the words `always, by default, default` | It prints `always, default`; the footer counts `default` only | `dev/workflow-v4.md` section 7 (Output example) |
+| The tool may write bytecode of `_lib` when run | `sys.dont_write_bytecode = True` before the import | `dev/workflow-v4.md` common rules (writes nothing except where its section says so) |
+| Tests cover the design cases | Added tests for hedge phrases and case, file-name and release-id versions, `from v5`, abbreviations, five-word run, 20-miss cap, backtick stripping, word order, `--out` guards, block name prefix; surviving mutants killed | mutation run in `/tmp/opencode/WF4-R2/` (log) |
+
+## mkmanifest-check-man
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Tests cover the `allow-protected` key | `test_allow_protected_form_order_and_audit` added: form errors exit 2, spec order of several values, `dev/AUDIT.md` on a verdict with an audit lane; three surviving mutants killed | `dev/workflow-v4.md` section 6a (Input format); mutation run in `/tmp/opencode/WF4-R2/` (log) |
+
+## documents
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `dispatch.md` has no closing line after the worked example (edit 3 undone) and the example's first line differs from the skeleton | The line `This example is the output of ...` follows the example; first line is `Task T000. Lane: vmcore. ...` | `dev/workflow-v4.md` section 8 (dispatch edits 3); section 5 (Output) |
