@@ -1449,3 +1449,104 @@ Rows per lane, one table per card.
 | Gotcha: a debug capture started before the counters are read | a debug flag set without a yes, or left set | nfs-client-evidence-nfsstat-ss-and-rpcdebug Summary and CONFIRM lines |
 | Gotcha: a boot stall blamed on NFS before the unit ordering is read | a boot wait read before the fg or bg option and the unit ordering | nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering |
 | Rule: clear RPC debug flags when the capture ends | clear them after the capture, also with a yes | second CONFIRM line of nfs-client-evidence-nfsstat-ss-and-rpcdebug |
+
+## T074b fresh-session pass-2 review of 10 second-wave E12 cards; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R3-A
+
+## nfs-estale-stale-file-handle-cause-and-client-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| A stale-marked inode revalidates to -ESTALE without a server call | Only while cached attributes are valid; otherwise `__nfs_revalidate_inode` calls GETATTR | kernel cache v6.12 fs/nfs/inode.c `nfs_revalidate_inode` (lines 1360 to 1368) |
+| A failed GETATTR marks a non-directory inode stale and drops caches | A GETATTR failing with -ESTALE does; a directory only drops caches | kernel cache v6.12 fs/nfs/inode.c lines 1307 to 1325 |
+| The client logs `NFS: volatile file handles not supported` and refuses volatile handles | Removed: the line is in `nfs4_schedule_migration_recovery` only | kernel cache fs/nfs/nfs4state.c at v4.18, v5.14, v6.1, v6.12 |
+| Summary: client keeps the handle "while the mount looks unchanged"; one failing path means the object is gone on the server | Server reported the object gone, or the client marked the inode stale; one failing path means its handle is stale, not a lost network | RFC 7530 13.1.2.7; v6.12 inode.c |
+| Research note 02: drop_caches 2 purges stale file handles | Card: no local text proves a cure; the proc_sys_vm page names no NFS effect | proc_sys_vm(5) host page |
+
+## nfs-mountstats-rtt-versus-execution-time-per-operation
+
+| Old claim | New claim | Source |
+| - | - | - |
+| No sub-command gives per-op counts, iostat and nfsstat like-named | `mountstats` with no sub-command prints per-op backlog wait, RTT and execute time | mountstats.man (default sub-command); mountstats.py HEAD lines 520 to 545 |
+| Per-op report implied for all operations by nfsiostat | nfsiostat shows READ, WRITE and READ_PLUS only | nfsiostat.man; nfs-iostat.py lines 438 to 457 |
+| Second command row `mountstats iostat <MOUNTPOINT>` | `mountstats <MOUNTPOINT>` (per-op for every operation) | mountstats.man synopsis |
+| `/proc/PID/mountstats` is NFS-only | Lists all mounts; only NFS adds the statistics field | proc_pid_mountstats(5) host page |
+| Research note 04: RTT is network latency, exe is storage processing time | RTT is send to reply, exe is hand-off to completion and includes RTT; neither separates network from server | nfsiostat.man, avg RTT and avg exe |
+
+## nfsv4-grace-period-stale-clientid-and-state-recovery
+
+| Old claim | New claim | Source |
+| - | - | - |
+| The state-manager log line prints the positive protocol code, not errno | It prints -status: an NFS4ERR or errno number; v6.12 `nfs4_handle_reclaim_lease_error` can return -EIO and -EPERM | kernel cache fs/nfs/nfs4state.c lines 1996 to 2046 and 2735 to 2743 (v6.12), `-status` at all 7 tags |
+| `lost %d locks` appears from v6.1; `state recovery failed` from v5.14 | Present at tag v6.1 and not v5.15; present at v5.14 and not v4.18 (a boundary between tags is not provable) | tools/kgrep on fs/nfs/nfs4state.c |
+| Summary: the logged code separates a restart from a network fault | Log lines can carry the protocol code | no local text supports the separation |
+| 10013 -> grace, retry, do not remount | 10013 -> grace, clients retry after a delay | RFC 7530 section 9.6.2 ("on the order of several seconds") |
+| Research note 03: grace is typically 60 to 90 s | RFC 7530: the grace period lasts the lease period; no local text gives seconds | RFC 7530 section 9.6.2 and 13.1.9.1 |
+
+## corosync-token-loss-and-node-eviction-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Tunable `fail_to_recv_const` | Key `totem.fail_recv_const`, default 2500, not in the cached man; FAILED TO RECEIVE when the aru count exceeds it | totemconfig.c lines 76 and 359; totemsrp.c line 4123 |
+| `token_coefficient` scales the timeout | With 3 or more nodelist nodes the timeout is token + (nodes - 2) * token_coefficient; default 650 ms | corosync.conf.5 token_coefficient |
+| Research note 01: token default 1000 ms; raise to 20000 to 30000 ms | Upstream main default 3000 ms; the research numbers are removed from the card | corosync.conf.5 token ("The default is 3000 milliseconds") |
+| Notice `A processor failed, forming new configuration` | Same notice with its tail `token timed out (N ms), waiting N ms for consensus` | totemsrp.c lines 1769 to 1773 |
+| Logs go to syslog and stderr | Default log destinations are syslog and stderr | corosync.conf.5 to_stderr, to_logfile, to_syslog |
+
+## corosync-votequorum-two-node-wait-for-all-and-quorum-status
+
+| Old claim | New claim | Source |
+| - | - | - |
+| The 1-of-2 arithmetic holds only while `two_node` is not set | Without `two_node` two single-vote nodes make quorum 2 (both alive); `two_node: 1` makes quorum 1 | votequorum.5 two_node section |
+| Research note 02: in a 2-node cluster the surviving node has 1/2 votes and loses quorum | True only without `two_node`; with `two_node: 1` quorum is artificially 1 | votequorum.5 two_node section |
+| `auto_tie_breaker` and `last_man_standing` each disable an incompatible quorum device | If either is specified in corosync.conf the quorum device is disabled | votequorum.5 ATB and LMS sections |
+| The Waiting-for-all notice means `wait_for_all` holds quorum | `wait_for_all` keeps the cluster inquorate while votes are below expected votes | votequorum.c lines 1045 to 1051 |
+| `pcs quorum device add` uses `algorithm=lms` | Removed: pcs.8 shows it only as an example and requires `algorithm` and `host` | pcs.8.in lines 1306 to 1308 |
+
+### Lane R3-B
+
+## stonith-fencing-loop-evidence-and-delay-options
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `stonith-timeout` below `msgwait` -> sbd never fences, loops | `stonith-timeout` too low for `msgwait` plus overhead -> sbd never completes a fence request: loop | dev/cache/e12-sources/G6/sbd.8.pod.in lines 637-639 |
+| keep `priority-fencing-delay` twice the max `pcmk_delay_*` | set well above the max `pcmk_delay_*`; twice is always safe | dev/cache/e12-sources/G6/availability/redhat-rhel9-fencing.txt (Interaction of fencing delays) |
+| a static delay makes that node likelier (to do what was unsaid) | a static delay makes that node likelier to be fenced | redhat-rhel9-fencing.txt "Setting a static delay on one node makes that node more likely to be fenced" |
+| research: `pcmk_delay_max` is a cluster property (`pcs property set pcmk_delay_max=15`) | `pcmk_delay_max` and `pcmk_delay_base` are fence device instance attributes; only `priority-fencing-delay` is a cluster property | redhat-rhel9-fencing.txt; pacemaker-fencing.rst |
+| a single stonith-timeout rule or property name (listed in the task as a research-note claim; a grep of dev/research for stonith-timeout found no text) | upstream `fencing-enabled`/`fencing-timeout`, RHEL 9 and SLE HA 15 SP6 `stonith-enabled`/`stonith-timeout`; both stated, none chosen | pacemaker-cluster-options.rst; redhat-rhel9-fencing.txt; suse-sle-ha-15sp6-sbd.txt |
+| research: `delay=15` on the agent | removed; no local text gives that value | no source |
+
+## sbd-watchdog-and-storage-based-fencing-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| sysconfig defaults (STARTMODE always, TIMEOUT_ACTION flush,reboot) stated unqualified | upstream sysconfig template defaults | dev/cache/e12-sources/G6/sbd.sysconfig.in |
+| `-S 1`: start only after clean shutdown | start only after clean exit message or empty slot; reset, crashdump or power-off request halts the start | sbd.8.pod.in line 283-286 |
+| `sbd test-watchdog` and `pcs stonith sbd watchdog list` arm the watchdog and may restart the node | `test-watchdog` resets the node if the watchdog works; `query-watchdog` arms it; pcs `watchdog list` may restart it | sbd.8.pod.in lines 423-437; pcs.8.in line 1085 |
+| `sbd message ... clear` can overwrite a fencing request | `sbd message`: reset, off, crashdump act on the target; test and clear can overwrite a fencing request | sbd.8.pod.in lines 363-415 |
+| "Run where SBD holds it" (wdctl) | only where SBD holds it; unused device not checked | wdctl(8) local man page |
+| default `WATCHDOG_DEV /dev/watchdog` and "15, 2, 1, 30 are examples" | dropped for the 560-token limit | sbd.sysconfig.in line 54-57 |
+
+## sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations
+
+| Old claim | New claim | Source |
+| - | - | - |
+| SUSE diskless: `stonith-watchdog-timeout >= (watchdog-timeout * 2)` | SLE HA 16 diskless formulas | suse-sle-ha-16-sbd-config.txt |
+| SUSE: adjust timeouts, equal values, `max_polling_interval`, `TimeoutStartSec` | the same, named SLE HA 15 SP6 | suse-sle-ha-15sp6-sbd.txt |
+| RHEL 9: `stonith-watchdog-timeout` twice the hardware watchdog timeout | RHEL 9 recommends twice | redhat-rhel9-fencing.txt |
+| `SBD_DELAY_START` default `no` | upstream template default `no` | sbd.sysconfig.in |
+| research: `SBD_DELAY_START` must exceed msgwait + watchdog_timeout | delays sbd after boot by msgwait seconds (yes), a number means seconds, `1` means yes; SLE HA 15 SP6: `TimeoutStartSec` must be greater than it; no local rule adds the watchdog timeout | sbd.sysconfig.in lines 27-48; suse-sle-ha-15sp6-sbd.txt |
+| research: msgwait = 2 * watchdog_timeout (mandatory) | SLE HA: `msgwait-timeout >= (watchdog-timeout * 2)`; upstream sbd page: msgwait "should be" twice the watchdog timeout; stonith-timeout rules differ between SLE (`+ 20%`) and upstream (at least twice msgwait), both stated | suse-sle-ha-15sp6-sbd.txt; suse-sle-ha-16-sbd-config.txt; sbd.8.pod.in |
+
+## dlm-lock-stall-and-cluster-filesystem-recovery-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| kernel lines prefix `dlm: <LOCKSPACE>:` | lockspace lines carry the lockspace name; `dlm user daemon not available` prints `dlm: ` only | kernel cache v6.12 fs/dlm/dlm_internal.h `log_print`, `log_error`, `log_rinfo`; lockspace.c line 375 |
+| DLM asks Pacemaker to fence without quorum, without delays | fencing DLM requests skips Pacemaker's quorum rule and delays; `dlm_controld` has its own `enable_fencing` and `enable_quorum_fencing`, defaults not checked | pacemaker-fencing.rst lines 535-542; redhat-rhel9-fencing.txt; dlm_controld.8 |
+| kernel (v4.18 to v6.12) bars lockspace use | seen at 7 cached tags v4.18 to v6.12; no boundary between tags proven | tools/kgrep on fs/dlm/lock.c |
+| info lines print if the info switch is set | info lines need a log switch (v6.12 also prints at debug level when only debug is set); default not checked | kernel cache v6.12 dlm_internal.h `log_rinfo` |
+| `<LOCKSPACE>` used with "(see `dlm_tool ls`)" | `<LOCKSPACE>` defined as the name from `dlm_tool ls` (man page: `lockspace_name`) | dlm_tool.8 |
