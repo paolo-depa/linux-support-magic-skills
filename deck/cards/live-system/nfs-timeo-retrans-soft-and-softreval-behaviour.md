@@ -37,3 +37,5 @@ A timed-out NFS request follows its mount option: `hard` retries forever, `soft`
 
 ## Related
 - nfs-hang-d-state-and-killable-waits: hard, soft and killable waits on the same mount
+- nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect: confirm timeo and retrans on the live mount
+- nfs-client-evidence-nfsstat-ss-and-rpcdebug: counters and sockets for timed-out requests

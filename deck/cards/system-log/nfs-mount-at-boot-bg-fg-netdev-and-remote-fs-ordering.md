@@ -41,3 +41,4 @@ CONFIRM WITH HUMAN: editing `/etc/fstab` changes the next boot's mounts; `daemon
 
 ## Related
 - fstab-nofail-and-device-timeout-against-emergency-mode: nofail and device timeout
+- nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect: read the options the boot mount uses
