@@ -1,6 +1,6 @@
 # E12B fact-source survey (task E12-S2)
 
-Author: strongest tier (H), 2026-12-03. Scope: the second survey of epic E12, for the eight cards that the first survey (`dev/e12-fact-survey.md`, unchanged) marked POSTPONE: T132 `nfs-estale-stale-file-handle-evidence-and-recovery`, `nfsv4-grace-period-stale-clientid-and-state-recovery`, `nfs-mountstats-rtt-versus-execution-time-per-operation`, and the five T133 cluster cards (corosync token loss and eviction, pacemaker quorum and split brain, STONITH fencing loops, SBD and watchdog, DLM lock stalls). The sources the human approved are now local (`dev/cache/e12-sources/`, index `FETCHED.txt`, plus `fs/nfs` and `fs/dlm` in the kernel cache). Local work only: no network, no card, no skill, no export. This survey ends at a gate: no card is written until the human answers the decisions below.
+Author: strongest tier (H), 2026-12-03. Scope: the second survey of epic E12, for the eight cards that the first survey (`dev/e12-fact-survey.md`, unchanged) marked POSTPONE: T132 `nfs-estale-stale-file-handle-cause-and-client-evidence`, `nfsv4-grace-period-stale-clientid-and-state-recovery`, `nfs-mountstats-rtt-versus-execution-time-per-operation`, and the five T133 cluster cards (corosync token loss and eviction, pacemaker quorum and split brain, STONITH fencing loops, SBD and watchdog, DLM lock stalls). The sources the human approved are now local (`dev/cache/e12-sources/`, index `FETCHED.txt`, plus `fs/nfs` and `fs/dlm` in the kernel cache). Local work only: no network, no card, no skill, no export. This survey ends at a gate: no card is written until the human answers the decisions below.
 
 A writer reads this file only through `tools/lane-brief <LANE>`. Lanes: `E12B-NFSA` (ESTALE, mountstats), `E12B-NFSB` (NFSv4 grace), `E12B-HAA` (corosync token loss, votequorum), `E12B-HAB` (Pacemaker quorum, SBD timeouts), `E12B-HAC` (STONITH fencing loops), `E12B-HAD` (SBD device and watchdog), `E12B-HAE` (DLM). A lane holds at most about 50 claim rows so that its brief stays under the 8000-token budget. Text outside the lane blocks (this introduction, section 0, the result table, the fetch lists, the decisions, the checks) is for the human and never reaches a writer.
 
@@ -8,13 +8,13 @@ A writer reads this file only through `tools/lane-brief <LANE>`. Lanes: `E12B-NF
 
 | Original card | Result | Cards proposed here | What is missing or narrowed |
 | - | - | - | - |
-| `nfs-estale-stale-file-handle-evidence-and-recovery` | WRITE, evidence part only; recovery part POSTPONE | same id | No local text proves a cure: `drop_caches` 2, `umount -l` and a remount are not proven (and the host `umount(8)` says remounts after `-l` are not possible). The status-to-errno table (`nfs4xdr.c`) and RFC 1813 are not cached. |
+| `nfs-estale-stale-file-handle-cause-and-client-evidence` | WRITE, evidence part only; recovery part POSTPONE | same id | No local text proves a cure: `drop_caches` 2, `umount -l` and a remount are not proven (and the host `umount(8)` says remounts after `-l` are not possible). The status-to-errno table (`nfs4xdr.c`) and RFC 1813 are not cached. |
 | `nfsv4-grace-period-stale-clientid-and-state-recovery` | WRITE | same id | No real kernel log excerpt; the card decodes source strings and RFC numbers. Size risk: planned fallback split in decision D6. |
 | `nfs-mountstats-rtt-versus-execution-time-per-operation` | WRITE | same id | Unit of the raw counters and whether exe contains the queue time are not local (`net/sunrpc` not cached). The research reading is reversed; the card corrects it. |
 | `corosync-token-loss-and-node-eviction-evidence` | WRITE | same id | No real journal excerpt (G6 item 2 was approved but never delivered); the log lines are source strings of the upstream main branch. Whether `-R` applies totem changes is not checked. |
-| `pacemaker-quorum-loss-and-split-brain-evidence` | WRITE, POSTPONE? (topic fit) | same id and a new split card `corosync-votequorum-two-node-wait-for-all-and-quorum-status` | What `crm_mon` prints about quorum is in a library that is not cached. `corosync-qdevice(8)` is not cached, so QDevice setup is out. No topic names cluster state (decision D3). |
-| `stonith-fencing-loop-evidence-and-start-on-boot` | WRITE, narrowed; POSTPONE for the start-on-boot cure | same id (rename proposed: D2) | No local text says that start on boot causes the loop or that disabling it ends it. No current Pacemaker log excerpt. |
-| `sbd-watchdog-and-storage-based-fencing-evidence` | WRITE, POSTPONE? (topic fit) | same id and a new split card `sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations` | The two local texts disagree on the stonith-timeout rule; the cards state both (D5). Debian and RHEL path of the sbd file not checked. |
+| `pacemaker-quorum-loss-and-split-brain-evidence` | WRITE | same id and a new split card `corosync-votequorum-two-node-wait-for-all-and-quorum-status` | What `crm_mon` prints about quorum is in a library that is not cached. `corosync-qdevice(8)` is not cached, so QDevice setup is out. No topic names cluster state (decision D3). |
+| `stonith-fencing-loop-evidence-and-delay-options` | WRITE, narrowed; POSTPONE for the start-on-boot cure | same id (rename proposed: D2) | No local text says that start on boot causes the loop or that disabling it ends it. No current Pacemaker log excerpt. |
+| `sbd-watchdog-and-storage-based-fencing-evidence` | WRITE | same id and a new split card `sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations` | The two local texts disagree on the stonith-timeout rule; the cards state both (D5). Debian and RHEL path of the sbd file not checked. |
 | `dlm-lock-stall-and-cluster-filesystem-recovery-evidence` | WRITE, narrowed | same id | That DLM recovery waits for the fence result is decided in the `dlm_controld` source, which is not cached. No fence-confirm step in the card (D4). |
 
 Totals: 8 original cards, 8 WRITE (3 with narrowed scope), 0 whole-card POSTPONE, 2 POSTPONE parts (ESTALE recovery, STONITH start-on-boot cure). Two split cards are added, so 10 cards are proposed (3 NFS, 7 cluster). The INDEX counts (T132 5, T133 5) are minimums ("5 cards validate"); D1 asks the human to accept 7 cluster cards.
@@ -50,8 +50,15 @@ Writer rules (in addition to `AGENTS.md`, `dev/card-spec.md` and `dev/worker-bri
 7. Original wording. Facts, flags, command names and error names may be copied; explanations are re-worded. Page and RFC text is never pasted.
 8. Release and family statements: say "upstream main text" for a fetched page, "RHEL 9 text" or "SLE HA 16 text" for a vendor page, and name the tag for a kernel row. Where two local texts disagree, state both with their source and choose neither. Example host and node names in a vendor page (alice, bob, charlie, sle12-c) are not quoted.
 9. Size: aim at 500 tokens, hard limit 560 on the validator measure. The `Claims used` column of the card split says which rows belong to which card. If the rows do not fit, split the card or reply `STATUS: BLOCKED_TOO_COMPLEX`; never cut sourced content.
-10. Topic and `artifacts` come from the card split. A row of the card split that carries `POSTPONE?` is not written until the human answers (decision D3). No new topic, no new `artifacts` value, no card id outside the split.
+10. Topic and `artifacts` come from the card split; the topic `ha-cluster` exists (ADR 0012); no other new topic or `artifacts` value, no card id outside the split.
 11. A claim whose Provable cell says `no` or `lead only` is written as `not checked` or `unverified`, or left out.
+
+### Gate decisions applied (2026-12-03)
+
+Human gate decisions of 2026-12-03 that the rules above do not already cover:
+- Log text: no real log excerpt was obtained, so a log line in a card is decoded from a source string, and a `Pitfalls` line says so.
+- Families: a card uses `families: [all]` and a `Pitfalls` line names the text each fact comes from.
+- NFSv4 grace card: write it at 560 tokens or fewer; if the sourced rows still do not fit, reply `STATUS: BLOCKED_TOO_COMPLEX` instead of splitting or cutting sourced content.
 
 Existing cards a writer may name in `Related` (checked to exist):
 - `nfs-client-evidence-nfsstat-ss-and-rpcdebug`, `nfs-hang-d-state-and-killable-waits`, `nfs-timeo-retrans-soft-and-softreval-behaviour`, `nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect`, `nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering`: NFS client evidence, hang, options, boot.
@@ -77,7 +84,7 @@ Existing cards a writer may name in `Related` (checked to exist):
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `nfs-estale-stale-file-handle-evidence-and-recovery` | WRITE (evidence part; recovery part POSTPONE) | live-system (fit: good, NFS option cards use it) | live | pitfall | read-only | 440 to 540 | ES-1 to ES-11, ES-13, ES-15 to ES-18 | errno text, what NFS4ERR_STALE means and when a handle goes stale (RFC 7530), what the client does at 7 tags, what is not proven (no cure), `findmnt -t nfs,nfs4 -o TARGET,SOURCE,OPTIONS` and `nfsstat -m` to name the mount, the server-side check is a human action, `umount -l` and `lsof +D` as warnings in Pitfalls |
+| `nfs-estale-stale-file-handle-cause-and-client-evidence` | WRITE (evidence part; recovery part POSTPONE) | live-system (fit: good, NFS option cards use it) | live | pitfall | read-only | 440 to 540 | ES-1 to ES-11, ES-13, ES-15 to ES-18 | errno text, what NFS4ERR_STALE means and when a handle goes stale (RFC 7530), what the client does at 7 tags, what is not proven (no cure), `findmnt -t nfs,nfs4 -o TARGET,SOURCE,OPTIONS` and `nfsstat -m` to name the mount, the server-side check is a human action, `umount -l` and `lsof +D` as warnings in Pitfalls |
 | `nfs-mountstats-rtt-versus-execution-time-per-operation` | WRITE | performance (fit: good) | live | decode | read-only | 480 to 560 | MS-1 to MS-5, MS-7 to MS-18 | the three per-operation times, the interpretation lines, `nfsiostat <INTERVAL> <COUNT> <MOUNTPOINT>`, `mountstats` sub-commands and since-files, per-op field order, `/proc/self/mountstats` owner-only |
 
 ### Claims, ESTALE card (E12B-NFSA)
@@ -194,10 +201,10 @@ All HA lanes: every cluster card proposed here is read-only. State-changing, fen
 
 ### Card split (E12B-HAA)
 
-| Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
+| Card id | Status | Topic | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `corosync-token-loss-and-node-eviction-evidence` | WRITE | system-log (fit: good, service log lines) | log | decode | read-only | 480 to 560 | HT-1 to HT-24, HT-28 to HT-30 (HT-25 to HT-27 and HT-31 go to Pitfalls as not checked) | what token, token_warning, token_coefficient, consensus and fail_to_recv_const mean, the five log lines (notice, notice, notice, error, debug) with their level, where corosync logs by default, `corosync-cfgtool -s`, `-n`, `corosync-cmapctl` for the real token timeout, no remediation |
-| `corosync-votequorum-two-node-wait-for-all-and-quorum-status` | WRITE, POSTPONE? (topic fit: weak, D3) | live-system | live | decode | read-only | 480 to 560 | HV-1 to HV-18 (HV-19 only as a Pitfall) | majority rule, two_node, wait_for_all and its notice line, auto tie breaker and last man standing against quorum devices, `corosync-quorumtool -s` and its exit code, `-l`, `-p`, the field names and flag letters of the status block |
+| `corosync-token-loss-and-node-eviction-evidence` | WRITE | ha-cluster | log | decode | read-only | 480 to 560 | HT-1 to HT-24, HT-28 to HT-30 (HT-25 to HT-27 and HT-31 go to Pitfalls as not checked) | what token, token_warning, token_coefficient, consensus and fail_to_recv_const mean, the five log lines (notice, notice, notice, error, debug) with their level, where corosync logs by default, `corosync-cfgtool -s`, `-n`, `corosync-cmapctl` for the real token timeout, no remediation |
+| `corosync-votequorum-two-node-wait-for-all-and-quorum-status` | WRITE | ha-cluster | live | decode | read-only | 480 to 560 | HV-1 to HV-18 (HV-19 only as a Pitfall) | majority rule, two_node, wait_for_all and its notice line, auto tie breaker and last man standing against quorum devices, `corosync-quorumtool -s` and its exit code, `-l`, `-p`, the field names and flag letters of the status block |
 
 ### Claims, corosync token card (E12B-HAA)
 
@@ -276,10 +283,10 @@ All HA lanes: every cluster card proposed here is read-only. State-changing, fen
 
 ### Card split (E12B-HAB)
 
-| Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
+| Card id | Status | Topic | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `pacemaker-quorum-loss-and-split-brain-evidence` | WRITE, POSTPONE? (topic fit: weak, D3) | live-system | live | decode | read-only | 450 to 540 | HQ-1, HQ-5 to HQ-16, HQ-18 to HQ-23 (HQ-2 to HQ-4 and HQ-17 go to Pitfalls) | `have-quorum` and `no-quorum-policy` values and default, fencing needs quorum, the front ends (`pcs quorum status`, `crm corosync status quorum`, `crm status`, `crm_mon -1`) per family from DOC-FAMILY rows only, what is not shown by `crm_mon` |
-| `sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations` (new split card, D1) | WRITE, POSTPONE? (topic fit: weak, D3) | live-system | live | reference | read-only | 480 to 560 | HST-1 to HST-19, HST-22 (HST-20, HST-21 as not checked) | the disk-based and diskless timeout relations as each source states them, the disagreement on stonith-timeout, `SBD_DELAY_START`, multipath detection time, how to read the values (`sbd -d <DEVICE> dump`, `crm sbd configure show`, `pcs stonith sbd config`) |
+| `pacemaker-quorum-loss-and-split-brain-evidence` | WRITE | ha-cluster | live | decode | read-only | 450 to 540 | HQ-1, HQ-5 to HQ-16, HQ-18 to HQ-23 (HQ-2 to HQ-4 and HQ-17 go to Pitfalls) | `have-quorum` and `no-quorum-policy` values and default, fencing needs quorum, the front ends (`pcs quorum status`, `crm corosync status quorum`, `crm status`, `crm_mon -1`) per family from DOC-FAMILY rows only, what is not shown by `crm_mon` |
+| `sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations` (new split card, D1) | WRITE | ha-cluster | live | reference | read-only | 480 to 560 | HST-1 to HST-19, HST-22 (HST-20, HST-21 as not checked) | the disk-based and diskless timeout relations as each source states them, the disagreement on stonith-timeout, `SBD_DELAY_START`, multipath detection time, how to read the values (`sbd -d <DEVICE> dump`, `crm sbd configure show`, `pcs stonith sbd config`) |
 
 ### Claims, Pacemaker quorum card (E12B-HAB)
 
@@ -354,9 +361,9 @@ All HA lanes: every cluster card proposed here is read-only. State-changing, fen
 
 ### Card split (E12B-HAC)
 
-| Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
+| Card id | Status | Topic | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `stonith-fencing-loop-evidence-and-start-on-boot` | WRITE, narrowed (rename proposed: `stonith-fencing-loop-evidence-and-delay-options`, D2) | system-log (fit: good) | log, live | pitfall | read-only | 480 to 560 | HF-1 to HF-19, HF-23 to HF-28, HF-30; HF-20 to HF-22, HF-29, HF-31, HF-32 as Pitfalls | how a two-node cluster fences itself dead, the three delay mechanisms and where each lives, delays do not apply to external fencing, quorum rule, history reads, the sbd stonith-timeout loop, property-name differences, no start-on-boot cure |
+| `stonith-fencing-loop-evidence-and-delay-options` | WRITE | ha-cluster | log, live | pitfall | read-only | 480 to 560 | HF-1 to HF-19, HF-23 to HF-28, HF-30; HF-20 to HF-22, HF-29, HF-31, HF-32 as Pitfalls | how a two-node cluster fences itself dead, the three delay mechanisms and where each lives, delays do not apply to external fencing, quorum rule, history reads, the sbd stonith-timeout loop, property-name differences, no start-on-boot cure |
 
 ### Claims, STONITH fencing loop card (E12B-HAC)
 
@@ -411,9 +418,9 @@ All HA lanes: every cluster card proposed here is read-only. State-changing, fen
 
 ### Card split (E12B-HAD)
 
-| Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
+| Card id | Status | Topic | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `sbd-watchdog-and-storage-based-fencing-evidence` | WRITE, POSTPONE? (topic fit: weak, D3) | live-system | live | decode | read-only | 480 to 560 | HSD-1 to HSD-8, HSD-13 to HSD-25, HSD-28 to HSD-31 (HSD-9 to HSD-12, HSD-26, HSD-27 as Pitfalls; HSD-32, HSD-33 not checked) | what SBD is, `sbd -d <DEVICE> dump` and `list`, the sysconfig keys and defaults, start mode clean, the watchdog single-owner rule, `wdctl`, the front ends `crm sbd status` and `pcs stonith sbd status`, packages in Debian 12 and 13 |
+| `sbd-watchdog-and-storage-based-fencing-evidence` | WRITE | ha-cluster | live | decode | read-only | 480 to 560 | HSD-1 to HSD-8, HSD-13 to HSD-25, HSD-28 to HSD-31 (HSD-9 to HSD-12, HSD-26, HSD-27 as Pitfalls; HSD-32, HSD-33 not checked) | what SBD is, `sbd -d <DEVICE> dump` and `list`, the sysconfig keys and defaults, start mode clean, the watchdog single-owner rule, `wdctl`, the front ends `crm sbd status` and `pcs stonith sbd status`, packages in Debian 12 and 13 |
 
 ### Claims, SBD device and watchdog card (E12B-HAD)
 
@@ -469,9 +476,9 @@ All HA lanes: every cluster card proposed here is read-only. State-changing, fen
 
 ### Card split (E12B-HAE)
 
-| Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
+| Card id | Status | Topic | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `dlm-lock-stall-and-cluster-filesystem-recovery-evidence` | WRITE, narrowed | kernel-log (fit: acceptable, hung-task and lockup evidence; live-system is the alternative, D3) | live, kernel-log | decode | read-only | 480 to 560 | HD-1 to HD-5, HD-8 to HD-22, HD-26 (HD-6, HD-7, HD-25 as Pitfalls; HD-23, HD-24, HD-27 to HD-29 as not checked) | the roles of `dlm_controld` and the kernel, the read-only `dlm_tool` reads, the kernel recovery lines and the error lines with their prefix and whether they print, DLM fencing and delays, no confirm step |
+| `dlm-lock-stall-and-cluster-filesystem-recovery-evidence` | WRITE | ha-cluster | live, kernel-log | decode | read-only | 480 to 560 | HD-1 to HD-5, HD-8 to HD-22, HD-26 (HD-6, HD-7, HD-25 as Pitfalls; HD-23, HD-24, HD-27 to HD-29 as not checked) | the roles of `dlm_controld` and the kernel, the read-only `dlm_tool` reads, the kernel recovery lines and the error lines with their prefix and whether they print, DLM fencing and delays, no confirm step |
 
 ### Claims, DLM card (E12B-HAE)
 
@@ -530,7 +537,7 @@ The per-part lists above hold the detail and the claims each item settles. Ranke
 
 - D1. Card count and the split cards. The INDEX counts are 5 and 5 ("5 cards validate"). This survey proposes 3 NFS cards and 7 cluster cards: `corosync-votequorum-two-node-wait-for-all-and-quorum-status` and `sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations` are split off so that every card fits 560 tokens. Options: (a) accept 10 cards (recommended); (b) merge the two split cards back and accept `STATUS: BLOCKED_TOO_COMPLEX` for size; (c) drop them and keep 8 cards with less content.
 - D2. Narrowed cards and titles. ESTALE: the card has no recovery section because no local text proves one (ES-14, ES-15). STONITH: the card has no start-on-boot cause or cure (HF-29). The ids still say "recovery" and "start-on-boot"; no card exists, so renaming costs nothing. Options: (a) keep the ids and write the narrowed cards (recommended for ESTALE); (b) rename to `nfs-estale-stale-file-handle-cause-and-client-evidence` and `stonith-fencing-loop-evidence-and-delay-options`; (c) POSTPONE both until fetch item T132-3 and T133 part C item 2 land.
-- D3. Topic fit. No topic names cluster state. `system-log` fits the corosync token card and the STONITH card (service log lines and history reads); `kernel-log` fits the DLM card by the precedent of the NFS hang card; `live-system` is defined as "live /proc state and stuck-process evidence" and fits a cluster-status command only loosely (precedent: the NFS option cards). The votequorum, Pacemaker quorum, SBD device and SBD timeout cards are marked `POSTPONE?`. Options: (a) accept `live-system` for them (recommended, no ADR); (b) hold them until a topic decision; a new topic needs an ADR and none is proposed.
+- D3. Topic fit. No topic names cluster state. `system-log` fits the corosync token card and the STONITH card (service log lines and history reads); `kernel-log` fits the DLM card by the precedent of the NFS hang card; `live-system` is defined as "live /proc state and stuck-process evidence" and fits a cluster-status command only loosely (precedent: the NFS option cards). The votequorum, Pacemaker quorum, SBD device and SBD timeout cards were held for a topic decision. Options: (a) accept `live-system` for them (recommended, no ADR); (b) hold them until a topic decision; a new topic needs an ADR and none is proposed.
 - D4. Fence, confirm and acknowledge steps. `stonith_admin --confirm`, `dlm_tool fence_ack`, `pcs stonith confirm`, `crm node clearstate`, `pcs quorum unblock`, `pcs quorum expected-votes`, `sbd message`, `sbd test-watchdog` are in no Commands table; they appear in `Pitfalls` as human-only steps. Options: (a) keep it so (recommended: a wrong confirm corrupts shared storage); (b) add a separate disruptive card per group with `CONFIRM WITH HUMAN: <impact>` lines, `risk: disruptive`, written after a human review of the exact wording.
 - D5. Disagreeing sources. The stonith-timeout rule: SUSE texts say msgwait plus 20 percent; the upstream sbd page says at least twice msgwait (HST-3 to HST-6). Property names: upstream main `fencing-*`, RHEL 9 and SLE 15 SP6 `stonith-*` (HF-24, HF-26). The cards state both and choose neither. Options: (a) keep that (recommended); (b) fetch T133 part B items 2 and 3 first.
 - D6. Size risk of the NFSv4 grace card (21 rows). If the writer cannot fit the must-have rows in 560 tokens, the fallback split is `nfsv4-grace-period-and-nfs4err-grace-handling` (GR-1 to GR-13, GR-20 to GR-23) and `nfsv4-state-manager-log-lines-and-error-numbers` (GR-14 to GR-19). Options: (a) pre-approve that split; (b) let the writer report `STATUS: BLOCKED_TOO_COMPLEX` first (recommended: the writer measures).
@@ -540,9 +547,25 @@ The per-part lists above hold the detail and the claims each item settles. Ranke
 - D10. `wdctl` on a node where SBD does not hold the watchdog may arm it (not checked, HSD-13). The card says to run it where SBD holds the device. Options: (a) keep that wording (recommended); (b) leave `wdctl` out until the kernel watchdog text is fetched (T133 part D item 2).
 - D11. The research corrections the cards carry (all with sources): token default 3000 ms against the research 1000 ms; `pcmk_delay_max` is a device attribute; the RTT and exe reading reversed; `SBD_DELAY_START` rule not in any text; `umount -l` remount claim contradicted by the host page; the ESTALE file handle layout is not client-visible. They are logged for `dev/AUDIT.md` when the cards enter the deck.
 
+## Gate decisions (human, 2026-12-03, second survey)
+
+The human answered the survey decisions on 2026-12-03; the original D1 to D11 are settled by these answers.
+
+- Ten cards are approved: three NFS and seven cluster, the two split cards included.
+- The topic `ha-cluster` is approved and recorded in ADR 0012; the seven cluster cards use it.
+- The two cards are renamed to `nfs-estale-stale-file-handle-cause-and-client-evidence` and `stonith-fencing-loop-evidence-and-delay-options`.
+- Fence, confirm and acknowledge steps (`stonith_admin --confirm`, `dlm_tool fence_ack`, `pcs stonith confirm`, `crm node clearstate`, `pcs quorum unblock`, `pcs quorum expected-votes`, `sbd message`, `sbd test-watchdog`) are never in a Commands table; they appear only in `Pitfalls` as human-only steps.
+- Where two local sources disagree (the stonith-timeout rule, `stonith-*` against `fencing-*` property names) the card states both and chooses neither.
+- The NFSv4 grace card is written at 560 tokens or fewer; the writer reports `STATUS: BLOCKED_TOO_COMPLEX` instead of cutting sourced content.
+- The NFSv4 grace card stays in topic `kernel-log`.
+- No real log excerpt was obtained; log text in cards is decoded from source strings and a `Pitfall` says so.
+- Cards use `families: [all]` with a `Pitfall` naming the text each fact comes from.
+- `wdctl` is worded as run where SBD holds the watchdog device.
+- Fetch items still missing stay NOT APPROVED.
+
 ## Checks (outside the blocks)
 
-- Card plan: 8 original cards, all WRITE (ESTALE, STONITH and DLM narrowed), 2 split cards added: 10 cards (NFS 3, cluster 7). POSTPONE parts: ESTALE recovery, STONITH start-on-boot cure. POSTPONE? (topic fit) on 4 cluster cards (D3). Lanes: E12B-NFSA 2 cards, E12B-NFSB 1, E12B-HAA 2, E12B-HAB 2, E12B-HAC 1, E12B-HAD 1, E12B-HAE 1.
+- Card plan: 8 original cards, all WRITE (ESTALE, STONITH and DLM narrowed), 2 split cards added: 10 cards (NFS 3, cluster 7). POSTPONE parts: ESTALE recovery, STONITH start-on-boot cure. The seven cluster cards use the topic `ha-cluster` (ADR 0012). Lanes: E12B-NFSA 2 cards, E12B-NFSB 1, E12B-HAA 2, E12B-HAB 2, E12B-HAC 1, E12B-HAD 1, E12B-HAE 1.
 - Claims: 251 rows, 225 provable locally (yes: a quoted page or file line, a host read or a `tools/kgrep` result), 26 not provable or lead only. Per lane (yes / no or lead): E12B-NFSA 33 / 6, E12B-NFSB 21 / 2, E12B-HAA 46 / 4, E12B-HAB 40 / 5, E12B-HAC 29 / 3, E12B-HAD 31 / 2, E12B-HAE 25 / 4. Provable never proves a family or a release.
 - `tools/lane-brief` for every lane name: E12B-NFSA exit 0, about 6159 tokens; E12B-NFSB exit 0, about 4521 tokens; E12B-HAA exit 0, about 7337 tokens; E12B-HAB exit 0, about 7112 tokens; E12B-HAC exit 0, about 5983 tokens; E12B-HAD exit 0, about 5336 tokens; E12B-HAE exit 0, about 5787 tokens (budget 8000, error none).
 - `claimcheck: 251 rows: ok 215, missing 0, no-page 0, no-quote 36; long 0`; `tools/claimcheck dev/e12b-fact-survey.md` exit code 0. no-quote rows are host reads, kernel-cache results and not-checked rows.
