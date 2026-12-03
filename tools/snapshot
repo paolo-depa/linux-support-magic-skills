@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""Copy repository files into a destination, keep their paths, and verify them.
+
+Usage:
+  tools/snapshot --dest DIR [--into-existing] [--root DIR] [--max-files N]
+                 [--card ID ...] [FILE ...]
+
+Dest is resolved (symlinks followed) and must lie strictly inside
+`/tmp/opencode/`. The copies keep their path relative to the repository root,
+and `SHA256SUMS` is written in DIR so that `cd DIR; sha256sum -c SHA256SUMS`
+works. The tool checks the sums against the copies and compares every copy
+with the repository file; one line per file and a summary are printed.
+
+A source must resolve inside the root, be a regular file, have no symlink on
+the way, not lie inside `.git/`, and not carry a debug-artifact name
+(`vmcore*`, `vmlinux*`, `core`, `core.*`, `*.debug`). Nothing is written when
+any rule fails. The tool never deletes, truncates or overwrites a file.
+
+Exit codes: 0 all copied or skipped, sums and compare ok; 1 a refusal before
+any write, or a failed check after the copy; 2 usage error; 3 more files than
+`--max-files`. Standard library only, no subprocess, never runs git; writes
+only below the resolved destination under `/tmp/opencode/`.
+"""
+
+import argparse
+import fnmatch
+import hashlib
+import os
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_ROOT = HERE.parent
+OPENCODE = Path("/tmp/opencode")
+DEBUG_GLOBS = ("vmcore*", "vmlinux*", "core", "core.*", "*.debug")
+SUMS = "SHA256SUMS"
+# A name that cannot be written as one UTF-8 line of SHA256SUMS is refused.
+BAD_NAME = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
+
+
+class Refusal(Exception):
+    """A rule refused the run before or after a write; exit 1."""
+
+
+@dataclass
+class Item:
+    rel: str
+    source: Path
+    data: bytes
+    sha: str
+    status: str = "OK"
+
+
+def is_inside(base, path):
+    return path == base or base in path.parents
+
+
+def debug_name(name):
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in DEBUG_GLOBS)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def resolve_source(raw, root):
+    """Return (real path, relative path) or raise Refusal."""
+    path = Path(raw)
+    if not path.is_absolute():
+        path = root / path
+    candidate = Path(os.path.abspath(path))
+    if not is_inside(root, candidate) or candidate == root:
+        raise Refusal(f"{raw}: outside the repository")
+    parts = candidate.relative_to(root).parts
+    if any(part == ".git" for part in parts):
+        raise Refusal(f"{raw}: a path inside `.git/` is refused")
+    current = root
+    for part in parts:
+        current = current / part
+        if current.is_symlink():
+            raise Refusal(f"{raw}: a symlink is refused")
+    real = Path(os.path.realpath(candidate))
+    if not is_inside(root, real) or real == root:
+        raise Refusal(f"{raw}: outside the repository")
+    if not real.is_file():
+        raise Refusal(f"{raw}: not a regular file")
+    if debug_name(parts[-1]):
+        raise Refusal(f"{raw}: a debug artifact name is refused")
+    if BAD_NAME.search("/".join(parts)):
+        raise Refusal(f"{raw}: a control character or a non-UTF-8 byte in the "
+                      "path cannot be listed in SHA256SUMS")
+    if "/".join(parts) == SUMS:
+        raise Refusal(f"{raw}: the name collides with the {SUMS} of the "
+                      "destination")
+    return real, Path(*parts)
+
+
+def card_source(card_id, root):
+    """Return the one card file for ID, or raise Refusal."""
+    base = root / "deck" / "cards"
+    wanted = f"{card_id}.md"
+    matches = sorted(path for path in base.glob("*/*.md")
+                     if path.name == wanted)
+    if not matches:
+        raise Refusal(f"--card {card_id}: no card matches")
+    if len(matches) > 1:
+        raise Refusal(f"--card {card_id}: {len(matches)} cards match")
+    return matches[0]
+
+
+def resolve_dest(raw):
+    base = Path(os.path.realpath(OPENCODE))
+    dest = Path(os.path.realpath(Path(raw)))
+    if dest == base or not is_inside(base, dest):
+        raise Refusal(
+            f"destination {raw}: must be strictly inside {OPENCODE}"
+        )
+    return dest
+
+
+def check_target(dest, rel):
+    """Refuse a symlink in any folder of the target; return the target path."""
+    current = dest
+    for part in Path(rel).parts[:-1]:
+        current = current / part
+        if current.is_symlink():
+            raise Refusal(f"{rel}: a symlink is in the target path")
+        if current.exists() and not current.is_dir():
+            raise Refusal(f"{rel}: {part} exists in the destination and is "
+                          "not a folder")
+    target = dest / rel
+    if target.is_symlink():
+        raise Refusal(f"{rel}: the target is a symlink")
+    return target
+
+
+def copy_file(target, data):
+    """Create TARGET exclusively with DATA; never overwrite."""
+    with open(target, "xb") as handle:
+        handle.write(data)
+
+
+def parse_sums(path):
+    """Return (raw text, {path: hash}) of an existing SHA256SUMS."""
+    text = path.read_text(encoding="utf-8")
+    found = {}
+    for line in text.splitlines():
+        parts = line.split("  ", 1)
+        if len(parts) == 2 and len(parts[0]) == 64:
+            found[parts[1]] = parts[0]
+    return text, found
+
+
+def render(items, dest, failure):
+    width = max(len(item.rel) for item in items)
+    lines = []
+    for item in items:
+        if item.status == "SKIP":
+            lines.append(f"SKIP  {item.rel}  already present, identical")
+        elif item.status == "FAIL":
+            lines.append(f"FAIL  {item.rel}  {item.reason}")
+        else:
+            lines.append(
+                f"OK  {item.rel:<{width}}  sha256 {item.sha[:8]}  identical"
+            )
+    if failure is not None:
+        rel, reason = failure
+        summary = (f"--- snapshot: {len(items)} files in {dest}: "
+                   f"FAILED {rel}: {reason}")
+    else:
+        summary = (f"--- snapshot: {len(items)} files in {dest}: "
+                   "sums ok, compare ok")
+    lines.append(summary)
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/snapshot",
+        description="Copy repository files into a destination and verify them.",
+    )
+    parser.add_argument("--dest", required=True, metavar="DIR")
+    parser.add_argument("--into-existing", action="store_true",
+                        help="allow a non-empty destination")
+    parser.add_argument("--root", metavar="DIR")
+    parser.add_argument("--max-files", type=int, default=200, metavar="N")
+    parser.add_argument("--card", action="append", default=[], metavar="ID")
+    parser.add_argument("files", nargs="*", metavar="FILE")
+    args = parser.parse_args(argv)
+
+    if args.max_files < 1:
+        print("error: --max-files needs an integer 1 or more", file=sys.stderr)
+        return 2
+    if not args.files and not args.card:
+        print("error: name at least one FILE or --card ID", file=sys.stderr)
+        return 2
+
+    root = Path(os.path.realpath(args.root)) if args.root else DEFAULT_ROOT
+    if not root.is_dir():
+        print(f"error: root {args.root}: not a directory", file=sys.stderr)
+        return 2
+
+    try:
+        dest = resolve_dest(args.dest)
+        if dest.exists():
+            if not dest.is_dir():
+                raise Refusal(f"destination {args.dest}: not a folder")
+            if any(dest.iterdir()) and not args.into_existing:
+                raise Refusal(
+                    f"destination {args.dest}: not empty "
+                    "(use --into-existing)"
+                )
+
+        raw_sources = list(args.files)
+        for card_id in args.card:
+            raw_sources.append(str(card_source(card_id, root)))
+        if len(raw_sources) > args.max_files:
+            print(
+                f"error: {len(raw_sources)} files exceed --max-files "
+                f"{args.max_files}; nothing is copied",
+                file=sys.stderr,
+            )
+            return 3
+
+        items = []
+        seen = {}
+        for raw in raw_sources:
+            source, rel = resolve_source(raw, root)
+            rel_text = rel.as_posix()
+            if rel_text in seen:
+                print(f"error: {rel_text}: named twice", file=sys.stderr)
+                return 2
+            seen[rel_text] = source
+            try:
+                data = source.read_bytes()
+            except OSError as exc:
+                print(f"error: {raw}: cannot read ({exc.strerror or exc})",
+                      file=sys.stderr)
+                return 2
+            items.append(Item(rel_text, source, data, digest(data)))
+
+        sums_path = dest / SUMS
+        existing_text = None
+        existing = {}
+        if sums_path.exists():
+            if sums_path.is_symlink():
+                raise Refusal(f"{SUMS}: a symlink is refused")
+            if not sums_path.is_file():
+                raise Refusal(f"{SUMS}: not a regular file")
+            existing_text, existing = parse_sums(sums_path)
+
+        for item in items:
+            target = check_target(dest, item.rel)
+            if target.exists():
+                if target.is_dir():
+                    raise Refusal(f"{item.rel}: the target is a directory")
+                if target.read_bytes() == item.data:
+                    item.status = "SKIP"
+                else:
+                    raise Refusal(
+                        f"{item.rel}: target exists with other bytes"
+                    )
+            if item.rel in existing and existing[item.rel] != item.sha:
+                raise Refusal(
+                    f"{item.rel}: already in {SUMS} with another hash"
+                )
+    except Refusal as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        # A path the system cannot look at (too long, not searchable): a
+        # refusal before any write.
+        print(f"error: {exc.strerror or exc}"
+              + (f": {exc.filename}" if exc.filename else ""), file=sys.stderr)
+        return 1
+
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+        for item in items:
+            if item.status == "SKIP":
+                continue
+            target = dest / item.rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            copy_file(target, item.data)
+    except OSError as exc:
+        print(f"error: cannot copy ({exc})", file=sys.stderr)
+        return 1
+
+    new_paths = sorted(item.rel for item in items
+                       if item.rel not in existing)
+    try:
+        if existing_text is None:
+            content = "".join(
+                f"{item.sha}  {item.rel}\n"
+                for item in sorted(items, key=lambda one: one.rel)
+            )
+            with open(sums_path, "x", encoding="utf-8", newline="\n") as handle:
+                handle.write(content)
+        else:
+            append = ""
+            if existing_text and not existing_text.endswith("\n"):
+                append += "\n"
+            by_rel = {item.rel: item for item in items}
+            append += "".join(
+                f"{by_rel[rel].sha}  {rel}\n" for rel in new_paths
+            )
+            if append:
+                with open(sums_path, "a", encoding="utf-8",
+                          newline="\n") as handle:
+                    handle.write(append)
+    except OSError as exc:
+        print(f"error: cannot write {SUMS} ({exc})", file=sys.stderr)
+        return 1
+
+    failure = None
+    try:
+        written = parse_sums(sums_path)[1]
+    except (OSError, UnicodeDecodeError):
+        written = {}
+    for item in items:
+        target = dest / item.rel
+        if item.status == "SKIP":
+            if written.get(item.rel) != item.sha:
+                item.status = "FAIL"
+                item.reason = f"sums: {SUMS} has no matching line"
+                failure = failure or (item.rel, f"sums: {SUMS} line missing or wrong")
+            continue
+        try:
+            copy_bytes = target.read_bytes()
+        except OSError as exc:
+            item.status = "FAIL"
+            item.reason = f"sums: cannot read the copy ({exc})"
+            failure = failure or (item.rel, "sums: cannot read the copy")
+            continue
+        actual = digest(copy_bytes)
+        if actual != item.sha:
+            item.status = "FAIL"
+            item.reason = (
+                f"sums: copy hash {actual[:8]} differs from {item.sha[:8]}"
+            )
+            failure = failure or (item.rel, "sums: hash mismatch")
+        elif written.get(item.rel) != actual:
+            item.status = "FAIL"
+            item.reason = f"sums: {SUMS} has no matching line"
+            failure = failure or (item.rel, f"sums: {SUMS} line missing or wrong")
+        elif copy_bytes != item.data:
+            item.status = "FAIL"
+            item.reason = "compare: copy differs from source"
+            failure = failure or (item.rel, "compare: copy differs from source")
+
+    output = render(items, dest, failure)
+    sys.stdout.buffer.write(output.encode("utf-8", "replace"))
+    sys.stdout.buffer.flush()
+    return 1 if failure is not None else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

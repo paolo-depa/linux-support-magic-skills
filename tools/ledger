@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Print the cost table of task logs and lane logs.
+
+Usage:
+  tools/ledger LOG [LOG ...] [--lanes] [--cards N]
+                  [--cards-of TASK=N ...] [--allow-missing]
+
+Each LOG is a task log (one `cost: ` line, zero or more `lane-cost: ` lines)
+or a lane log (one `cost: ` line). Lines match by prefix anywhere in the file,
+as `tools/taskcommit` matches them. The row label is the file name without
+`.md`; two files with one stem take `<folder>/<label>`, and a third equal
+label is a usage error.
+
+Output: a Markdown table, an optional per-card line, a lane-sum note when the
+lane values and the `cost:` line disagree, and a footer. `cost: ` values are
+`in=<integer> out=<integer>` with optional trailing text in parentheses;
+`lane-cost: ` values allow any trailing text. The tool adds the estimates up;
+it proves nothing about their accuracy.
+
+Exit codes: 0 printed; 1 a log has two or more `cost: ` lines (a refusal) or a
+log has no `cost: ` line without --allow-missing; 2 usage or input-format
+error; 3 unused. Standard library only, read-only: it writes nothing and runs
+no subprocess.
+"""
+
+import argparse
+import re
+import sys
+import unicodedata
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+COST_PREFIX = "cost: "
+LANE_COST_PREFIX = "lane-cost: "
+LANE_HEADING = "## Lane "
+
+COST_RE = re.compile(r"^in=([0-9]+) out=([0-9]+)(?: \(.*\))?$")
+LANE_RE = re.compile(r"^in=([0-9]+) out=([0-9]+)(?: .*)?$")
+CARDS_RE = re.compile(r"^[0-9]+$")
+
+
+@dataclass
+class Lane:
+    lane_id: str
+    line: int
+    value: str
+    parsed: tuple = None
+
+
+@dataclass
+class Row:
+    path: Path
+    label: str
+    cost: tuple = None
+    cost_lines: list = field(default_factory=list)
+    lanes: list = field(default_factory=list)
+
+
+def printable(text):
+    """Log text is data: control and format characters and a pipe become a space."""
+    return "".join(" " if char == "|" or unicodedata.category(char) in ("Cc", "Cf")
+                   else char for char in text)
+
+
+def per_card(total, cards):
+    """Integer division rounded half up for a non-negative total."""
+    return (2 * total + cards) // (2 * cards)
+
+
+def base_label(path):
+    name = path.name
+    if name.endswith(".md"):
+        name = name[:-3]
+    return printable(name)
+
+
+def read_lines(path):
+    text = path.read_text(encoding="utf-8")
+    return text.split("\n")
+
+
+def parse_log(path):
+    """Return a Row; raise ValueError carrying a (kind, message) pair."""
+    row = Row(path=path, label=base_label(path))
+    current = None
+    for number, raw in enumerate(read_lines(path), 1):
+        line = raw[:-1] if raw.endswith("\r") else raw
+        if line.startswith(LANE_HEADING):
+            lane_id = line[len(LANE_HEADING):].strip()
+            current = printable(lane_id) or "?"
+        elif line.startswith(COST_PREFIX):
+            row.cost_lines.append((number, line[len(COST_PREFIX):].rstrip(" \t")))
+        elif line.startswith(LANE_COST_PREFIX):
+            value = line[len(LANE_COST_PREFIX):].rstrip(" \t")
+            match = LANE_RE.match(value)
+            parsed = (int(match.group(1)), int(match.group(2))) if match else None
+            row.lanes.append(Lane(current or "?", number, value, parsed))
+    if len(row.cost_lines) >= 2:
+        numbers = ", ".join(str(n) for n, _ in row.cost_lines)
+        raise ValueError(
+            "duplicate",
+            f"{path}: {len(row.cost_lines)} `cost: ` lines (lines {numbers}); "
+            "exactly one is allowed",
+        )
+    if row.cost_lines:
+        number, value = row.cost_lines[0]
+        match = COST_RE.match(value)
+        if not match:
+            raise ValueError(
+                "format",
+                f"{path}:{number}: `cost: ` value is not `in=<n> out=<n> (...)`",
+            )
+        row.cost = (int(match.group(1)), int(match.group(2)))
+    return row
+
+
+def lane_sum(row):
+    """Return (in, out) when every lane value parses, else None."""
+    if not row.lanes or any(lane.parsed is None for lane in row.lanes):
+        return None
+    return (sum(lane.parsed[0] for lane in row.lanes),
+            sum(lane.parsed[1] for lane in row.lanes))
+
+
+def build_rows(paths):
+    rows = []
+    for path in paths:
+        try:
+            is_file = path.is_file()
+        except OSError as exc:
+            raise ValueError("format", f"{path}: {exc.strerror or exc}") from exc
+        if not is_file:
+            raise ValueError("format", f"{path}: no such file")
+        try:
+            rows.append(parse_log(path))
+        except UnicodeDecodeError as exc:
+            raise ValueError("format", f"{path}: not UTF-8 ({exc})") from exc
+        except OSError as exc:
+            raise ValueError("format", f"{path}: cannot read ({exc})") from exc
+    labels = [row.label for row in rows]
+    counts = Counter(labels)
+    for row in rows:
+        if counts[row.label] > 1:
+            parent = row.path.parent.name or "."
+            row.label = f"{parent}/{row.label}"
+    final = Counter(row.label for row in rows)
+    clash = sorted(label for label, count in final.items() if count > 1)
+    if clash:
+        raise ValueError(
+            "format",
+            f"two logs share the label {clash[0]!r} even with the folder",
+        )
+    return rows
+
+
+def parse_cards_of(values):
+    result = {}
+    for raw in values:
+        if "=" not in raw:
+            raise ValueError("format", f"--cards-of needs TASK=N, got {raw!r}")
+        task, _, number = raw.rpartition("=")
+        if not task or not CARDS_RE.match(number) or int(number) < 1:
+            raise ValueError("format", f"--cards-of needs TASK=N, got {raw!r}")
+        result[task] = int(number)
+    return result
+
+
+def render(rows, args, cards_of):
+    header = ["Task", "Lanes", "In", "Out"]
+    if cards_of:
+        header += ["In per card", "Out per card"]
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "| " + " | ".join(["-"] * len(header)) + " |",
+    ]
+    total_in = total_out = total_lanes = 0
+    missing = []
+    notes = []
+    for row in rows:
+        has_cards = cards_of.get(row.label)
+        if row.cost is None:
+            cells = [row.label, "-", "n/a", "n/a"]
+            if cards_of:
+                cells += ["-", "-"]
+            missing.append(row.label)
+        else:
+            cost_in, cost_out = row.cost
+            lane_count = len(row.lanes)
+            cells = [row.label,
+                     str(lane_count) if lane_count else "-",
+                     str(cost_in), str(cost_out)]
+            total_in += cost_in
+            total_out += cost_out
+            total_lanes += lane_count
+            if cards_of:
+                if has_cards:
+                    cells += [str(per_card(cost_in, has_cards)),
+                              str(per_card(cost_out, has_cards))]
+                else:
+                    cells += ["-", "-"]
+            sums = lane_sum(row)
+            if sums is not None and sums != row.cost:
+                notes.append(
+                    f"{row.label}: lane sums in={sums[0]} out={sums[1]} "
+                    "differ from the cost line"
+                )
+        lines.append("| " + " | ".join(cells) + " |")
+        if args.lanes:
+            for lane in row.lanes:
+                if lane.parsed is not None:
+                    lane_in, lane_out = str(lane.parsed[0]), str(lane.parsed[1])
+                else:
+                    lane_in = lane_out = "n/a"
+                lane_cells = [lane_in, lane_out]
+                if cards_of:
+                    lane_cells += ["-", "-"]
+                lines.append(
+                    f"| {row.label}/{lane.lane_id} | | "
+                    + " | ".join(lane_cells) + " |"
+                )
+
+    total_cells = ["Total", str(total_lanes), str(total_in), str(total_out)]
+    if cards_of:
+        total_cells += ["-", "-"]
+    lines.append("| " + " | ".join(total_cells) + " |")
+
+    lines.append("")
+    if args.cards is not None:
+        lines.append(
+            f"Per card ({args.cards} cards): "
+            f"in={per_card(total_in, args.cards)} "
+            f"out={per_card(total_out, args.cards)}"
+        )
+    lines.extend(notes)
+    lines.append(f"{len(rows)} logs, {len(missing)} without a cost line.")
+    lines.extend(f"without a cost line: {label}" for label in missing)
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/ledger",
+        description="Print the cost table of task and lane logs.",
+    )
+    parser.add_argument("logs", nargs="+", metavar="LOG")
+    parser.add_argument("--lanes", action="store_true",
+                        help="print one row per lane-cost line")
+    parser.add_argument("--cards", type=int, metavar="N",
+                        help="add the total per N cards")
+    parser.add_argument("--cards-of", action="append", default=[],
+                        metavar="TASK=N",
+                        help="add per-card columns for the named row")
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="a log without a cost line does not fail")
+    args = parser.parse_args(argv)
+
+    if args.cards is not None and args.cards < 1:
+        print("error: --cards needs an integer 1 or more", file=sys.stderr)
+        return 2
+    try:
+        cards_of = parse_cards_of(args.cards_of)
+        rows = build_rows([Path(name) for name in args.logs])
+    except ValueError as exc:
+        kind, message = exc.args
+        print(f"error: {message}", file=sys.stderr)
+        return 1 if kind == "duplicate" else 2
+
+    known = {row.label for row in rows}
+    for task in cards_of:
+        if task not in known:
+            print(f"error: --cards-of names no row {task!r}", file=sys.stderr)
+            return 2
+
+    for row in rows:
+        sums = lane_sum(row)
+        if row.cost is not None and sums is None and row.lanes:
+            bad = next(lane for lane in row.lanes if lane.parsed is None)
+            print(
+                f"warning: {row.path}: lane {bad.lane_id!r} at line {bad.line} "
+                f"is not `in=<n> out=<n>`; shown as n/a",
+                file=sys.stderr,
+            )
+
+    output = render(rows, args, cards_of)
+    sys.stdout.buffer.write(output.encode("utf-8", "replace"))
+    sys.stdout.buffer.flush()
+
+    missing = [row for row in rows if row.cost is None]
+    if missing and not args.allow_missing:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
