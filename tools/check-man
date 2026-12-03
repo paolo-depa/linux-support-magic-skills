@@ -5,7 +5,8 @@ Design: `dev/man-check.md`. The script reads cards, extracts every `## Commands`
 row, runs the tool inside the image for the row's family or release, and
 classifies the row as `confirmed`, `tool-missing`, `flag-missing`,
 `subcommand-missing` or `not-checkable`. It writes a JSON report and a short
-Markdown summary under `dev/logs/` and proposes `man` or `unverified`.
+Markdown summary under `/tmp/opencode/man-check/` and proposes `man` or
+`unverified`.
 
 Usage:
   tools/check-man                     dry run against deck/cards, write report
@@ -35,7 +36,8 @@ import _lib as lib  # noqa: E402
 TOOLS_DIR = Path(__file__).resolve().parent
 PACKAGES_FILE = TOOLS_DIR / "man-check" / "packages.txt"
 CACHE_ROOT = lib.ROOT / "dev" / "cache" / "man-check"
-DEFAULT_OUT = lib.ROOT / "dev" / "logs" / f"man-check-{datetime.date.today().isoformat()}"
+DEFAULT_OUT = (Path("/tmp/opencode/man-check")
+               / f"man-check-{datetime.date.today().isoformat()}")
 
 # Optional SLES proxies. Tried once when the cache has no result, then the
 # result is kept in dev/cache/man-check/_candidates.json.
@@ -847,7 +849,7 @@ def main(argv=None):
     parser.add_argument("--cards-dir", type=Path,
                         help="card tree to read (default: deck/cards)")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT,
-                        help=f"report prefix without extension (default: {DEFAULT_OUT.relative_to(lib.ROOT)})")
+                        help=f"report prefix without extension (default: {display(DEFAULT_OUT)})")
     parser.add_argument("--apply", action="store_true",
                         help="rewrite Verified cells and the card-level `verified` field")
     parser.add_argument("--offline", action="store_true",
@@ -868,6 +870,14 @@ def main(argv=None):
     report = build_report(cards, args.offline)
 
     out = args.out
+    try:
+        out.resolve().relative_to((lib.ROOT / "dev" / "logs").resolve())
+        under_logs = True
+    except ValueError:
+        under_logs = False
+    if under_logs:
+        print("check-man: report goes under dev/logs/; it is untracked unless you commit it",
+              file=sys.stderr)
     out.parent.mkdir(parents=True, exist_ok=True)
     json_path = out.parent / (out.name + ".json")
     md_path = out.parent / (out.name + ".md")

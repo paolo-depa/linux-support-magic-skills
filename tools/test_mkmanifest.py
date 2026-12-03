@@ -586,6 +586,201 @@ class MkManifestTest(unittest.TestCase):
         self.assertEqual(proc.stdout, expected)
         self.assertEqual(proc.stdout.count("path: "), 6)
 
+    # -- allow-protected --------------------------------------------------
+
+    def test_allow_protected_task_line_and_round_trip(self):
+        self.card("vmcore", "pc")
+        self.write(self.root / "tools/lanecheck", "old\n")
+        self.init_repo()
+        self.write(self.root / "tools/lanecheck", "new\n")  # the protected change
+        verdict_lane = self.lane(self.root / "dev/lanes/R1.md", "in=100 out=20")
+        task_lane = self.lane(self.root / "dev/lanes/W1.md", "in=200 out=30")
+        spec = (
+            "batch: E10\n"
+            "verdict: T072\n"
+            "text: review {n} cards\n"
+            f"lane: R1 {verdict_lane}\n"
+            "task: T101\n"
+            "text: cards ({n})\n"
+            "card: pc\n"
+            "path: tools/lanecheck\n"
+            "allow-protected: tools/lanecheck\n"
+            f"lane: W1 {task_lane}\n"
+            "generated: T072G\n"
+            "text: regenerate\n")
+        built = self.run_tool(spec, name="allow.txt")
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        lines = built.stdout.splitlines()
+        allow = lines.index("allow-protected: tools/lanecheck")
+        self.assertEqual(lines[allow - 1], "verdict-log: dev/logs/T072.md")
+        self.assertEqual(lines[allow + 1], "merge-logs")
+
+        manifest = self.base / "allow-manifest.txt"
+        self.write(manifest, built.stdout)
+        before = self.files_of(self.root)
+        proc = subprocess.run(
+            [sys.executable, "-B", "tools/taskcommit", str(manifest),
+             "--root", str(self.root), "--input-root", str(self.base)],
+            cwd=str(self.root), capture_output=True, text=True,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("check (dry run)", proc.stdout)
+        self.assertEqual(self.files_of(self.root), before)
+
+    def test_allow_protected_verdict_and_non_entries(self):
+        self.write(self.root / "dev/notes/v.md", "v\n")
+        lane = self.lane(self.base / "v" / "R1.md", "in=1 out=2")
+        spec = ("batch: B\nverdict: V\ntext: v\n"
+                "path: dev/notes/v.md\n"
+                "allow-protected: dev/notes/v.md\n"
+                f"lane: R1 {lane}\n")
+        proc = self.run_tool(spec, name="v-allow.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        lines = proc.stdout.splitlines()
+        log = lines.index("log: dev/logs/V.md")
+        self.assertEqual(lines[log + 1], "allow-protected: dev/notes/v.md")
+        self.assertEqual(lines[log + 2], "merge-logs")
+        for kind in ("questions", "generated"):
+            with self.subTest(kind=kind):
+                spec = (f"batch: B\n{kind}: X\ntext: x\n"
+                        "allow-protected: dev/notes/v.md\n")
+                proc = self.run_tool(spec, name=f"{kind}-allow.txt")
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("is not a key of", proc.stderr)
+
+    def test_allow_protected_refusals(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        self.write(self.root / "dev/logs/T2.md", log_text("T2"))
+        self.write(self.root / "dev/notes/ok.md", "x\n")
+        base = "batch: B\ntask: T1\ntext: x\n"
+        proc = self.run_tool(base + "allow-protected: dev/notes/other.md\n",
+                             name="ap-notpath.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("`allow-protected`", proc.stderr)
+        self.assertIn("is not a path of entry T1", proc.stderr)
+        self.assertIn("add it with `path:` first", proc.stderr)
+
+        proc = self.run_tool(base + "path: dev/notes/ok.md\n"
+                             "allow-protected: dev/notes/ok.md\n"
+                             "allow-protected: dev/notes/ok.md\n",
+                             name="ap-twice.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("`allow-protected`: dev/notes/ok.md is listed twice "
+                      "(entries T1 and T1); one line is enough", proc.stderr)
+
+        spec = ("batch: B\n"
+                "task: T1\ntext: x\npath: dev/notes/ok.md\n"
+                "allow-protected: dev/notes/ok.md\n"
+                "task: T2\ntext: y\npath: dev/notes/ok.md\n"
+                "allow-protected: dev/notes/ok.md\n")
+        proc = self.run_tool(spec, name="ap-two-entries.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("is listed twice (entries T1 and T2); one line is enough",
+                      proc.stderr)
+
+    def test_allow_protected_form_order_and_audit(self):
+        self.write(self.root / "dev/notes/a.md", "a\n")
+        self.write(self.root / "dev/notes/b.md", "b\n")
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        base = "batch: B\ntask: T1\ntext: x\npath: dev/notes/a.md\npath: dev/notes/b.md\n"
+        # the form rules of `path` apply to the value: a spec error, exit 2
+        for bad in ("/etc/passwd", "dev/../notes/a.md", "dev/notes/", "dev/*.md"):
+            with self.subTest(value=bad):
+                proc = self.run_tool(base + f"allow-protected: {bad}\n",
+                                     name="ap-form.txt")
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("`allow-protected`", proc.stderr)
+        # several values come out in spec order, one line each
+        proc = self.run_tool(base + "allow-protected: dev/notes/b.md\n"
+                             "allow-protected: dev/notes/a.md\n", name="ap-order.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        lines = proc.stdout.splitlines()
+        first = lines.index("allow-protected: dev/notes/b.md")
+        self.assertEqual(lines[first + 1], "allow-protected: dev/notes/a.md")
+        # a verdict entry with an audit lane emits dev/AUDIT.md, so it may be named
+        lane = self.lane(self.base / "v" / "R1.md", "in=1 out=2")
+        audit = self.base / "v" / "audit.md"
+        self.write(audit, "# Audit\n\n## card\n\n| a | b |\n| - | - |\n| 1 | 2 |\n")
+        proc = self.run_tool("batch: B\nverdict: V\ntext: v\n"
+                             f"lane: R1 {lane}\naudit-lane: R1 {audit}\n"
+                             "allow-protected: dev/AUDIT.md\n", name="ap-audit.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("allow-protected: dev/AUDIT.md", proc.stdout)
+
+    def test_duplicate_path_messages(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        self.write(self.root / "dev/logs/T2.md", log_text("T2"))
+        self.write(self.root / "dev/notes/ok.md", "x\n")
+        proc = self.run_tool("batch: B\ntask: T1\ntext: x\npath: dev/logs/T1.md\n",
+                             name="dup-log.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("used by T1 and T1", proc.stderr)
+        self.assertIn("the same entry lists it twice", proc.stderr)
+        self.assertIn("as the log of a task entry", proc.stderr)
+        self.assertIn("remove it from `path`", proc.stderr)
+
+        proc = self.run_tool("batch: B\ntask: T1\ntext: x\npath: dev/notes/ok.md\n"
+                             "task: T2\ntext: y\npath: dev/notes/ok.md\n",
+                             name="dup-two.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("used by T1 and T2", proc.stderr)
+        self.assertIn("a path goes in one entry", proc.stderr)
+        self.assertIn("drop the other `path` line", proc.stderr)
+
+    def test_subject_length_message(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        text100 = "x" * 96  # "T1: " is 4 characters, so the subject is 100.
+        proc = self.run_tool(f"batch: B\ntask: T1\ntext: {text100}\n",
+                             name="subj100.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn(f"subject: T1: {text100}", proc.stdout)
+        text101 = "x" * 97
+        proc = self.run_tool(f"batch: B\ntask: T1\ntext: {text101}\n",
+                             name="subj101.txt")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("`text`", proc.stderr)
+        self.assertIn("101 characters", proc.stderr)
+        self.assertIn("shorten `text` by 1 characters", proc.stderr)
+
+    def test_task_only_key_messages(self):
+        proc = self.run_tool("batch: B\nquestions: Q\ntext: q\nlane: R1 x\n",
+                             name="q-lane.txt")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("`lane` is not a key of a `questions` entry", proc.stderr)
+        self.assertIn("a questions entry has no log", proc.stderr)
+        self.assertIn("use `task: <id>`", proc.stderr)
+        self.assertIn("drop the `questions:` entry", proc.stderr)
+
+        self.write(self.root / "dev/notes/ok.md", "x\n")
+        proc = self.run_tool("batch: B\ngenerated: G\ntext: g\n"
+                             "path: dev/notes/ok.md\n", name="g-path.txt")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("`path` is not a key of a `generated` entry", proc.stderr)
+        self.assertIn("a `generated` entry has no log and no path", proc.stderr)
+        self.assertIn("drop the `generated:` entry", proc.stderr)
+
+    def test_allow_protected_writes_nothing_extra(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        self.write(self.root / "tools/lanecheck", "x\n")
+        spec = ("batch: B\ntask: T1\ntext: x\npath: tools/lanecheck\n"
+                "allow-protected: tools/lanecheck\n")
+        marker = self.base / "git-called.txt"
+        bindir = self.base / "bin"
+        stub = bindir / "git"
+        self.write(stub, f"#!/bin/sh\nprintf called > {marker}\n")
+        stub.chmod(0o755)
+        before = self.files_of(self.root)
+        proc = self.run_tool(spec, name="ap-offline.txt",
+                             env={"PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}"})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.files_of(self.root), before)
+
+        out = self.root / "dev/backlog/manifests/ap.txt"
+        proc = self.run_tool(spec, "--out", str(out), name="ap-out.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("allow-protected: tools/lanecheck", out.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

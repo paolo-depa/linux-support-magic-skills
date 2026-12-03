@@ -27,12 +27,14 @@ TOP_KEYS = ("batch", "protected-file", "pre-staged")
 ENTRY_TYPES = ("verdict", "task", "questions", "generated")
 ENTRY_KEYS = {
     "verdict": {"text", "title", "intro", "cost", "lane", "audit-lane",
-                "audit-heading", "audit-sentence", "path"},
-    "task": {"text", "title", "intro", "cost", "card", "lane", "path"},
+                "audit-heading", "audit-sentence", "path", "allow-protected"},
+    "task": {"text", "title", "intro", "cost", "card", "lane", "path",
+             "allow-protected"},
     "questions": {"text"},
     "generated": {"text"},
 }
 SINGLE_KEYS = {"text", "title", "intro", "cost", "audit-heading", "audit-sentence"}
+TASK_ONLY_KEYS = {"lane", "card", "path", "cost", "title", "intro"}
 GLOB_CHARS = ("*", "?", "[", "]")
 SKILL_REFERENCE = re.compile(r"^skills/[^/]+/references/")
 DRIVE_PATH = re.compile(r"^[A-Za-z]:[/\\]")
@@ -75,6 +77,7 @@ class Entry:
     seen: set = field(default_factory=set)
     card_paths: list = field(default_factory=list)
     paths: list = field(default_factory=list)
+    allow_protected: list = field(default_factory=list)
 
 
 @dataclass
@@ -111,22 +114,22 @@ def split_pair(value, path, number, key):
     return parts[0], parts[1].strip()
 
 
-def check_path_form(value, path, number):
+def check_path_form(value, path, number, key="path"):
     """A `path` value must be a plain repository-relative POSIX file path."""
     if not value:
-        raise SpecError(f"{path}:{number}: `path` needs a value")
+        raise SpecError(f"{path}:{number}: `{key}` needs a value")
     if value.startswith(("/", "~")) or DRIVE_PATH.match(value):
-        raise SpecError(f"{path}:{number}: `path` must be repository-relative: {value}")
+        raise SpecError(f"{path}:{number}: `{key}` must be repository-relative: {value}")
     if value.endswith("/"):
-        raise SpecError(f"{path}:{number}: `path` must name a file: {value}")
+        raise SpecError(f"{path}:{number}: `{key}` must name a file: {value}")
     if any(char in value for char in GLOB_CHARS):
-        raise SpecError(f"{path}:{number}: `path` must not hold a glob: {value}")
+        raise SpecError(f"{path}:{number}: `{key}` must not hold a glob: {value}")
     parts = value.split("/")
     if any(part in ("", ".", "..") for part in parts):
         raise SpecError(
-            f"{path}:{number}: `path` must not hold `.`, `..` or an empty part: {value}")
+            f"{path}:{number}: `{key}` must not hold `.`, `..` or an empty part: {value}")
     if parts[0] == ".git":
-        raise SpecError(f"{path}:{number}: `path` must not lie inside `.git/`: {value}")
+        raise SpecError(f"{path}:{number}: `{key}` must not lie inside `.git/`: {value}")
 
 
 def parse_spec(path):
@@ -168,6 +171,17 @@ def parse_spec(path):
         if current is None:
             raise SpecError(f"{path}:{number}: entry key `{key}` before any entry")
         if key not in ENTRY_KEYS[current.kind]:
+            if current.kind in ("questions", "generated") and key in TASK_ONLY_KEYS:
+                if current.kind == "questions":
+                    no_log = "a questions entry has no log"
+                    drop = "drop the `questions:` entry"
+                else:
+                    no_log = "a `generated` entry has no log and no path"
+                    drop = "drop the `generated:` entry"
+                raise SpecError(
+                    f"{path}:{number}: `{key}` is not a key of a `{current.kind}` entry; "
+                    f"{no_log}. If the questions come with a lane log, use `task: <id>` "
+                    f"with `path: {QUESTIONS_PATH}` and `lane:` lines, and {drop}")
             raise SpecError(
                 f"{path}:{number}: `{key}` is not a key of a `{current.kind}` entry")
         if key in SINGLE_KEYS:
@@ -188,6 +202,9 @@ def parse_spec(path):
         elif key == "path":
             check_path_form(value, path, number)
             current.paths.append(value)
+        elif key == "allow-protected":
+            check_path_form(value, path, number, key="allow-protected")
+            current.allow_protected.append(value)
         elif key == "text":
             current.text = value
         elif key == "title":
@@ -256,6 +273,36 @@ def resolve_cards(spec, root):
         if len(set(entry.cards)) != len(entry.cards):
             raise Refusal(f"`card`: {entry.id}: a card id is repeated in the task")
         entry.card_paths = [resolve_card(root, card) for card in entry.cards]
+
+
+def emitted_paths(entry):
+    """The paths this entry writes into the manifest itself."""
+    if entry.kind == "verdict":
+        paths = list(entry.paths)
+        if entry.audit_lanes:
+            paths.append(AUDIT_PATH)
+        paths.append(f"dev/logs/{entry.id}.md")
+        return paths
+    return list(entry.card_paths) + [f"dev/logs/{entry.id}.md"] + list(entry.paths)
+
+
+def check_allow_protected(spec):
+    seen = {}
+    for entry in spec.entries:
+        if not entry.allow_protected:
+            continue
+        emitted = emitted_paths(entry)
+        for value in entry.allow_protected:
+            if value not in emitted:
+                raise Refusal(
+                    f"`allow-protected`: {value} is not a path of entry {entry.id}; "
+                    "add it with `path:` first")
+            if value in seen:
+                other = seen[value]
+                raise Refusal(
+                    f"`allow-protected`: {value} is listed twice "
+                    f"(entries {other.id} and {entry.id}); one line is enough")
+            seen[value] = entry
 
 
 def forbidden_path(value):
@@ -391,8 +438,20 @@ def build(spec, root):
 
     def add_path(path, entry):
         if path in owners:
-            raise Refusal(f"`path`: {path} used by {owners[path]} and {entry.id}")
-        owners[path] = entry.id
+            first = owners[path]
+            if first is entry:
+                note = "the same entry lists it twice"
+                if path == f"dev/logs/{entry.id}.md" or (
+                        entry.kind == "verdict" and path == AUDIT_PATH):
+                    note += (f"; the tool already adds `{path}` as the log of a task "
+                             f"entry, so remove it from `path`")
+                raise Refusal(
+                    f"`path`: {path} used by {entry.id} and {entry.id} ({note})")
+            raise Refusal(
+                f"`path`: {path} used by {first.id} and {entry.id} "
+                "(a path goes in one entry; keep it in the entry that changes it "
+                "and drop the other `path` line)")
+        owners[path] = entry
         lines.append(f"path: {path}")
 
     for entry in spec.entries:
@@ -400,8 +459,11 @@ def build(spec, root):
         text = render_text(entry.text, count)
         subject = f"{entry.id}: {text}"
         if len(subject) > SUBJECT_MAX:
+            surplus = len(subject) - SUBJECT_MAX
             raise SpecError(
-                f"{spec.path}:{entry.number}: subject over {SUBJECT_MAX} characters")
+                f"`text`: entry {entry.id}: the subject `{subject}` is "
+                f"{len(subject)} characters, the limit is {SUBJECT_MAX}; "
+                f"shorten `text` by {surplus} characters")
         lines.append(f"commit: {entry.id}")
         lines.append(f"subject: {subject}")
 
@@ -418,6 +480,8 @@ def build(spec, root):
             for extra in entry.paths:
                 add_path(extra, entry)
             lines.append(f"log: dev/logs/{entry.id}.md")
+            for value in entry.allow_protected:
+                lines.append(f"allow-protected: {value}")
             lines.append("merge-logs")
             lines.append(f"log-title: {title}")
             lines.append(f"log-intro: {intro}")
@@ -442,6 +506,8 @@ def build(spec, root):
                 if verdict is None:
                     raise Refusal(f"`task`: {entry.id}: cards need a `verdict` entry")
                 lines.append(f"verdict-log: dev/logs/{verdict.id}.md")
+            for value in entry.allow_protected:
+                lines.append(f"allow-protected: {value}")
             if entry.lanes:
                 title = entry.title if entry.title is not None else f"{entry.id} {text}"
                 intro = entry.intro if entry.intro is not None else default_intro(entry.lanes)
@@ -490,6 +556,7 @@ def main(argv=None):
         target = check_out(root, args.out) if args.out is not None else None
         spec = parse_spec(args.spec)
         resolve_cards(spec, root)
+        check_allow_protected(spec)
         check_paths(spec, root)
         check_lanes(spec, root)
         check_inputs(spec, root)
