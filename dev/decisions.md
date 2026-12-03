@@ -164,3 +164,21 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - (k) taskcommit merge-audit drops a lane's first card heading when the lane file has no carrier H1 (seen on the R5 audit lane of T076-e11).
     - Recommendation: take the items up one at a time, no action now.
     - Status: open.
+
+25. Decisions after E11 (2026-12-03).
+    - Context: the human answered the open items of entry 24 on 2026-12-03; these records make the approvals permanent so the tool and card changes can follow.
+    - Options: each item as recorded in entry 24, or leave it open.
+    - Recommendation: none in the inputs.
+    - Status: answered 2026-12-03 with these decisions, answering items (a) to (i) of entry 24 as written here; entry 24 itself is unchanged:
+      - next epic is E12, starting with a survey;
+      - review policy: a two-step check for all new cards from E12 on (a cheap runner executes the commands, the strongest tier judges the problems), with lane costs logged;
+      - `stuck-process-debugging` stays separate from `kernel-hang-analysis` (answers G5 decision 4);
+      - a new `artifacts` value `live` (ADR 0010);
+      - topics `packages` and `time-dns-tls` (ADR 0011); `live-system` keeps its meaning; the old cards are not relabelled yet, a topic re-check comes first (ADR 0010, 0011);
+      - a recall tolerance of 0.02 on `live-system` is accepted;
+      - a one-line wording fix of the card log-pam-sudo-and-faillock-lines about `faillock --reset`;
+      - the case-summary card, the `systemd-resolved` card and the SSSD content stay postponed;
+      - one exact fetch list for the man-check cache after the E12 survey;
+      - real-machine test runs after all epics, when a local lab is built;
+      - the 15 cards flagged by the placeholder-defined lint are fixed now (answers decision 16);
+      - push after this batch, from a session with network access.
