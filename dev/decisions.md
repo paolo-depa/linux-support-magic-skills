@@ -182,3 +182,18 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - real-machine test runs after all epics, when a local lab is built;
       - the 15 cards flagged by the placeholder-defined lint are fixed now (answers decision 16);
       - push after this batch, from a session with network access.
+
+26. E12 completion and open items.
+    - Context: the committed E12 results and the items still open after the pass-2 review; recorded 2026-12-03.
+    - Result recorded 2026-12-03:
+      - 15 cards (T130 6, T131 6, T132 3; T133 0) and three skills (T134 to T136);
+      - the pass-2 review (T074) came back 10 fixed, 5 approved;
+      - the deck holds 168 cards, 292 questions and 16 skills; nothing is pushed.
+    - Options and status: open for each:
+      - (a) the eight postponed cards (NFS ESTALE, NFSv4 grace, mountstats, and all five HA cluster cards) need the approved fetch and a new survey;
+      - (b) T137 and T141 are blocked (T137 for lack of cards, T141 belongs to E13);
+      - (c) the six NFS/cluster fetch groups are approved for a networking session but not landed;
+      - (d) the man-check cache list is proposed, NOT APPROVED;
+      - (e) the survey decisions D2 to D8 are still open: topic mapping, the thin rp_filter card, the six storage cards, the wdctl card, the index counts.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-03; the open items are left open.

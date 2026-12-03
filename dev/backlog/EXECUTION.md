@@ -11,6 +11,7 @@ G3 approved 2026-12-01 with these decisions: (a) full review of every weaker-tie
 2026-12-02: workflow v3 tooling (T197 to T202) done; epic E11 (T120 to T124, review T073, skills T125 to T129, review T076 E11 part) planned and approved by the human; run E11 starts with the state check E11-V and the fact survey E11-S0; nothing is pushed.
 2026-12-02: E11 written, reviewed and committed: 19 cards (T120 4, T121 4, T122 5, T123 4, T124 2; the case-summary card, the systemd-resolved card and the SSSD content are postponed) and five skills (T125 to T129); every card and every skill came back fixed from H review; the deck holds 153 cards, 262 questions and 13 skills; nothing is pushed.
 2026-12-03: epic E12 (network, storage, NFS and cluster) approved; run E12 starts with preflight E12-V, registration E12-0 and the fact survey E12-S0; writers start only after the survey gate; nothing is pushed.
+2026-12-03: E12 was written, reviewed and committed with 15 cards (T130 6, T131 6, T132 3; T133 0), 8 postponed (3 NFS and 5 HA, waiting for the approved fetch) and three skills (T134 to T136; T137 blocked for lack of cards, T141 belongs to E13); the deck holds 168 cards, 292 questions and 16 skills; every card came back fixed or approved from the pass-2 review; nothing is pushed.
 Next in the critical path: the workflow v2 runs W-v2a and W-v2b, then the two-pass review trial T193 on the next writing epic, with H-S then M-S beside them.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
