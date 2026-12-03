@@ -40,3 +40,4 @@ CONFIRM WITH HUMAN: `perf record` adds load on a busy host and writes `perf.data
 ## Related
 - ebpf-tracing-overhead-and-measure-before-use: tracing cost
 - ebpf-tracing-blocked-by-kernel-lockdown-or-capabilities: privileges
+- softnet-stat-per-cpu-drops-and-time-squeeze: per-CPU dropped counts to compare with the trace

@@ -42,3 +42,7 @@ CONFIRM WITH HUMAN: `ethtool -G` changes ring entries on a live interface; confi
 - Evidence: one host (openSUSE Tumbleweed, kernel 7.3.5); ethtool absent there, so those rows rest on the page.
 - Which family ships ethtool, and its package name, are not checked.
 - Driver counter names and per-family persistence: not checked, left out.
+
+## Related
+- softnet-stat-per-cpu-drops-and-time-squeeze: separate CPU input queue drops from NIC counters
+- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace where packets drop when counters do not say
