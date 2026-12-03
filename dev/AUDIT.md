@@ -1572,3 +1572,39 @@ Rows per lane, one table per card.
 | Old claim | New claim | Source |
 | - | - | - |
 | Description said to read the options in effect first, then counters and sockets, then timing | Read tasks and counters first, then codes and timing, then the options in effect (the workflow order) | skills/nfs-analysis/SKILL.md Workflow steps 1 to 7 |
+
+## T074c fresh-session review of 22 Related-link edits; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R4
+
+## blktrace-blkparse-btt-queue-versus-device-latency
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `- block-io-error-line-fields: the block error lines that stretch device time` | `- block-io-error-line-fields: failed-request lines to check beside the slow requests` | target card summary and Details (deck/cards) |
+
+## nic-drops-ip-link-ethtool-statistics-and-ring-size
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace which drop reason fired` | `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace where packets drop when counters do not say` | target card summary and Details (deck/cards) |
+
+## perf-kfree-skb-tracing-drop-reasons-and-dropwatch
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `- softnet-stat-per-cpu-drops-and-time-squeeze: CPU backlog drop reason checked against softnet_stat` | `- softnet-stat-per-cpu-drops-and-time-squeeze: per-CPU dropped counts to compare with the trace` | target card summary and Details (deck/cards) |
+
+## softnet-stat-per-cpu-drops-and-time-squeeze
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: the CPU backlog drop reason in the trace` | `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace where packets drop when counters give no location` | target card summary and Details (deck/cards) |
+
+## tcp-retransmit-counters-and-path-mtu-black-hole-checks
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace a local drop reason behind retransmits` | `- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace where this host drops packets, if drops are suspected` | target card summary and Details (deck/cards) |
