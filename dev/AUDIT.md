@@ -1331,3 +1331,16 @@ Rows per lane, one table per card.
 | Old claim | New claim | Source |
 | - | - | - |
 | `faillock --reset` clears a record: a state change, not a reading step. | `faillock --reset` clears a user's record: a state change; a human must confirm before it is run. | Task WF-F part B (safety rule: state change needs human confirmation); no new fact |
+
+## WF-RV2 fresh-session review of the taskcommit rename fix; verdict and audit
+
+Rows per lane, one table per card.
+
+### Lane TR
+
+## taskcommit rename fix
+
+| Old claim | New claim | Source |
+|---|---|---|
+| Fix skips every path already staged as deleted when running `git add` | The skip applies only to a path staged as deleted that is also absent from the work tree; a staged deletion of a file still on disk goes to `git add` and the staged-set check reports it as missing | scratch repository: `git rm --cached` on a tracked file leaves it untracked; the first version committed the deletion with exit 0 and left the file untracked, the fixed version stops with exit 4 and `missing` |
+| tools/test_taskcommit.py wrote its temporary repositories under `/tmp/opencode/WF-TC` when that folder existed | The test uses the default temporary directory only | `git diff tools/test_taskcommit.py`: the `TMP_PARENT` constant was a lane-specific path unrelated to the fix |
