@@ -160,6 +160,14 @@ This card exists only to prove that the validator accepts the topic named in its
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("0 errors", result.stdout)
 
+    def test_topic_ha_cluster_in_its_folder_passes(self):
+        self.write_card("ha-cluster/sample-ha-cluster-card.md",
+                        self.topic_fixture("sample-ha-cluster-card",
+                                           "ha-cluster"))
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 errors", result.stdout)
+
     def test_defect_unknown_topic(self):
         self.write_card("performance/sample-performance-card.md",
                         self.topic_fixture("sample-performance-card",

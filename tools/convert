@@ -81,6 +81,7 @@ ARTIFACT_BY_TOPIC = {
     "live-system": ["kernel-log"],
     "packages": ["live"],
     "time-dns-tls": ["live"],
+    "ha-cluster": ["live"],
     "kernel-log": ["kernel-log"],
     "system-log": ["kernel-log"],
     "process-core": ["core", "binary"],
