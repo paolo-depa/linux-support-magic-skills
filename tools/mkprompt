@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""Build a worker dispatch prompt from dev/backlog/templates/dispatch.md.
+
+The template holds both the fixed text that every prompt must carry and the
+prompt skeleton. Both are read by structure from the file itself, so an edit of
+the template changes every later prompt. The tool writes nothing: the prompt
+goes to standard output only.
+
+Usage:
+  tools/mkprompt ROLE LANE TASK --tier L|M|H --goal TEXT
+                 --may-change PATH [--may-change PATH ...]
+                 --facts TEXT --acceptance TEXT --context TEXT
+                 [--budget N] [--repo DIR]
+
+ROLE is one of the templates in dev/backlog/templates other than dispatch.md and
+must be named in the `- ROLE:` line there. LANE and TASK match
+^[A-Za-z0-9][A-Za-z0-9._-]*$; the lane `shared` is reserved.
+
+Exit codes: 0 printed; 1 a missing field (all named), a failed line check, or a
+role template that dispatch.md does not list; 2 a usage error or a template that
+cannot be read as the extraction rules expect; 3 the prompt is over --budget.
+Standard library only, no network, no subprocess, never runs git.
+
+See section 5 of dev/workflow-v4.md.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+# The tool is read-only; do not let the _lib import leave bytecode behind.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+DEFAULT_BUDGET = 1200
+TIERS = ("L", "M", "H")
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+RESERVED = "shared"
+REPLY_CAP = "Reply in at most 8 lines; the details are in the log."
+PLACEHOLDERS = (
+    "TASK_ID", "LANE", "ROLE", "TIER", "GOAL",
+    "FILES_MAY_CHANGE", "FACT_SOURCES", "ACCEPTANCE", "CONTEXT",
+)
+PLACEHOLDER_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:"
+    + "|".join(sorted(PLACEHOLDERS, key=len, reverse=True))
+    + r")(?![A-Za-z0-9_])"
+)
+CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+FIXED_HEADING = "## Fixed text"
+PROMPT_HEADING = "## Prompt"
+BRACKET = "[the fixed text"
+ROLE_HEADING = "- ROLE:"
+
+
+class TemplateError(Exception):
+    """dev/backlog/templates/dispatch.md does not follow the expected shape."""
+
+
+def trim(lines):
+    """Drop blank lines at both ends; keep the rest byte for byte."""
+    start, end = 0, len(lines)
+    while start < end and not lines[start].strip():
+        start += 1
+    while end > start and not lines[end - 1].strip():
+        end -= 1
+    return lines[start:end]
+
+
+def read_lines(path):
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise TemplateError(f"cannot read {path}: {exc}")
+    if b"\r" in data:
+        raise TemplateError(f"{path} holds a CR; the template must use LF")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise TemplateError(f"{path} is not UTF-8")
+    return text.split("\n")
+
+
+def find_heading(lines, prefix):
+    for number, line in enumerate(lines, 1):
+        if line.startswith(prefix):
+            return number - 1
+    return None
+
+
+def section_after(lines, start, stop_prefix):
+    end = len(lines)
+    for number in range(start + 1, len(lines)):
+        if lines[number].startswith(stop_prefix):
+            end = number
+            break
+    return trim(lines[start + 1:end])
+
+
+def extract_fixed(lines, display):
+    start = find_heading(lines, FIXED_HEADING)
+    if start is None:
+        raise TemplateError(f"{display}: no '{FIXED_HEADING}' heading")
+    body = section_after(lines, start, "## ")
+    if not body:
+        raise TemplateError(f"{display}:{start + 1}: empty fixed text")
+    if REPLY_CAP not in body:
+        raise TemplateError(
+            f"{display}: fixed text no longer carries the reply-cap line")
+    return body
+
+
+def extract_skeleton(lines, display):
+    start = find_heading(lines, PROMPT_HEADING)
+    if start is None:
+        raise TemplateError(f"{display}: no '{PROMPT_HEADING}' heading")
+    end = None
+    for number in range(start + 1, len(lines)):
+        if lines[number].startswith(BRACKET):
+            end = number
+            break
+    if end is None:
+        raise TemplateError(f"{display}: no line starting '{BRACKET}'")
+    body = trim(lines[start + 1:end])
+    text = "\n".join(body)
+    for word in PLACEHOLDERS:
+        pattern = r"(?<![A-Za-z0-9_])" + re.escape(word) + r"(?![A-Za-z0-9_])"
+        if not re.search(pattern, text):
+            raise TemplateError(f"{display}: skeleton has no {word}")
+    return body
+
+
+def role_names(folder):
+    if not folder.is_dir():
+        raise TemplateError(f"template folder missing: {folder}")
+    names = []
+    for path in folder.glob("*.md"):
+        if path.is_file() and path.name != "dispatch.md":
+            names.append(path.stem)
+    return sorted(names)
+
+
+def listed_roles(lines, display):
+    for line in lines:
+        if line.startswith(ROLE_HEADING):
+            tail = line[len(ROLE_HEADING):]
+            names = re.split(r",|\s+or\s+", tail)
+            return {name.strip().rstrip(".") for name in names if name.strip()}
+    raise TemplateError(f"{display}: no '{ROLE_HEADING}' line")
+
+
+def missing_fields(args):
+    wanted = [
+        ("--tier", args.tier),
+        ("--goal", args.goal),
+        ("--may-change", args.may_change),
+        ("--facts", args.facts),
+        ("--acceptance", args.acceptance),
+        ("--context", args.context),
+    ]
+    return [name for name, value in wanted if value is None or value == []]
+
+
+def refusal(message):
+    print(f"error: {message}", file=sys.stderr)
+    return 1
+
+
+def usage(message):
+    print(f"error: {message}", file=sys.stderr)
+    return 2
+
+
+def field_values(args):
+    values = [
+        ("--goal", args.goal),
+        ("--facts", args.facts),
+        ("--acceptance", args.acceptance),
+        ("--context", args.context),
+    ]
+    for path in args.may_change:
+        values.append(("--may-change", path))
+    return values
+
+
+def pasted_brief(values, fixed_text, worker_brief, role_template):
+    fixed_lines = set(fixed_text.split("\n"))
+    for display, text in (("dev/worker-brief.md", worker_brief),
+                          ("role template", role_template)):
+        for line in text.split("\n"):
+            if len(line) < 40 or line in fixed_lines:
+                continue
+            for label, value in values:
+                if line in value:
+                    return (f"{label} copies a line of {display}: "
+                            f"{line[:40]!r}")
+    for label, value in values:
+        for line in value.split("\n"):
+            if line.startswith("# Worker brief"):
+                return f"{label} holds the worker-brief H1"
+            if line.startswith("# ") and line.endswith(" template"):
+                return f"{label} holds a template H1"
+    return None
+
+
+def check_fields(values, may_change):
+    for label, value in values:
+        if not value:
+            return f"{label} is empty"
+        if CONTROL_RE.search(value):
+            return f"{label} holds a control character"
+    for path in may_change:
+        if ", " in path:
+            return f"--may-change {path!r} holds a comma and a space"
+        if ".." in path.split("/"):
+            return f"--may-change {path!r} holds a '..' component"
+    return None
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/mkprompt",
+        description="Print a worker dispatch prompt built from dispatch.md.",
+    )
+    parser.add_argument("role", metavar="ROLE", help="one of the role templates")
+    parser.add_argument("lane", metavar="LANE", help="lane name")
+    parser.add_argument("task", metavar="TASK", help="task id, also the log name")
+    parser.add_argument("--tier", choices=TIERS, default=None,
+                        help="task tier L, M or H")
+    parser.add_argument("--goal", default=None, metavar="TEXT",
+                        help="the outcome in one sentence")
+    parser.add_argument("--may-change", action="append", default=None,
+                        metavar="PATH", help="a path the worker may edit; repeatable")
+    parser.add_argument("--facts", default=None, metavar="TEXT",
+                        help="the only facts the worker may use")
+    parser.add_argument("--acceptance", default=None, metavar="TEXT",
+                        help="the check that closes the task")
+    parser.add_argument("--context", default=None, metavar="TEXT",
+                        help="one line the worker cannot infer from the files")
+    parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET,
+                        metavar="N",
+                        help=f"ceiling in estimated tokens (default {DEFAULT_BUDGET})")
+    parser.add_argument("--repo", default=None, metavar="DIR",
+                        help="repository root (default: parent of the tools directory)")
+    args = parser.parse_args(argv)
+
+    repo = Path(args.repo).resolve() if args.repo else Path(__file__).resolve().parent.parent
+    folder = repo / "dev" / "backlog" / "templates"
+    dispatch = folder / "dispatch.md"
+
+    # -- usage errors -----------------------------------------------------
+    if args.lane == RESERVED:
+        return usage(f"the lane {RESERVED!r} is reserved")
+    if not NAME_RE.match(args.lane):
+        return usage(f"invalid lane name {args.lane!r}")
+    if not NAME_RE.match(args.task):
+        return usage(f"invalid task name {args.task!r}")
+
+    try:
+        roles = role_names(folder)
+    except TemplateError as exc:
+        return usage(str(exc))
+    if args.role not in roles:
+        listed = ", ".join(roles) if roles else "none"
+        return usage(f"unknown role {args.role!r}; roles: {listed}")
+
+    # -- missing fields ---------------------------------------------------
+    missing = missing_fields(args)
+    if missing:
+        return refusal("missing field(s): " + ", ".join(missing))
+
+    args.may_change = list(args.may_change)
+
+    # -- the template -----------------------------------------------------
+    display = "dev/backlog/templates/dispatch.md"
+    try:
+        lines = read_lines(dispatch)
+        fixed_lines = extract_fixed(lines, display)
+        skeleton_lines = extract_skeleton(lines, display)
+        listed = listed_roles(lines, display)
+    except TemplateError as exc:
+        return usage(str(exc))
+
+    if args.role not in listed:
+        return refusal(f"role template {args.role}.md exists but dispatch.md "
+                       "does not list it")
+
+    try:
+        worker_brief = "\n".join(read_lines(repo / "dev" / "worker-brief.md"))
+        role_template = "\n".join(
+            read_lines(folder / f"{args.role}.md"))
+    except TemplateError as exc:
+        return usage(str(exc))
+
+    fixed_text = "\n".join(fixed_lines)
+    skeleton_text = "\n".join(skeleton_lines)
+    values = {
+        "TASK_ID": args.task,
+        "LANE": args.lane,
+        "ROLE": args.role,
+        "TIER": args.tier,
+        "GOAL": args.goal,
+        "FILES_MAY_CHANGE": ", ".join(args.may_change),
+        "FACT_SOURCES": args.facts,
+        "ACCEPTANCE": args.acceptance,
+        "CONTEXT": args.context,
+    }
+    filled = PLACEHOLDER_RE.sub(lambda match: values[match.group(0)],
+                                skeleton_text)
+    output = filled + "\n\n" + fixed_text + "\n"
+
+    # -- line checks on the finished text ---------------------------------
+    first = output.split("\n", 1)[0]
+    if not first.startswith(f"Task {args.task}."):
+        return refusal(f"line 1 does not start 'Task {args.task}.'")
+    for fragment in (f"Lane: {args.lane}.", f"Role: {args.role}.",
+                     f"Tier: {args.tier}."):
+        if fragment not in first:
+            return refusal(f"line 1 does not contain {fragment!r}")
+
+    out_lines = output.split("\n")
+    if out_lines.count(REPLY_CAP) != 1:
+        return refusal("the reply-cap line does not occur exactly once")
+    non_blank = [line for line in out_lines if line.strip()]
+    if not non_blank or non_blank[-1] != REPLY_CAP:
+        return refusal("the reply-cap line is not the last non-blank line")
+
+    if output != filled + "\n\n" + fixed_text + "\n":
+        return refusal("the fixed text is not verbatim after the skeleton")
+
+    if sum(1 for line in out_lines if line.startswith("Context:")) != 1:
+        return refusal("the Context: line is not exactly one line")
+    values_list = field_values(args)
+    for label, value in values_list:
+        if "\n" in value or "\r" in value:
+            return refusal(f"{label} holds a newline or a carriage return")
+
+    problem = pasted_brief(values_list, fixed_text, worker_brief, role_template)
+    if problem:
+        return refusal(problem)
+
+    problem = check_fields(values_list, args.may_change)
+    if problem:
+        return refusal(problem)
+
+    if args.role == "writer" and "tools/lane-brief" not in args.facts:
+        return refusal("the writer role needs --facts to name tools/lane-brief")
+
+    size = lib.tokens(output)
+    if size > args.budget:
+        print(f"error: the prompt is about {size} tokens, over --budget "
+              f"{args.budget}", file=sys.stderr)
+        return 3
+
+    sys.stdout.buffer.write(output.encode("utf-8"))
+    sys.stdout.buffer.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
