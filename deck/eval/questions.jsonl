@@ -260,3 +260,33 @@
 {"q": "is a tainted kernel with a third party module a support problem, what do I record", "expect": ["support-state-facts-to-record-before-escalation"], "k": 3, "topic": "support-bundles"}
 {"q": "how do I check a sosreport archive is not corrupt and record its sha256 before sending it", "expect": ["evidence-archive-check-size-and-checksum-before-upload"], "k": 3, "topic": "support-bundles"}
 {"q": "archive is too big to attach to the case, how do I split it into pieces", "expect": ["evidence-archive-check-size-and-checksum-before-upload"], "k": 3, "topic": "support-bundles"}
+{"q": "rx_missed_errors keeps rising but the socket shows no error, which counters do I read", "expect": ["nic-drops-ip-link-ethtool-statistics-and-ring-size"], "k": 3, "topic": "performance"}
+{"q": "how do I see the NIC ring size and change it with ethtool", "expect": ["nic-drops-ip-link-ethtool-statistics-and-ring-size"], "k": 3, "topic": "performance"}
+{"q": "what do the columns of /proc/net/softnet_stat mean and which one is dropped", "expect": ["softnet-stat-per-cpu-drops-and-time-squeeze"], "k": 3, "topic": "performance"}
+{"q": "time_squeeze keeps growing on one CPU, what does it say about softirq", "expect": ["softnet-stat-per-cpu-drops-and-time-squeeze"], "k": 3, "topic": "performance"}
+{"q": "read nf_conntrack_count against nf_conntrack_max on a live host", "expect": ["conntrack-count-max-and-stat-counters-live-read"], "k": 3, "topic": "performance"}
+{"q": "the conntrack drop counter is non-zero, does that mean the table was full", "expect": ["conntrack-count-max-and-stat-counters-live-read"], "k": 3, "topic": "performance"}
+{"q": "how do I read the rp_filter value for all, default and one interface and the nstat counter for reverse path drops", "expect": ["rp-filter-values-and-reverse-path-counter-live-read"], "k": 3, "topic": "live-system"}
+{"q": "nstat shows TcpExtIPReversePathFilter, why does a second run print different numbers than the first", "expect": ["rp-filter-values-and-reverse-path-counter-live-read"], "k": 3, "topic": "live-system"}
+{"q": "large packets hang but small ones work, how do I check TCP retransmits and path MTU with ss and ping", "expect": ["tcp-retransmit-counters-and-path-mtu-black-hole-checks"], "k": 3, "topic": "performance"}
+{"q": "what do tcp_mtu_probing 0 1 2 mean and where is tcp_base_mss read", "expect": ["tcp-retransmit-counters-and-path-mtu-black-hole-checks"], "k": 3, "topic": "performance"}
+{"q": "how to trace kfree_skb drops with perf record on a tracepoint and what about dropwatch", "expect": ["perf-kfree-skb-tracing-drop-reasons-and-dropwatch"], "k": 3, "topic": "performance"}
+{"q": "since which kernel does kfree_skb_reason and SKB_DROP_REASON_CPU_BACKLOG exist", "expect": ["perf-kfree-skb-tracing-drop-reasons-and-dropwatch"], "k": 3, "topic": "performance"}
+{"q": "iostat shows high await, how do I tell whether the delay is in the kernel queue or the device with blktrace and btt", "expect": ["blktrace-blkparse-btt-queue-versus-device-latency"], "k": 3, "topic": "performance"}
+{"q": "what do the Q, D and C events mean in blkparse and how do I get Q2D and D2C latencies from btt", "expect": ["blktrace-blkparse-btt-queue-versus-device-latency"], "k": 3, "topic": "performance"}
+{"q": "multipath path keeps flapping, how do I see whether a path is marginal or delayed and which settings control it", "expect": ["multipath-state-marginal-path-settings-and-multipathd-show"], "k": 3, "topic": "live-system"}
+{"q": "multipathd show paths format wildcards for checker state and marginal state", "expect": ["multipath-state-marginal-path-settings-and-multipathd-show"], "k": 3, "topic": "live-system"}
+{"q": "nvme ana-log is deprecated, what replaces it to read the ANA log page", "expect": ["nvme-of-subsystem-paths-ana-state-and-reconnect-options"], "k": 3, "topic": "live-system"}
+{"q": "how do I list NVMe subsystems and their controller paths and which connect options set the reconnect delay", "expect": ["nvme-of-subsystem-paths-ana-state-and-reconnect-options"], "k": 3, "topic": "live-system"}
+{"q": "Does xfs_metadump anonymize the dump or does -o disable obfuscation?", "expect": ["xfs-metadump-before-repair-flags-dirty-log-and-limits"], "k": 3, "topic": "support-bundles"}
+{"q": "xfs image with a dirty log before running xfs_repair", "expect": ["xfs-metadump-before-repair-flags-dirty-log-and-limits"], "k": 3, "topic": "support-bundles"}
+{"q": "btrfs space full but df shows free, metadata versus data block groups", "expect": ["btrfs-space-evidence-df-show-usage-and-snapper-list"], "k": 3, "topic": "live-system"}
+{"q": "list btrfs snapshots and configurations before cleanup", "expect": ["btrfs-space-evidence-df-show-usage-and-snapper-list"], "k": 3, "topic": "live-system"}
+{"q": "btrfs balance returns ENOSPC, usage filter", "expect": ["btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete"], "k": 3, "topic": "live-system"}
+{"q": "free btrfs space by deleting snapshots and disabling quotas", "expect": ["btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete"], "k": 3, "topic": "live-system"}
+{"q": "NFS mount returns EIO after retries, is a soft mount safe for data", "expect": ["nfs-timeo-retrans-soft-and-softreval-behaviour"], "k": 3, "topic": "live-system"}
+{"q": "NFS server is down, softreval serves cached paths and attributes", "expect": ["nfs-timeo-retrans-soft-and-softreval-behaviour"], "k": 3, "topic": "live-system"}
+{"q": "how to see which nfs mount options are really in effect on a mount", "expect": ["nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect"], "k": 3, "topic": "live-system"}
+{"q": "nfs lookupcache none costs performance and nconnect connection limit", "expect": ["nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect"], "k": 3, "topic": "live-system"}
+{"q": "boot hangs waiting for an NFS mount listed in fstab", "expect": ["nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering"], "k": 3, "topic": "system-log"}
+{"q": "systemd ordering of network mounts around remote-fs.target and _netdev", "expect": ["nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering"], "k": 3, "topic": "system-log"}
