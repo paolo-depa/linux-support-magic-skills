@@ -37,7 +37,7 @@ Escalation: a blocked task moves up one tier, with its log. Each tier gets at mo
 
 ## Worker prompts
 
-A worker reads `dev/worker-brief.md` and the matching template under `dev/backlog/templates/` (`writer.md`, `reviewer.md`, `survey.md`, `commit.md`) instead of receiving the rules pasted into its prompt. The dispatcher builds every prompt from `dev/backlog/templates/dispatch.md` and adds only the task-specific lines: task id, lane, goal, files it may change, fact sources and acceptance. Do not restate this file in a prompt.
+A worker reads `dev/worker-brief.md` and the matching template under `dev/backlog/templates/` (`writer.md`, `reviewer.md`, `reviewer2.md`, `runner.md`, `survey.md`, `commit.md`, `editor.md`, `check.md`, `skill-writer.md`, `skill-reviewer.md`) instead of receiving the rules pasted into its prompt. The dispatcher builds every prompt from `dev/backlog/templates/dispatch.md` and adds only the task-specific lines: task id, lane, goal, files it may change, fact sources and acceptance. Do not restate this file in a prompt.
 
 ## Card definition of done
 

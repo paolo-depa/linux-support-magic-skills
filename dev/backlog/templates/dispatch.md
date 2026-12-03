@@ -18,7 +18,7 @@ Reply in at most 8 lines; the details are in the log.
 
 - TASK_ID: the backlog task id; it is also the log name.
 - LANE: the lane name, also the `/tmp/opencode/<LANE>/` folder and the name in the survey's lane blocks (`<!-- lane: LANE -->`).
-- ROLE: writer, reviewer, reviewer2, runner, survey or commit.
+- ROLE: writer, reviewer, reviewer2, runner, survey, commit, editor, check, skill-writer or skill-reviewer.
 - TIER: `L`, `M` or `H`, from the task row.
 - GOAL: the outcome in one sentence.
 - FILES_MAY_CHANGE: the exact paths the worker may edit.

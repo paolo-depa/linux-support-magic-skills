@@ -10,6 +10,7 @@ A gap is filled by the word `unverified` or `not checked`, never by recall.
 - Too big, unclear or outside your tier: make no edits and reply `ESCALATE: <tier> - <reason>` with your findings. If you notice late, revert only your own changes first.
 - A weaker-tier worker writes `STATUS: BLOCKED_TOO_COMPLEX: <reason>` instead of guessing, and also instead of cutting sourced content to fit the size limit.
 - Delete only temporary files you created. List them in the reply. Never delete a file that existed before or is tracked.
+- Never delete a git-ignored folder such as `tools/__pycache__` or anything under `dev/cache` or `dev/research`; kill no process.
 
 ## 3. Defect classes (a writer avoids them, a reviewer tests each one)
 - A command or flag meaning stated from memory.
@@ -46,4 +47,8 @@ A gap is filled by the word `unverified` or `not checked`, never by recall.
 - Log after each card, not at the end.
 - Notes for the reviewer go in the task log, never inside a retrieval question text (no `(synthetic)` or similar label in `q`).
 - The task log ends with one `STATUS:` line and one cost line `cost: in=<n> out=<n> (estimate)`.
+- A lane or task log starts with an H1 title line (taskcommit refuses a lane log without one).
+- The `STATUS:` line is exactly `STATUS: DONE`, `STATUS: BLOCKED_TOO_COMPLEX: <reason>` or `STATUS: NEEDS_INPUT: <what>` and nothing else on that line (put a summary on a `Result:` line before it). No other line of the log may start with `STATUS: ` or `cost: `; taskcommit counts and drops such lines.
+- The cost line is `cost: in=<integer> out=<integer> (estimate)` with plain integers (no tilde, no comma, no k).
+- An audit file starts with an H1 title line (taskcommit drops the first non-blank line as the carrier), and each card or skill block has an H2 heading `## <id>` followed by its table `| Old claim | New claim | Source |`.
 - Reports in English. Keep tool output short; print no file twice; read only what you need.
