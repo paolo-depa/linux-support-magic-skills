@@ -230,3 +230,18 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - (g) lab runs wait.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-03; the open items are left open.
+
+29. Workflow v4 tooling and open decisions.
+    - Context: the workflow v4 run (WF4) was completed on 2026-12-03: six new tools (`lanecheck`, `ledger`, `snapshot`, `fetch-sources`, `mkprompt`, `hedgelint`), two fixes (`mkmanifest` with an `allow-protected` key, `check-man` with its report folder moved outside the repository), the design page, updated templates and a new orchestrator checklist. Both review lanes came back with all eight review groups fixed. About 100 mutations were run by the first reviewer. Defects fixed: symlink and path escapes, a duplicate Related section accepted by the link-only proof, redirects followed before a scheme check, unwritten-file refusals, and tests that did not fail when the code was broken.
+    - Options and status: open for each:
+      - D1: limit the runner step to claims with a runnable command. Recommendation (b): limit to rows with a runnable command.
+      - D2: an M reviewer for link-only batches. Recommendation (b): an M reviewer when `lanecheck --related-only` passes, with an H spot check; needs an exception to the `AGENTS.md` Truth sentence on strongest-tier verdicts.
+      - D3: a writer size target of 520 tokens and splitting old cards at 642 to 699 tokens. Recommendation (b) now (a template edit); (c) (plus the split) as its own plan.
+      - D4: the man-check cache extension. Recommendation (b): a short list of tools, run once by a human or a networked orchestrator.
+      - Eight `yes` rows of `dev/fetch/e12.txt` are program sources or a config template that the survey did not name (fetched during E12); confirm they are covered.
+      - G5 items 3 and 4 of the approved E12 fetch have no manifest row and no file.
+      - `hedgelint` calibration: 16 of 76 audited old claims contain a flagged word; 68 of 89 flagged sentences were in no audit row. Reviewer recommendation: keep it as a report tool and re-run the calibration after the next writing wave.
+      - `check-kmsg` still writes its reports into `dev/logs/` by default (a later small task).
+      - `tools/fetch-sources` is run only by a human or a network-enabled orchestrator.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-03; the open items are left open.

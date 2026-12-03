@@ -13,6 +13,8 @@ G3 approved 2026-12-01 with these decisions: (a) full review of every weaker-tie
 2026-12-03: epic E12 (network, storage, NFS and cluster) approved; run E12 starts with preflight E12-V, registration E12-0 and the fact survey E12-S0; writers start only after the survey gate; nothing is pushed.
 2026-12-03: E12 was written, reviewed and committed with 15 cards (T130 6, T131 6, T132 3; T133 0), 8 postponed (3 NFS and 5 HA, waiting for the approved fetch) and three skills (T134 to T136; T137 blocked for lack of cards, T141 belongs to E13); the deck holds 168 cards, 292 questions and 16 skills; every card came back fixed or approved from the pass-2 review; nothing is pushed.
 2026-12-03: the approved NFS and cluster sources were fetched and the eight postponed cards were surveyed again (`dev/e12b-fact-survey.md`) and written as ten cards (T132b 3, T133 7; topic `ha-cluster` added by ADR 0012); every card came back fixed or approved from the pass-2 review (9 fixed, 1 approved); two skills (T137 `ha-cluster-analysis` new, `nfs-analysis` reworked to eight cards); the deck holds 178 cards, 12 topics, 312 questions and 17 skills; T141 belongs to E13.
+2026-12-03: the workflow v4 tooling run (WF4) was planned and approved by the human: a design page, six tool lanes (`lanecheck`, `ledger` with `snapshot`, `fetch-sources`, `mkprompt`, fixes to `mkmanifest` and `check-man`, `hedgelint`), a documents lane, two fresh H review lanes, a commit batch and a final check; no card, skill, topic, ADR or review policy changes; nothing is pushed.
+2026-12-03: the workflow v4 tooling was built and reviewed: six new tools (`lanecheck`, `ledger`, `snapshot`, `fetch-sources`, `mkprompt`, `hedgelint`), `mkmanifest` with an `allow-protected` key and `check-man` with its report folder moved out of the repository, a design page, updated templates and an orchestrator checklist; eight review groups all came back fixed; the review policy and the cards are unchanged; nothing is pushed.
 Next in the critical path: the workflow v2 runs W-v2a and W-v2b, then the two-pass review trial T193 on the next writing epic, with H-S then M-S beside them.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
@@ -60,6 +62,7 @@ Logs carry the per-task verdict; this section is a pointer, not the record.
 | W-v3 | H + M | 14 | T197 (H); then T198, T199, T200, T201 (M, four lanes in parallel); then T202 (H, two review lanes) | E10 done; human approval 2026-12-02 | commit batch with allow-protected for tools/ |
 | E11 | H + M | 25 | survey E11-S0 (H); writers: four M lanes (T120 to T123) and one H lane (T124); H review lanes (T073, at most two at once); questions; skills T125 to T129 (M) then the H review (T076, E11 part) | W-v3 done; human approval 2026-12-02 | commit batches, no push |
 | E12 | H + M | 24 | preflight E12-V (L); registration E12-0 (L); survey E12-S0 (H); writers T130-T133 (M lanes, split at the survey gate); pass-2 review T074 (H, at most two lanes); questions E12-Q (M); skills T134-T137 (M) and their review (H); cleanup check | W-v3 and E11 done; human approval 2026-12-03 | commit batches, no push |
+| WF4 | H + M | 30 | WF4-V (L), WF4-0 (L), WF4-D (H), WF4-1 to WF4-7 (M), WF4-R1 and WF4-R2 (H, at most two lanes), WF4-C (M), WF4-Z (L) | E12 done; human approval 2026-12-03 | commit batch with allow-protected for tools/, no push |
 
 Totals: 149 tasks; L 13, M 220, H 152, human 6, recounted from the `INDEX.md` rows by script. Every task of a tier sits in exactly one run of that tier, except T066 (pass 1 in M7, pass 2 in M10 by design), W-v2a (a planned parallel group that holds H and M lanes which run as separate sessions per tier), and the tasks no run row names: T001, T006, T010, T015, and the human tasks T100, T068, T080 and T171, which the Human steps line and the L4 gate carry.
 
@@ -72,10 +75,14 @@ G1 > L1 > M1 > M1b > M2 > M3 > H2 > G3 > L-P0, M-P0 and H-P0 > H3-E15 and M4-E15
 ## Lane rules
 
 1. A lane owns the files named in its task; no two lanes in a run write the same file. Cards go to `deck/cards/<topic>/<id>.md`, the index to `deck/index.jsonl`.
-2. No lane commits. The run's closing step (one L-tier session or the run owner) runs `tools/validate.py`, `tools/export.py` and commits once per task with the task id.
+2. No lane commits. The run's closing step (one L-tier session or the run owner) builds the manifest with `tools/mkmanifest`, runs `tools/taskcommit` as a dry run and then with `--apply`; one commit per task, starting with the task id.
 3. Cap parallelism at 5 lanes per batch if the provider rate-limits; M4, M6 and M8 simply run in batches.
 4. Every lane starts from `tools/task <id>` output (available after T019). Before that, the prompt is the task row, `PROTOCOL.md` and `card-spec.md`.
 5. Every lane ends with one STATUS line and a cost line in `dev/logs/<id>.md`.
+6. Prompts are built with `tools/mkprompt`; no prompt is typed by hand, and none pastes the worker brief or a template.
+7. After each lane the orchestrator or a check lane runs `tools/lanecheck` (size limit, log lines, claimcheck, stray report files; `--related-only` for link-only lanes). A lane with a FAIL line is not merged.
+8. Cost tables come from `tools/ledger`, snapshots from `tools/snapshot`; no table or checksum is typed by hand.
+9. Only a human or a network-enabled orchestrator runs `tools/fetch-sources`, and only with `--fetch` for rows marked `yes` in `dev/fetch/<name>.txt`; a new source needs a new approved row first. No worker runs it.
 
 ## Rescue without extra runs
 
@@ -84,6 +91,8 @@ Lanes that end `BLOCKED_TOO_COMPLEX` in an L or M run are collected by the run o
 ## Start prompt for any lane
 
 "You are a <tier> worker. Read `dev/worker-brief.md`, the matching template under `dev/backlog/templates/`, and the output of `tools/task <ID>`. Do only that task. Finish with exactly one STATUS line and a cost line in `dev/logs/<ID>.md`. If any trigger in `PROTOCOL.md` applies, write BLOCKED_TOO_COMPLEX instead of guessing."
+
+Prompts are built with `tools/mkprompt`; the text above is the fallback if the tool is missing.
 
 ## Handoff line
 
