@@ -1550,3 +1550,25 @@ Rows per lane, one table per card.
 | kernel (v4.18 to v6.12) bars lockspace use | seen at 7 cached tags v4.18 to v6.12; no boundary between tags proven | tools/kgrep on fs/dlm/lock.c |
 | info lines print if the info switch is set | info lines need a log switch (v6.12 also prints at debug level when only debug is set); default not checked | kernel cache v6.12 dlm_internal.h `log_rinfo` |
 | `<LOCKSPACE>` used with "(see `dlm_tool ls`)" | `<LOCKSPACE>` defined as the name from `dlm_tool ls` (man page: `lockspace_name`) | dlm_tool.8 |
+
+## T076-e12b fresh-session review of the HA and NFS skills; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R1
+
+## ha-cluster-analysis
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Workflow named no property-name disagreement; only step 6 said the timeout sources disagree | Step 4 says sources name the enable and timeout properties `stonith-*` or `fencing-*`; write each name, pick neither | card stonith-fencing-loop-evidence-and-delay-options (Details, last bullet); card sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations (property bullet) |
+| Step 1 classed token lines as warning, loss or reform | Also receive failure | card corosync-token-loss-and-node-eviction-evidence (FAILED TO RECEIVE error line) |
+| Step 1 did not mention `corosync-cfgtool -R` | Keep `-R` out, it reloads every node | card corosync-token-loss-and-node-eviction-evidence (Pitfalls) |
+| Step 2 did not mention state-changing quorumtool options | Keep `-e`, `-v` and `-f` out, they change the cluster | card corosync-votequorum-two-node-wait-for-all-and-quorum-status (Pitfalls) |
+| Step 5 and the Rules line named only test, query and message as human-only | Step 5: watchdog test, query and list, device create and message are the human's; Rules line adds test of the SBD watchdog | card sbd-watchdog-and-storage-based-fencing-evidence (Pitfalls) |
+
+## nfs-analysis
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Description said to read the options in effect first, then counters and sockets, then timing | Read tasks and counters first, then codes and timing, then the options in effect (the workflow order) | skills/nfs-analysis/SKILL.md Workflow steps 1 to 7 |
