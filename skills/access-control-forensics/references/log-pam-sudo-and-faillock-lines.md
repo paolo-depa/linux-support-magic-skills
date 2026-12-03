@@ -36,7 +36,7 @@ One login writes lines from several programs: PAM modules decide, pam_faillock c
 | all | `journalctl -t <IDENT> --since "<TIME>" --no-pager` | unverified |
 
 ## Pitfalls
-- `faillock --reset` clears a record: a state change, not a reading step.
+- `faillock --reset` clears failure records: a state change; a human must confirm before it is run.
 - `deny`, `fail_interval` and `unlock_time` come from module arguments or `/etc/security/faillock.conf`; defaults and older Linux-PAM releases are not checked (host has 1.7.3).
 - The count is per name; failures spread over many names lock none.
 

@@ -20,9 +20,9 @@ updated: 2026-12-01
 One system call can write several records that share one event id. ausearch reads the event back by that id.
 
 ## Details
+- `<ID>` is the event id; `<TYPE>` a record type name; `<TIME>` a word such as `today` or `recent` (ausearch(8) lists them).
 - ausearch(8): messages start like `msg=audit(1116360555.329:2401771)`; the event id is the number after the colon, and every record of one event carries it.
 - the kernel writes that head as `audit(<seconds>.<milliseconds>:<serial>)` (audit.c); `-a <ID>` prints the whole event.
-- `<ID>` is the event id; `<TYPE>` a record type name; `<TIME>` a word such as `today` or `recent` (ausearch(8) lists them).
 - `-m <TYPE>` filters on the record type, which ausearch(8) also calls the message type; `ALL` means every type.
 - `-ul <NAME>` matches the login user id (auid), accurate only if the entry point sets it, as PAM does with `pam_loginuid` (ausearch(8)).
 - `-ui` matches the user id; `-ua` also matches effective id and auid.

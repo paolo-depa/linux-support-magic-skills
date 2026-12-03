@@ -1,7 +1,7 @@
 ---
 id: dns-lookup-path-nsswitch-hosts-getent-versus-dig
 title: nsswitch hosts line and getent versus dig
-topic: live-system
+topic: time-dns-tls
 type: howto
 families: [all]
 releases: [all]

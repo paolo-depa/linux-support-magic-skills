@@ -1,7 +1,7 @@
 ---
 id: crypto-policy-show-check-and-openssl-handshake-probe
 title: Crypto policy state and an openssl handshake probe
-topic: live-system
+topic: time-dns-tls
 type: howto
 families: [all]
 releases: [all]

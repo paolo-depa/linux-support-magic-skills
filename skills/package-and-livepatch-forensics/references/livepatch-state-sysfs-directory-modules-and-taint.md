@@ -1,7 +1,7 @@
 ---
 id: livepatch-state-sysfs-directory-modules-and-taint
 title: Read livepatch state from sysfs modules and the taint mask
-topic: kernel-log
+topic: packages
 type: howto
 families: [all]
 releases: [all]

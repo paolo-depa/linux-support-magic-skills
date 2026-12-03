@@ -29,7 +29,7 @@ updated: 2026-12-02
 ## Commands
 CONFIRM WITH HUMAN: `--rotate` archives active files and opens new empty ones.
 CONFIRM WITH HUMAN: `--flush` moves `/run/log/journal` data into `/var/log/journal` when persistence is on.
-CONFIRM WITH HUMAN: `--vacuum-size=<SIZE>` (`<SIZE>` takes K, M, G or T suffixes) deletes the oldest archived files and cannot be undone.
+CONFIRM WITH HUMAN: `--vacuum-size=<SIZE>` (`<SIZE>` is a size that takes K, M, G or T suffixes) deletes the oldest archived files and cannot be undone.
 
 | Family | Command | Verified |
 | - | - | - |

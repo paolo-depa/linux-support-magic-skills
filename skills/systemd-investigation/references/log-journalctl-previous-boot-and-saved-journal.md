@@ -17,10 +17,11 @@ updated: 2026-12-01
 # Read the previous boot or a copied journal with journalctl
 
 ## Summary
+`<BOOT_ID>` is the 32-character id from `--list-boots`.
 `journalctl -b -1` shows the boot before the newest one in the journal being read; the same options read a journal copied from another host. Offsets count from the journal's end: after a second reboot, match the failure time to `--list-boots` and use `<BOOT_ID>`.
 
 ## Details
-- `<BOOT_ID>` is the 32-character id from `--list-boots`; `-b 1` is the first boot.
+- `-b 1` is the first boot.
 - `-k` shows kernel messages only and implies the current boot, so use `-k -b -1` for the previous one.
 - `-p err` keeps emerg down to err; `--utc` prints UTC so zones line up.
 - `<JOURNAL_DIR>` is a copy of a host's directory under `/var/log/journal/`. `-D` reads it instead of the local journal; `--file=<GLOB>` reads files matching `<GLOB>`; `--root=<ROOT>` reads `<ROOT>/var/log/journal` of a mounted root. Reading or copying any journal file is safe.
