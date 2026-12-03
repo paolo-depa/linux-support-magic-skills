@@ -213,3 +213,20 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - log text is decoded from source strings;
       - the approved sanitised corosync excerpt never arrived;
       - fetch items still NOT APPROVED stay NOT APPROVED.
+
+28. E12 second wave and open items.
+    - Context: the committed E12 second-wave results and the items still open after the pass-2 review; recorded 2026-12-03.
+    - Result recorded 2026-12-03:
+      - ten cards (T132b 3 NFS, T133 7 cluster; topic `ha-cluster` added by ADR 0012) and two skills (T137 `ha-cluster-analysis` new, `nfs-analysis` reworked to eight cards);
+      - the pass-2 review (T074b) came back 9 fixed, 1 approved;
+      - the deck holds 178 cards, 12 topics, 312 questions and 17 skills; nothing is pushed.
+    - Options and status: open for each:
+      - (a) the fetch groups G5 items 1 to 4 and G6 items 1 to 6 landed, except the approved sanitised corosync journal excerpt, which never arrived, so cluster log text is decoded from source strings;
+      - (b) the open items for the human, as logged by the pass-2 reviewer in `/tmp/opencode/R3-B/log.md`: an optional second DLM card for the `dlm_controld` options `enable_startup_fencing` and `post_join_delay` and the SLE HA 16 maintenance note;
+      - (c) an optional second STONITH card for the history, cleanup and fencing-history rows the writer left out;
+      - (d) the not-approved fetch items stay not approved (G1 to G4, per-family `nfs-utils` pages, `dlm_controld` source and `fs/dlm/config.c`, `net/sunrpc/stats.c`, the Pacemaker rename notes, a Red Hat SBD text);
+      - (e) the man-check cache list is still not approved;
+      - (f) the topic re-check of `dev/topic-recheck.md` is still open;
+      - (g) lab runs wait.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-03; the open items are left open.
