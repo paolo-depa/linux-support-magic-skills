@@ -1262,3 +1262,72 @@ Rows per lane, one table per card.
 | Gotcha: a pause blamed on the server before resolver values | a dig timeout read as the resolver's | card glibc-dns-timeouts-resolv-conf-options-and-res-options (Pitfalls) |
 | Step 4: servers a lookup query uses | servers `dig` asks | card dns-lookup-path-nsswitch-hosts-getent-versus-dig (Summary) |
 | Description: lookups pause ... behind a human yes | name lookups pause ...; any clock step or policy change needs a human yes | dev/skill-map.md section 14 (access-control-forensics trigger: slow user lookup) |
+
+## WF-RV fresh-session review of the workflow, schema and topic changes; verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane R2b1
+
+## x86-64-registers-and-calling-convention
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `<SRC>` is your own test source | `<SRC>` is your own test source, without `.c` | the card's own command `gcc -S -O0 -o <ASM> <SRC>.c` appends `.c` itself |
+
+## x86-64-syscall-registers-at-a-crash
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `<NAME>` a name | `<NAME>` its name (the name of the call number, used as `__NR_<NAME>`) | the card's own command `grep -w '__NR_<NAME>' ...` and its subject, system calls |
+
+### Lane R2b2
+
+## gdb-core-threads-and-frames
+| Old claim | New claim | Source |
+| - | - | - |
+| "`<N>` is a thread ID in `thread <N>`, which selects that thread, and a frame level in `frame <N>`; `0` is the innermost." (`0` could read as a thread number) | "... a frame level in `frame <N>` (`0` is innermost)." The claim `0` = innermost frame is unchanged from HEAD, only tied to `frame <N>`. | local `gdb -batch -nx -ex 'help thread' -ex 'help frame'` (thread ID, frame by level); level 0 as innermost is not stated in that help (carried from HEAD, not checked) |
+
+## log-pam-sudo-and-faillock-lines
+| Old claim | New claim | Source |
+| - | - | - |
+| "`faillock --reset` clears a user's record: a state change; a human must confirm before it is run." (a user's record: narrower than the page) | "`faillock --reset` clears failure records: a state change; a human must confirm before it is run." | faillock(8) local page: "clear the tally files of all or individual usernames"; `--reset`: "Instead of displaying the user's failure records, clear them" |
+
+## dev/topic-recheck.md
+| Old claim | New claim | Source |
+| - | - | - |
+| benchmark-method-baseline-repeat-and-tool-limits, ebpf-tracing-overhead-and-measure-before-use, use-method-run-queue-and-saturation listed as `high` `live` with tools as reason | listed as `low`: the three cards have no Commands rows, so the file's own `high` rule (every Commands row reads live state) is not met | the three cards (Details, no `## Commands` section) |
+| "Sixteen run tools against the live host (high)" | "Thirteen ... (high)"; "Eight are low" with the sysstat note that a saved file is outside the ADR 0010 wording | dev/adr/0010-artifact-value-live.md decision 1 |
+| High confidence 8+3+4+16+9 = 40; low 11 | High 8+3+4+13+9 = 37; low 14 (1+8+5) | recount of the section 1 tables |
+| `artifacts: live` count after the high rows: 40 | 37 | same recount |
+
+### Lane F
+
+## log-boot-ids-and-merging-timelines
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `<BOOT_ID>` used in `-b <BOOT_ID>` with no definition | `<BOOT_ID>` is an id from `--list-boots` (first use, Details) | man journalctl: "their IDs, and the timestamps of the first and last message" |
+| `<GLOB>` used in `--file=<GLOB>` with no definition | `<GLOB>` is a file glob and `--file=<GLOB>` reads the matching journal files | man journalctl: "Takes a file glob as an argument." |
+| Plain text logs have no journal fields; infer a reboot there, for example from the kernel's startup lines. | Plain text logs have no journal fields; infer a reboot there. | Cut to make room; the example was not a sourced fact |
+
+## strace-last-syscalls-before-a-crash
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `<PID>` and `<SUMMARY_FILE>` not defined | `<PID>` a process ID; `<SUMMARY_FILE>` the file `-o` writes to (first Details line) | man strace: "Attaches to the process with the process ID pid"; "Writes the trace output to the file filename rather than to stderr" |
+| A new capture writes files and slows the program, so the human agrees first. | A new capture writes files and slows the program. | Cut to make room; the `CONFIRM WITH HUMAN` line before the table stays |
+| ... normal runs also show failures (one host: `/etc/ld.so.preload`); read the lines around it. | ... (one host: `/etc/ld.so.preload`). | Cut to make room; advice, not a sourced fact |
+
+## gdb-core-threads-and-frames
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `thread <N>` selects a thread and `frame <N>` a frame inside it, `0` being the innermost. | `<N>` is a thread ID in `thread <N>`, which selects that thread, and a frame level in `frame <N>`; `0` is the innermost. (moved before first use) | gdb help thread: "The new thread ID must be currently known."; gdb help frame: "A single numerical argument specifies the frame to select." |
+| ... `0x0`. Load the libraries first. | ... `0x0`. | Cut to make room; advice, not a sourced fact |
+
+## log-pam-sudo-and-faillock-lines
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `faillock --reset` clears a record: a state change, not a reading step. | `faillock --reset` clears a user's record: a state change; a human must confirm before it is run. | Task WF-F part B (safety rule: state change needs human confirmation); no new fact |
