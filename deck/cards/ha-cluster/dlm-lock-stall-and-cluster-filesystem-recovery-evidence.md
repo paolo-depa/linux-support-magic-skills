@@ -42,3 +42,7 @@ DLM lockspace recovery stops locking after membership change.
 - Human only, host verified off: `stonith_admin --confirm`, `dlm_tool fence_ack`, `pcs stonith confirm`, `crm node clearstate`; a live node risks corruption
 - `dlm_controld -K` enables kernel debug lines; no real log; GFS2, OCFS2, RHEL, SLES: not checked
 - Debian: dlm-controld 4.2.0-2 (12), 4.3.0-3 (13)
+
+## Related
+- stonith-fencing-loop-evidence-and-delay-options: fencing the recovery waits on
+- hung-task-blocked-report-lines-decode: reading the blocked-task lines

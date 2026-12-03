@@ -48,3 +48,5 @@ A node that misses the Totem token within the token timeout is declared failed a
 
 ## Related
 - log-sources-journald-and-rsyslog: corosync log sources
+- corosync-votequorum-two-node-wait-for-all-and-quorum-status: quorum status after members reform
+- log-first-error-versus-cascade: first error before the cascade

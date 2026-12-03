@@ -43,3 +43,4 @@ SBD fences by messages in shared block storage; diskless mode resets the node by
 
 ## Related
 - sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations: timeout link.
+- stonith-fencing-loop-evidence-and-delay-options: delay options that curb a loop
