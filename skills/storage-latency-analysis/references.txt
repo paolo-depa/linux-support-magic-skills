@@ -1,0 +1,16 @@
+#! title: Storage latency and error evidence
+#! description: Use when storage I/O errors or latency appear: read the block, SCSI and NVMe lines and the ext4 or XFS consequence, split queue time from device time, then read multipath, NVMe-oF, XFS dump and Btrfs space state; every repair, balance or delete needs a human yes.
+#! compatibility: Needs a shell on the host to read the kernel log and run the cards' tools, and a human yes before any trace, reconfigure, dump, balance or delete.
+#! topics: kernel-log, performance, live-system, support-bundles
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+block-io-error-line-fields
+scsi-command-failure-and-sense-lines
+nvme-timeout-and-reset-lines
+ext4-error-line-and-journal-abort
+xfs-corruption-and-shutdown-lines
+blktrace-blkparse-btt-queue-versus-device-latency
+multipath-state-marginal-path-settings-and-multipathd-show
+nvme-of-subsystem-paths-ana-state-and-reconnect-options
+xfs-metadump-before-repair-flags-dirty-log-and-limits
+btrfs-space-evidence-df-show-usage-and-snapper-list
+btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete
