@@ -41,3 +41,4 @@ After a restart an NFSv4 server enters a grace period and refuses new work; drop
 ## Related
 - nfs-hang-d-state-and-killable-waits: the wait on stopped replies
 - nfs-client-evidence-nfsstat-ss-and-rpcdebug: counters and rpcdebug
+- nfs-estale-stale-file-handle-cause-and-client-evidence: stale handle versus stale client ID

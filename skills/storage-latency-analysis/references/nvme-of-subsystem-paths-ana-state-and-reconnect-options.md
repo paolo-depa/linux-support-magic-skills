@@ -42,3 +42,4 @@ updated: 2026-12-03
 
 ## Related
 - nvme-timeout-and-reset-lines: kernel lines
+- multipath-state-marginal-path-settings-and-multipathd-show: the device-mapper topology and path states over these

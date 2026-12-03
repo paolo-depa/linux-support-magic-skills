@@ -40,3 +40,5 @@ A mount runs with requested options plus values agreed with the server; judge ca
 
 ## Related
 - nfs-hang-d-state-and-killable-waits: the mount behind a stuck task
+- nfs-timeo-retrans-soft-and-softreval-behaviour: what timeo and retrans do on timeout
+- nfs-mountstats-rtt-versus-execution-time-per-operation: per-operation times from the same mountstats

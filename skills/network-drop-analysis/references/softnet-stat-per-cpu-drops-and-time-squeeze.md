@@ -38,3 +38,7 @@ The loop prints words 1 to 3 as decimal.
 ## Pitfalls
 - Evidence: one host (openSUSE Tumbleweed, kernel 7.3.5, bash); other kernels and shells not checked.
 - Sysctl values and tuning numbers are not checked, left out.
+
+## Related
+- nic-drops-ip-link-ethtool-statistics-and-ring-size: check NIC counters and the ring for the same loss
+- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace where packets drop when counters give no location

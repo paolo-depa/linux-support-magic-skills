@@ -39,3 +39,7 @@ Without quorum, `no-quorum-policy` decides what a Pacemaker partition does with 
 ## Pitfalls
 - Overrides are for the human. Upstream pcs text: `pcs quorum unblock` only for nodes confirmed powered off and cut from shared resources, else corruption; `pcs quorum expected-votes` changes the live cluster only.
 - `ignore` and corruption risk: not checked.
+
+## Related
+- corosync-votequorum-two-node-wait-for-all-and-quorum-status: votes that decide have-quorum
+- stonith-fencing-loop-evidence-and-delay-options: fencing that quorum gates

@@ -40,3 +40,4 @@ ESTALE, errno `Stale file handle`, means the server reported a handle's object g
 ## Related
 - nfs-hang-d-state-and-killable-waits: same mount when requests hang, not fail
 - nfs-client-evidence-nfsstat-ss-and-rpcdebug: nfsstat and rpcdebug
+- nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect: attribute cache and lookupcache on the mount

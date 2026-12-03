@@ -44,3 +44,4 @@ nfsiostat reads `/proc/self/mountstats` and shows avg RTT, avg exe and avg queue
 ## Related
 - nfs-client-evidence-nfsstat-ss-and-rpcdebug: nfsstat on mount
 - iostat-extended-columns-and-first-report: iostat first report
+- nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect: the mount whose stats these are

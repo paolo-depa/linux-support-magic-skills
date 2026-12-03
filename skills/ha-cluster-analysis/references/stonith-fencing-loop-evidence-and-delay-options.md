@@ -43,3 +43,5 @@ Two nodes can fence each other at once; delays curb this; history shows what ran
 
 ## Related
 - pacemaker-quorum-loss-and-split-brain-evidence: quorum
+- sbd-watchdog-and-storage-based-fencing-evidence: the SBD device behind the request
+- sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations: timeouts that break a fence

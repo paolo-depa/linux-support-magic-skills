@@ -37,3 +37,7 @@ Sources disagree on `stonith-timeout`: both rules given, neither chosen. 30, 40,
 | all | `sbd -d <DEVICE> dump` | unverified |
 | all | `crm sbd configure show` | unverified |
 | all | `pcs stonith sbd config` | unverified |
+
+## Related
+- sbd-watchdog-and-storage-based-fencing-evidence: reading the device header
+- stonith-fencing-loop-evidence-and-delay-options: a low timeout as fencing loop

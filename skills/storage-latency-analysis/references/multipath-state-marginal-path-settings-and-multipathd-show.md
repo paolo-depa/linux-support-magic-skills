@@ -42,3 +42,5 @@ CONFIRM WITH HUMAN: `multipathd reconfigure` rereads the configuration and reloa
 
 ## Related
 - block-io-error-line-fields: the `Failing path` line
+- scsi-command-failure-and-sense-lines: the SCSI result and sense behind a failed path
+- nvme-of-subsystem-paths-ana-state-and-reconnect-options: NVMe-oF path and ANA state beside the device-mapper view

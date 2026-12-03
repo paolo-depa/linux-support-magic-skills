@@ -45,3 +45,4 @@ On Btrfs, `df` hides the block-group split; a snapshot shares data blocks with i
 ## Related
 - package-history-sources-rpm-zypp-dnf-and-dpkg: zypper actions
 - lsof-and-fuser-find-holders-of-a-file-or-mount: busy mount
+- btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete: the recovery steps and what each costs

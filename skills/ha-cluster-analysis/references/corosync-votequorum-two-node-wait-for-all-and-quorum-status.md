@@ -43,3 +43,5 @@ Votequorum allows work only while a majority of votes is present; `two_node` and
 
 ## Related
 - support-state-facts-to-record-before-escalation: state to record
+- corosync-token-loss-and-node-eviction-evidence: token loss before the reform
+- pacemaker-quorum-loss-and-split-brain-evidence: what resources do without quorum

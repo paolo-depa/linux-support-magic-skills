@@ -45,3 +45,4 @@ CONFIRM WITH HUMAN: `snapper delete` removes snapshots permanently.
 
 ## Related
 - package-history-sources-rpm-zypp-dnf-and-dpkg: zypper actions
+- btrfs-space-evidence-df-show-usage-and-snapper-list: read space and snapshots before any cleanup

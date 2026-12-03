@@ -36,3 +36,7 @@ Resent TCP segments and a path-MTU fault both show as stalls. This card reads co
 | all | `ping -M do -s <SIZE> -c 3 <TARGET>` | unverified |
 | all | `tracepath <TARGET>` | unverified |
 | all | `cat /proc/sys/net/ipv4/tcp_mtu_probing /proc/sys/net/ipv4/tcp_base_mss` | unverified |
+
+## Related
+- nic-drops-ip-link-ethtool-statistics-and-ring-size: rule out local NIC drops before blaming the path
+- perf-kfree-skb-tracing-drop-reasons-and-dropwatch: trace where this host drops packets, if drops are suspected
