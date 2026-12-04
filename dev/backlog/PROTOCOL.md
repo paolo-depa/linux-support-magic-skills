@@ -79,11 +79,13 @@ One epic plan, approved once by a human, covers that epic's tasks. The approval 
 
 ## Commits
 
-One commit per task, message starts with the task id. Push only on a human's request. The mechanical steps - merging lane logs and audit tables, staging, committing - move to `tools/taskcommit` once T192 is done. Until then a commit worker uses `dev/backlog/templates/commit.md`.
+One commit per task, message starts with the task id. Push only on a human's request. The mechanical steps - merging lane logs and audit tables, staging, committing - are done by `tools/taskcommit`, with `dev/backlog/templates/commit.md` as the worker template.
 
 ## Deletions
 
-T002 deletes only what T006 lists as not needed, plus `scripts/github-setup.sh` and the generated root files `INDEX.md`, `index.json`, `llms.txt` (replaced by the deck index). Skills, `scripts/install.sh` and `docs/INSTALL.md` stay until T006 decides otherwise. Nothing else is deleted without a human's yes.
+T002 deletes only what T006 lists as not needed, plus `scripts/github-setup.sh` and the generated root files `INDEX.md`, `index.json`, `llms.txt` (replaced by the deck index). Skills, `tools/install.sh` and `docs/INSTALL.md` stay until T006 decides otherwise. Nothing else is deleted without a human's yes.
+
+2026-12-04: T082 approved by the human: runbooks/ and tools/convert were removed.
 
 ## Hard stops
 

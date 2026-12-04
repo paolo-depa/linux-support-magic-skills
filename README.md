@@ -38,7 +38,7 @@ Without an agent, read the cards directly: `deck/cards/<topic>/<id>.md`. The top
 | `deck/index.jsonl` | Generated index, one record per card, what a retrieval tool loads |
 | `deck/eval/questions.jsonl` | Retrieval questions, including pasted log lines |
 | `skills/<name>/` | Agent Skills; a skill deals the cards it needs in `references/` |
-| `tools/` | `validate.py`, `export.py`, `eval.py`, `check-man`, `check-kmsg`, `convert`, `task`, `install.sh` |
+| `tools/` | `build.py`, `check-kmsg`, `check-man`, `claimcheck`, `eval.py`, `export.py`, `fetch-sources`, `fixtures/build.py`, `hedgelint`, `install.sh`, `kgrep`, `lane-brief`, `lanecheck`, `ledger`, `mkmanifest`, `mkprompt`, `skeleton`, `snapshot`, `task`, `taskcommit`, `validate.py` |
 | `dev/` | Backlog, decisions (ADRs), glossary, card spec, research notes, task logs |
 | `AGENTS.md` | Rules for agents and contributors; `dev/GLOSSARY.md` defines the words |
 
