@@ -78,7 +78,7 @@ One list of the open decisions. Each entry gives context, options, a recommendat
     - Context: several small process conflicts.
     - Options and status:
       - EXECUTION naming (`tools/validate`, `tools/export` without `.py`): fixed here 2026-12-02.
-      - CI hard-codes four tests: open; update the workflow to run every `tools/test_*.py`.
+      - CI hard-codes four tests: open; update the workflow to run every `tools/test_*.py`. Fixed: the workflow loops over every `tools/test_*.py` (commit f88fab1).
       - `dev/logs/T016.md` has two STATUS lines and `T167.md` ends `NEEDS_INPUT`: open; taskcommit needs `allow-status`.
       - `dev/AUDIT.md` card sub-headings at H2 inside a lane section: open.
     - Recommendation: none beyond the fixes named.
@@ -297,3 +297,17 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - D1 option (b): the runner runs only claims whose `Command and result` cell holds a runnable command; quote-only rows are covered by `tools/claimcheck` and the H pass-2 reviewer, so a runner table may carry `SKIPPED` rows;
       - plan WF5-A approved with its full scope: the D1 edits (`runner.md`, `reviewer2.md`, `PROTOCOL.md`, `orchestrator-checklist.md`), a source-inventory step before surveys, a review core file `dev/backlog/review-core.md`, a retry rule for L editors, and a phase handoff note;
       - D2, D3 and D4 of entry 29 stay open; the tool tasks (a validator-measure helper, a larger lane-brief budget, batched fetch rows) and the claim-id design wait for a later step B and C.
+
+34. Architecture cleanup A and B (T082) and what stays open.
+    - Context: the architecture review of `tools/` and `dev/` (2026-12-04) found a retired runbook import path and stale pages.
+    - Options: do the two approved cleanups now, or leave them; the human answered on 2026-12-04.
+    - Recommendation: none in the inputs.
+    - Status: answered 2026-12-04: T082 approved; `runbooks/` and `tools/convert` removed with the dead runbook code in `tools/_lib.py`, `validate.py` and `build.py`; `PROTOCOL.md` Deletions updated; `dev/workflow-v4.md` sections 10 to 12 removed and section 9 cut to a pointer to entry 29, section 8 kept because `dev/AUDIT.md` cites it; `dev/lane-brief.md` sections 6 and 7 removed, section 5 kept for the same reason; `dev/skill-map.md` sections 2, 3, 6 and 7 removed (the section 2 counts of entry 31 (g) are gone). Open now, waiting for the human, as lettered bullets:
+      - (a) `LICENSE` still names `runbooks/`, `scripts/`, `docs/adr/0001` and "each runbook"; license text is human-only;
+      - (b) `dev/skill-set.md` says 23 skills and lists four that have no folder, 19 exist; the title of skill-map section 1 also says 23;
+      - (c) `dev/e3-fact-survey.md`, e5 and e10 (263 KB, no lane markers, no tool reads them); ADR 0009 line 8 names e10;
+      - (d) ADRs 0005, 0007, 0009, 0011, 0012 and 0013 still name `tools/convert` and are left as history;
+      - (e) the empty untracked `scripts/` folder;
+      - (f) the property `Card.topic` in `tools/_lib.py` has no reader;
+      - (g) D2, D3 and D4 of entry 29;
+      - (h) review candidate not started: the helpers that several tools define each for themselves (`fence_step`, `printable`, `is_inside`, `DEBUG_GLOBS`, the cost-line grammar) could move into `tools/_lib.py`; the review notes name further candidates (test consolidation, worker-rule duplication, the `EXECUTION.md` Status section) that this entry does not verify.
