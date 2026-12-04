@@ -11,11 +11,14 @@ what a worker writes are printed; the rest is per-tool detail and examples.
 """
 
 import argparse
-import math
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # a read-only tool: importing _lib must not write a .pyc
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
 
 # Sections of dev/card-spec.md that matter while writing a card, in spec order.
 DIGEST_SECTIONS = ["Location and identity", "Front matter", "Body", "Rules"]
@@ -48,11 +51,6 @@ class Task:
     row: str                 # whole row text, searched for research ids
     deps: list = field(default_factory=list)   # [(id, task text or note)]
     research: list = field(default_factory=list)  # [ResearchFile]
-
-
-def tokens(text):
-    """Same estimate as tools/_lib.py and the validator."""
-    return math.ceil(len(text) / 3.5)
 
 
 def read_tasks(index_path):
@@ -251,7 +249,7 @@ def fit_budget(tasks, spec_lines, show_spec, budget):
     """Enforce the ceiling: drop trailing research files, then tail-truncate
     the one that remains. Sections 1 to 3 are never touched."""
     def estimate():
-        return tokens(render(tasks, spec_lines, show_spec))
+        return lib.tokens(render(tasks, spec_lines, show_spec))
 
     # Drop whole files from the end of the output, but keep one for truncation.
     while estimate() > budget:
@@ -300,7 +298,7 @@ def main(argv=None):
 
     text = render(tasks, spec_lines, not args.no_spec)
     sys.stdout.write(text)
-    print(f"tokens={tokens(text)} budget={args.budget} tasks={len(tasks)}", file=sys.stderr)
+    print(f"tokens={lib.tokens(text)} budget={args.budget} tasks={len(tasks)}", file=sys.stderr)
     return 0
 
 
