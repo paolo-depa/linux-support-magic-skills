@@ -15,7 +15,10 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
 - entry 29, D4: the man-check cache extension; approved in principle, the tool list is set in a session with network access, nothing is fetched yet.
 - entry 35 (j): the tools/task import and the naive fence toggles stay later options.
-- entries holding open items inside: 26, 28, 29, 31, 32
+- entry 36 (a): a fourth kernel debug card (lockdep, KASAN, kmemleak) against the T040 cap of 4 cards.
+- entry 36 (b): old-rule wording in dev/backlog/review-core.md, dev/skeleton.md line 42 and dev/lane-brief.md.
+- entry 36 (c): the 14 low-confidence relabel rows that live only in git history.
+- entries holding open items inside: 26, 28, 29, 31, 32, 36
 
 This list is a pointer; the Status line of each entry is the record.
 
@@ -233,3 +236,16 @@ This list is a pointer; the Status line of each entry is the record.
       - Phase 0 of the long-term plan ran (tasks L0-V to L0-O, 13 commits after ea4ff6b, details in dev/logs/L0-handoff-1.md): tools/state, tools/room, an ast one-copy guard, the tools/task import with a test, dev/digest.md, the Open now list with dev/decisions-archive.md, and a shorter EXECUTION.md Status section; the fence toggles stay because no file differs (L0-B); the shared test harness, the lane-brief budget and batched fetch rows were not built.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-04; D2 stays open; the harness (C3), the tools/task import and the naive fence toggles are later options.
+
+36. Run N1 completion and open items.
+    - Context: the human approved the N1 plan on 2026-12-04 and decided that the orchestrator runs tools/taskcommit --apply itself, a worker may use the network to read with no storing rule (a fact from an unstored page is only unverified) and nothing is pushed. The run landed the six-point network rule in eight files (digest cap raised to 3000, now 2911), the live artifacts line on 37 cards (review N1-RA approved, index and skill copies regenerated), the E4 epic (three surveys, 13 cards, 26 questions; reviews N1-P1 to N1-P3: 2 approved, 11 fixed, 42 fixes; every new command row unverified, no lab tag) and deleted dev/e11-fact-survey.md, dev/e12-fact-survey.md and dev/topic-recheck.md (its 14 low-confidence rows only in git history, last at 5981ac6); entries 2 and 12 answered; stale lines fixed in dev/skeleton.md, dev/backlog/EXECUTION.md and the tools/task docstring; batches B1 11 commits, B2 17 commits, B3 adds N1-Z and N1-F; before B3 HEAD is fcc60ef and 27 commits ahead of origin/main.
+    - Options and status: open for each:
+      - (a) the fourth kernel debug card (lockdep, KASAN and kmemleak detectors and their run-time cost) was dropped by the writer at 766 tokens against the 560 limit; the writer proposes three cards (lockdep, KASAN, kmemleak), which exceeds the T040 cap of 4 cards; recommendation: write the three small cards in a later small epic;
+      - (b) old-rule wording remains in dev/backlog/review-core.md (the Evidence line says local sources only), dev/skeleton.md line 42 and dev/lane-brief.md; recommendation: one small editor task;
+      - (c) the 14 low-confidence relabel rows are only in git history; recommendation: leave them unless a reviewer asks;
+      - (d) two relabelled cards rest on file rows of unstated origin (openssl x509 -in a PEM file; systemd-analyze verify a unit file), counted as live;
+      - (e) the 13 new cards link only to existing ids; links between them were not added;
+      - (f) lab runs, the man-check cache extension (D4), the four planned skills and the held E10 to E13 cards were not started;
+      - (g) a push of the 27 plus 2 commits is the human's call.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-04; the open items are left open.
