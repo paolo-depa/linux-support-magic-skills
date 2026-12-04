@@ -1,6 +1,6 @@
 # Workflow v4: lane check, ledger, snapshot, fetch, prompt builder, tool fixes, hedge lint (WF4-D)
 
-Design for six new tools, two fixes to existing tools and the document edits that go with them. Nothing here is built; each of sections 1 to 8 is one task for an M worker (see section 11). Evidence from the E12 run: the orchestrator typed by hand the lane checks (size, log lines, claimcheck exit, stray `dev/logs/man-check-*` files), the cost table, the snapshot, the dispatch prompts and the taskcommit manifest keys, and each of those was a source of slips; the sources for the second NFS and cluster wave had to be fetched by a human-run session without a record of what was approved; the reviewers found broader-than-quote claims that a word list can point at before review (`dev/logs/T074b.md`). The tools below replace the hand-typed steps. The review policy is not touched (section 9, D1 and D2 wait for the human).
+Design for six new tools, two fixes to existing tools and the document edits that go with them. Built in the WF4 run (sections 1 to 8). Evidence from the E12 run: the orchestrator typed by hand the lane checks (size, log lines, claimcheck exit, stray `dev/logs/man-check-*` files), the cost table, the snapshot, the dispatch prompts and the taskcommit manifest keys, and each of those was a source of slips; the sources for the second NFS and cluster wave had to be fetched by a human-run session without a record of what was approved; the reviewers found broader-than-quote claims that a word list can point at before review (`dev/logs/T074b.md`). The tools below replace the hand-typed steps. The review policy is not touched (decisions.md entry 29 holds the open decisions).
 
 Common to every new tool: Python 3, standard library only; no install; runs without root; never runs git (a tool that needs a git fact reads a file the caller made, see section 1); writes nothing except where its section says so; no bytecode written by the tests (`PYTHONDONTWRITEBYTECODE=1` or `-B`). No network, with one exception: `tools/fetch-sources` (section 4) uses the network only when a human or a network-enabled orchestrator starts it with `--fetch`; it never runs in a worker, and its tests use `file://` URLs and a recording stub, never the internet. New tools live in `tools/` without an extension like `tools/lane-brief`; each has `tools/test_<name>.py` (name with `_` for `-`), which the `tools/taskcommit` check chain finds by glob. A tool imports `_lib` the way `tools/check-man` does (`sys.path.insert` of its own folder) and uses `_lib.tokens` (characters divided by 3.5) for every token estimate. Exit codes: 0 done, 1 a refusal or a failed check (the data is wrong), 2 usage or input-format error (the call or the file is wrong), 3 a size budget exceeded; a tool says in its section which of these it uses. `tools/` is a protected path for `taskcommit`: the commit of each build task carries `allow-protected` for every file it changes, which is why section 6 (the `mkmanifest` key) is built first.
 
@@ -72,7 +72,7 @@ Line order: all `size` lines in the order the cards were named, then `related-on
 ### Exit codes
 
 - 0: every check passed.
-- 1: at least one FAIL line (also a size over the limit; this lane keeps exit 1 for every failed check, so exit 3 is unused here, see section 9).
+- 1: at least one FAIL line (also a size over the limit; this lane keeps exit 1 for every failed check, so exit 3 is unused here).
 - 2: usage error; a card path outside `deck/cards/<topic>/`; a card named twice; `--log` missing or not UTF-8; `--claimcheck` without `--log`; neither `--tracked` nor `--no-stray` (or both); `--related-only` without `--base`; a bad `--limit`; a `--tracked` file missing or with a bad entry.
 
 ### Safety rules
@@ -572,7 +572,7 @@ Tests use synthetic cards in a temporary folder and a synthetic audit file.
 
 ### Purpose
 
-The tools above are only used if the templates and the execution rules name them. This section lists the exact edits for one editor (WF4-7), which runs after the tools exist. It specifies no change to `dev/backlog/templates/runner.md`, `reviewer.md`, `reviewer2.md` or `dev/backlog/PROTOCOL.md`: they are the review policy and wait for D1 and D2 (section 9).
+The tools above are only used if the templates and the execution rules name them. This section lists the exact edits for one editor (WF4-7), which runs after the tools exist. It specifies no change to `dev/backlog/templates/runner.md`, `reviewer.md`, `reviewer2.md` or `dev/backlog/PROTOCOL.md`: they are the review policy and wait for D1 and D2 (dev/decisions.md entry 29).
 
 ### Command line
 
@@ -602,7 +602,7 @@ Each edit gives the file, the place and the text. "After line X" refers to the t
 2. Add to the list of commands FACT_SOURCES may name, in a new step after step 4: "For a lane check, `git ls-files dev/logs > /tmp/opencode/<LANE>/tracked.txt` and then `tools/lanecheck ... --tracked /tmp/opencode/<LANE>/tracked.txt` with the log, cards and options FACT_SOURCES gives; for a cost table, `tools/ledger` with the logs FACT_SOURCES names. Record each command, exit code and the summary line."
 3. Step 5: the command table also lists these commands. The reply cap and the reply lines stay; add "the `tools/lanecheck` and `tools/snapshot` summary lines" to the reply lines.
 
-`dev/backlog/EXECUTION.md`, section `## Lane rules` only (a registration lane edits other parts of the file at the same time, see section 9)
+`dev/backlog/EXECUTION.md`, section `## Lane rules` only (a registration lane edits other parts of the file at the same time)
 1. Rule 2: replace "The run's closing step (one L-tier session or the run owner) runs `tools/validate.py`, `tools/export.py` and commits once per task with the task id." by "The run's closing step (one L-tier session or the run owner) builds the manifest with `tools/mkmanifest`, runs `tools/taskcommit` as a dry run and then with `--apply`; one commit per task, starting with the task id."
 2. New rule 6: "Prompts are built with `tools/mkprompt`; no prompt is typed by hand, and none pastes the worker brief or a template."
 3. New rule 7: "After each lane the orchestrator or a check lane runs `tools/lanecheck` (size limit, log lines, claimcheck, stray report files; `--related-only` for link-only lanes). A lane with a FAIL line is not merged."
@@ -611,13 +611,13 @@ Each edit gives the file, the place and the text. "After line X" refers to the t
 6. In `## Start prompt for any lane`, add as the last line: "Prompts are built with `tools/mkprompt`; the text above is the fallback if the tool is missing."
 
 New file `dev/orchestrator-checklist.md`, a page of about 600 tokens (plain Markdown, three H2 sections, no table cell with a pipe):
-1. `## Read before planning`: `AGENTS.md`, `dev/GLOSSARY.md`, every accepted file in `dev/adr/`, `dev/card-spec.md`, `dev/backlog/PROTOCOL.md`, `dev/worker-brief.md`, `dev/backlog/EXECUTION.md` (status and lane rules), `dev/decisions.md` (open items), the epic's survey through `tools/lane-brief` for each lane (never the whole file), `dev/workflow-v4.md` section 9 (open decisions), and `git status --short`.
+1. `## Read before planning`: `AGENTS.md`, `dev/GLOSSARY.md`, every accepted file in `dev/adr/`, `dev/card-spec.md`, `dev/backlog/PROTOCOL.md`, `dev/worker-brief.md`, `dev/backlog/EXECUTION.md` (status and lane rules), `dev/decisions.md` (open items), the epic's survey through `tools/lane-brief` for each lane (never the whole file), `dev/decisions.md` entry 29 (open decisions), and `git status --short`.
 2. `## Ask the human before` (any action beyond the approved plan): a network step or `tools/fetch-sources --fetch`; a change under `tools/`, `dev/adr/` or `AGENTS.md`, or any `allow-protected` or `allow-status` line; a change of the review policy (the runner, reviewer, pass-2 reviewer templates, `PROTOCOL.md`; decisions D1 and D2 are open); a change of card size rules or a card split of existing cards (D3); the man-check cache extension (D4); a new card id, or a rename, reuse or removal of one; more lanes than the cap of rule 3; deleting a lane file by hand; a push.
 3. `## Tools instead of typed commands`: a list, one line per tool and what it replaces: `tools/mkprompt` (the dispatch prompt), `tools/lane-brief` (the survey slice), `tools/lanecheck` (size, log lines, claimcheck, stray files, Related-only proof), `tools/claimcheck` (quote check), `tools/hedgelint` (broad-word report), `tools/ledger` (cost table), `tools/snapshot` (copy, sums, compare), `tools/mkmanifest` then `tools/taskcommit` (manifest and commits), `tools/fetch-sources` (human only).
 
 ### Output
 
-Edited files as above; the new page. No other document changes. In particular `dev/man-check.md` still names the old report folder after this task: the editor does not edit it (it is not in the file list of WF4-7); the finding goes to the human (section 9, item 11).
+Edited files as above; the new page. No other document changes. In particular `dev/man-check.md` still names the old report folder after this task: the editor does not edit it (it is not in the file list of WF4-7); the finding goes to the human (dev/decisions.md entry 29).
 
 ### Exit codes
 
@@ -638,68 +638,4 @@ The editor changes only the five files named; it changes no tool, no card, no te
 
 ## 9. Conflicts and open points
 
-### Decisions for the human
-
-**D1. Limit the runner step to claims with a runnable command.**
-- Context: the runner pass (an M runner that executes the claims of a card and logs each as AGREE, DISAGREE or CANNOT-RUN) ran 445 claims over the two E12 waves with 0 disagreements and cost about 229,000 input tokens. The reviewers found about 60 defects; most were claims broader than their quote, which no runner row can show, because the runner checks that a quote or command result exists. `tools/claimcheck` now proves quote occurrence by program.
-- Options: (a) keep the runner on every claim row; (b) limit the runner to rows whose `Command and result` is a runnable command (skip rows that are only a quote, since `claimcheck` covers them); (c) drop the runner and give the pass-2 reviewer the `claimcheck` output.
-- Recommendation: (b). It keeps the one thing a program run adds (a command actually executed on a host), drops the rows that carry no information the claimcheck lacks, and keeps the H pass-2 review as it is. If chosen, a later task edits `runner.md`, `reviewer2.md` and `PROTOCOL.md`; this page does not.
-
-**D2. Allow an M reviewer for link-only batches when `lanecheck --related-only` passes.**
-- Context: the batch T074c reviewed 22 Related-link edits in 5 cards with an H session. `tools/lanecheck --related-only` (section 1) proves that only `## Related` lines changed, the ids exist, the section order is intact and the size is within the limit; what is left is whether each "why" text is true of the target card, a read of a summary line.
-- Options: (a) keep H review for every batch; (b) an M reviewer for a batch when `lanecheck --related-only` passes on every named card, with an H spot check of two cards (or one in five); a failed lanecheck sends the batch to H; (c) no model review of link-only batches, only lanecheck and the human.
-- Recommendation: (b), but it conflicts with the sentence in `AGENTS.md` ("Truth": work from a weaker tier enters the deck only after the strongest tier logs `approved` or `fixed`). The human must first edit or approve an exception to that sentence; the spot check by H is what keeps the sentence true for the sampled cards only, so an exception text is needed. Until then (a) stands. `PROTOCOL.md`, the templates for reviewers and `AGENTS.md` are not changed by this page.
-
-**D3. A writer size target of 520 tokens, and splitting the older cards at 642 to 699 tokens.**
-- Context: the hard writer limit is 560 so review fixes fit under 700 (`dev/worker-brief.md`, `writer.md`). In the second E12 wave the reviewed cards ended at 550 to 560 tokens (`dev/logs/T074b.md`: "limit 560"), and one fix removed a bullet because of the size limit, so the review fixes had no room above the writer limit. Older cards from the first epics sit at 642 to 699 tokens; how many is `not checked` here (`tools/validate.py` warns above 600).
-- Options: (a) keep 560 for writers and reviewers; (b) set the writer target to 520 so a reviewer has about 40 tokens for fixes while the hard limit stays 560; (c) (b) plus a plan that splits the older cards at 642 to 699 tokens.
-- Recommendation: (b) now (a template and brief edit, no card changes); (c) as its own plan after a count of cards above 600 from the validator, because a split creates new card ids, keeps the old id (ids are permanent; deprecate, never rename), changes the eval questions and the skills' `references/`, and needs human approval of the card list. This page changes no card and keeps 560 in the templates.
-
-**D4. The man-check cache extension (needs the network).**
-- Context: the cache holds a few images (almalinux_10, debian_13, SLE BCI 15.6) and few tools; for the E12 tools every row came back `not-checkable` and every tag stayed `unverified`. The list of tools is in `dev/e12-fact-survey.md` ("Man-check cache fetch list (proposed, NOT APPROVED)"). `tools/check-man` fills the cache by starting container images and installing packages (the package names come from the image's own package manager and a row per tool in `tools/man-check/packages.txt`), so it needs the network and a container runtime.
-- Options: (a) approve the whole proposed list; (b) approve a short list (the tools that appear in the largest number of cards), run once by a human or a networked orchestrator, rows added to `packages.txt` by tier L first; (c) no extension, keep `unverified` everywhere.
-- Recommendation: (b). The `man` tag stays rare and honest either way (a man page of one image proves that image only, `dev/worker-brief.md` section 6). The run is a human or networked step; no worker runs it. Section 6b only moves the report folder.
-
-### Conflicts found while designing (nothing was edited)
-
-1. "Never runs git" against two lanecheck needs (files not tracked by git; working tree compared with HEAD). Resolved by inputs: `--tracked FILE` (from `git ls-files`) and `--base DIR` (a copy of the HEAD cards from `git show` or `tools/snapshot`), both made by the caller. The caller (orchestrator or check lane) runs git; the writer passes `--no-stray`.
-2. The common rule says exit 3 is "a size budget exceeded"; the lane line says lanecheck exits 1 on any failure. This page follows the lane line, so a card over the size limit is exit 1 and exit 3 is unused in lanecheck, ledger and hedgelint. `snapshot` (`--max-files`), `fetch-sources` (`--max-bytes`) and `mkprompt` (`--budget`) use exit 3.
-3. The E12 cost table the orchestrator typed by hand is not in the sources of this design (only the `cost:` and `lane-cost:` lines of `dev/logs/E12-Z.md`, `T133.md` and `T074b.md` are). The column names of section 2 are a proposal; the lane sums of `T133.md` (294000 and 84500) and `T074b.md` (750000 and 68000) match their `cost:` lines.
-4. `tools/check-man` builds its `--out` help text with `DEFAULT_OUT.relative_to(lib.ROOT)`; moving the default outside the repository would crash the parser unless the build uses `display()` (section 6b).
-5. `dev/backlog/EXECUTION.md` is edited by a registration lane at the same time as this design. WF4-7 edits only `## Lane rules` and `## Start prompt for any lane` and must run after the registration commit, or merge by hand.
-6. D2 collides with the `AGENTS.md` sentence on the strongest-tier verdict; D1 and D2 also touch `PROTOCOL.md`, the pass-2 reviewer template and the runner template, which this page leaves alone.
-7. `tools/fetch-sources` is a dry run by default (a real fetch needs `--fetch`), where the task wording says only that "a dry-run mode" exists. The default is the safer one: a tool run by mistake touches nothing. If the orchestrator prefers `--dry-run` as the opt-in, it is a one-line change of section 4.
-8. G5 items 3 and 4 of the approved fetch have no file under `dev/cache/e12-sources/` (kernel files follow the kernel cache layout); the manifest has no row for them. The files under `G6/availability/` are `.txt` pages whose conversion from the original HTML is not recorded; a re-fetch with `fetch-sources` stores the page as sent, so its hash would differ from `FETCHED.txt`. The manifest is the record of approval and URLs, not a promise of identical bytes.
-9. Calibration: the `T076` blocks hold skill ids, not cards, and the `T074c` rows are Related lines, which `hedgelint` does not read. They are counted in classes `other` and `related` and left out of the ratio. `dev/logs/T074.md` was not among the sources of this design, so the count of 15 cards in it is taken from the task text (25 cards in total) and the worker verifies it.
-10. A changed `updated` date makes `lanecheck --related-only` fail, because the proof demands identical front matter. If a link-only lane is expected to bump `updated`, say so in the lane block of the survey and relax rule 2 in a later task; the default is the stricter one.
-11. `check-kmsg` has the same default (`dev/logs/kmsg-check-<date>`), and `lanecheck` checks only `man-check-*`. Recommendation: a later small task moves the `check-kmsg` default the same way and adds `kmsg-check-*` to the stray pattern; it is not part of WF4 because the task names `check-man` only. `dev/man-check.md` line 47 names the old report default and is not edited (section 8).
-12. `dev/worker-brief.md` section 5 and the templates keep 560 (D3 unresolved), and the worker brief says a writer never runs git; both are consistent with this page.
-
-## 10. Notes for the builders
-
-- Each tool is one file plus one test file; none imports another new tool. Shared logic (a fence-aware line splitter, the cost-line regex) is written twice on purpose in the lanes that need it (`lanecheck`, `ledger`, `hedgelint`) so lanes stay disjoint; a later task may merge them into `_lib`, which is not changed here.
-- Test files load a tool without extension with `importlib.machinery.SourceFileLoader` when they call functions, or run it with `subprocess` and `sys.executable` for the command-line cases; every subprocess call sets `PYTHONDONTWRITEBYTECODE=1`.
-- A test that needs `/tmp/opencode/` creates its folder with `tempfile.mkdtemp(dir="/tmp/opencode")`, and removes only that folder in `tearDown`; if `/tmp/opencode` does not exist the test skips with a message.
-
-## 11. Suggested build tasks (all M; files are disjoint)
-
-| Lane | Section | Files it creates or changes |
-| - | - | - |
-| WF4-1 | 1 | `tools/lanecheck`, `tools/test_lanecheck.py` |
-| WF4-2 | 2 and 3 | `tools/ledger`, `tools/snapshot`, `tools/test_ledger.py`, `tools/test_snapshot.py` |
-| WF4-3 | 4 | `tools/fetch-sources`, `tools/test_fetch_sources.py`, `dev/fetch/e12.txt` |
-| WF4-4 | 5 | `tools/mkprompt`, `tools/test_mkprompt.py` |
-| WF4-5 | 6 | `tools/mkmanifest`, `tools/test_mkmanifest.py`, `tools/check-man`, `tools/test_check_man_out.py` |
-| WF4-6 | 7 | `tools/hedgelint`, `tools/test_hedgelint.py` (the calibration figures go in the task log) |
-| WF4-7 | 8 | `dev/backlog/templates/dispatch.md`, `dev/backlog/templates/writer.md`, `dev/backlog/templates/check.md`, `dev/backlog/EXECUTION.md` (Lane rules only), `dev/orchestrator-checklist.md` |
-
-Order and dependencies: WF4-5 first (its `allow-protected` key is what the commit of every other `tools/` task needs; until it lands the manifest lines are typed by hand). WF4-1 to WF4-4 and WF4-6 are independent and may run in parallel (cap of 5 lanes). WF4-3 runs in a worker without network (its tests use `file://` and stubs); its manifest is built from the cached files; no worker fetches anything. WF4-7 runs last, after WF4-1, 2, 4 and 6 exist (the templates name their tools) and after the registration commit of `EXECUTION.md`. WF4-1 uses `tools/snapshot` only in its documentation, not in code, so it does not wait for WF4-2. Each task commit carries `allow-protected` for its `tools/` files (for `tools/check-man` and `tools/mkmanifest` as well). The check chain of `taskcommit` runs every `tools/test_*.py`, so each new test file must pass offline and without root.
-
-## 12. Self-check
-
-- Every tool states its writes: `lanecheck` none; `ledger` none; `snapshot` only below the resolved `--dest` inside `/tmp/opencode/`, never deletes or overwrites; `fetch-sources` only below `dev/cache/` and `/tmp/opencode/` (files, folders, index), nothing without `--fetch`, never a `no` row; `mkprompt` standard output only; `mkmanifest` only `--out` under `dev/backlog/manifests/` or `/tmp/opencode/` (unchanged); `check-man` its report prefix (default now `/tmp/opencode/man-check/`), its cache and, with `--apply`, the cards (unchanged); `hedgelint` standard output and `--out` inside `/tmp/opencode/` only. None writes under `deck/`, `skills/` or `tools/`, and none runs git.
-- Network: only `tools/fetch-sources` with `--fetch`, run by a human or a network-enabled orchestrator; tests use `file://` and a recording stub; no other tool or test opens a socket.
-- Every tool section has Purpose, Command line, Input format, Output, Exit codes, Safety rules and at least six acceptance tests (eight each in sections 1 to 7, six in section 8); every exit code and refusal of each tool is stated, including the unused codes.
-- Review policy: no section edits `runner.md`, `reviewer.md`, `reviewer2.md` or `PROTOCOL.md`; D1 and D2 are open points with options and a recommendation; section 8 says so and its acceptance test 3 checks it.
-- Build lanes name disjoint files (section 11); the one shared file, `dev/backlog/EXECUTION.md`, is touched only by WF4-7 and by the registration lane in other sections.
-- No card, ADR, card schema, topic or card id changes anywhere in this page; D3 would, and is marked as needing its own plan and approval.
+The open decisions D1 to D4 (the runner limit, link-only review, writer size target and man-check cache extension) are recorded in `dev/decisions.md` entry 29. Entry 29 also lists the other open items of the WF4 run, each with its context, options, recommendation and status.

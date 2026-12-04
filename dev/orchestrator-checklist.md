@@ -4,7 +4,7 @@ This page is the orchestrator's pre-flight and authority gate for one run.
 
 ## Read before planning
 
-Read `AGENTS.md`, `dev/GLOSSARY.md`, every accepted file in `dev/adr/`, `dev/card-spec.md`, `dev/backlog/PROTOCOL.md`, `dev/worker-brief.md`, `dev/backlog/EXECUTION.md` (status and lane rules), `dev/decisions.md` (open items) and `git status --short`. Read the epic's survey through `tools/lane-brief` for each lane, never the whole file. Read `dev/workflow-v4.md` section 9 for the open decisions.
+Read `AGENTS.md`, `dev/GLOSSARY.md`, every accepted file in `dev/adr/`, `dev/card-spec.md`, `dev/backlog/PROTOCOL.md`, `dev/worker-brief.md`, `dev/backlog/EXECUTION.md` (status and lane rules), `dev/decisions.md` (open items) and `git status --short`. Read the epic's survey through `tools/lane-brief` for each lane, never the whole file. Read `dev/decisions.md` entry 29 for the open decisions.
 
 ## Ask the human before
 
