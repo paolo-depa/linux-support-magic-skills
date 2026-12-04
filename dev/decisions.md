@@ -327,5 +327,6 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - (i) the stale line in dev/taskcommit.md about four hard-coded tests was fixed;
       - (j) the tools/task token estimate (import _lib once a smoke test exists) and the naive fence toggles in _lib, skeleton, hedgelint and taskcommit stay open as later options.
       - (k) dev/skill-map.md section 0 point 7 and the verdict count line at the end of section 1 still describe the 23-skill G5 record; they are left as dated history.
+      - second push: the 21 commits from 33d286a to c229f3d (last commit FU-D4) were pushed; origin/main moved from 33d286a to c229f3d.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-04; D2 stays open; the harness (C3), the tools/task import and the naive fence toggles are later options.
