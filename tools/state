@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Print the deck counts of a linux-support-magic-skills repository.
+
+Usage:
+  tools/state [--repo DIR]
+
+Output: five lines, one number each, in this order:
+  cards N        files matching deck/cards/<topic>/<id>.md
+  topics N       folders under deck/cards that hold at least one card
+  questions N    non-blank lines of deck/eval/questions.jsonl
+  skills N       folders skills/<name>/ that hold a SKILL.md
+  test-files N   files matching tools/test_*.py
+
+DIR defaults to the folder that holds this tool, so `tools/state` in a
+checkout reports that checkout. Exit codes: 0 printed; 2 the repository or a
+counted path is missing, or the questions file cannot be read (one error line
+on standard error). Standard library only, read-only: it writes no file, not
+even a .pyc.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # a read-only tool writes no .pyc
+DEFAULT_REPO = Path(__file__).resolve().parent.parent
+
+
+class Missing(Exception):
+    """A repository folder or a counted path is absent."""
+
+    def __init__(self, path, kind):
+        super().__init__(path, kind)
+        self.path = path
+        self.kind = kind
+
+
+def require_dir(path):
+    if not path.is_dir():
+        raise Missing(path, "directory")
+
+
+def count_cards(repo):
+    root = repo / "deck" / "cards"
+    require_dir(root)
+    return sum(1 for path in root.glob("*/*.md") if path.is_file())
+
+
+def count_topics(repo):
+    root = repo / "deck" / "cards"
+    require_dir(root)
+    return sum(1 for path in root.iterdir()
+               if path.is_dir() and any(p.is_file() for p in path.glob("*.md")))
+
+
+def count_questions(repo):
+    path = repo / "deck" / "eval" / "questions.jsonl"
+    if not path.is_file():
+        raise Missing(path, "file")
+    text = path.read_text(encoding="utf-8")
+    return sum(1 for line in text.split("\n") if line.strip())
+
+
+def count_skills(repo):
+    root = repo / "skills"
+    require_dir(root)
+    return sum(1 for path in root.iterdir()
+               if path.is_dir() and (path / "SKILL.md").is_file())
+
+
+def count_test_files(repo):
+    root = repo / "tools"
+    require_dir(root)
+    return sum(1 for path in root.glob("test_*.py") if path.is_file())
+
+
+def row(name, value):
+    return f"{name} {value}"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/state",
+        description="Print the deck counts of a repository.",
+    )
+    parser.add_argument("--repo", type=Path, metavar="DIR", default=DEFAULT_REPO,
+                        help="repository folder (default: the one holding this tool)")
+    args = parser.parse_args(argv)
+
+    try:
+        require_dir(args.repo)
+        lines = [
+            row("cards", count_cards(args.repo)),
+            row("topics", count_topics(args.repo)),
+            row("questions", count_questions(args.repo)),
+            row("skills", count_skills(args.repo)),
+            row("test-files", count_test_files(args.repo)),
+        ]
+    except Missing as exc:
+        where = " ".join(str(exc.path).split())
+        print(f"error: {where}: no such {exc.kind}", file=sys.stderr)
+        return 2
+    except (OSError, UnicodeDecodeError) as exc:
+        message = " ".join(str(exc).split())
+        print(f"error: cannot read the counts: {message}", file=sys.stderr)
+        return 2
+
+    output = "".join(line + "\n" for line in lines)
+    sys.stdout.buffer.write(output.encode("utf-8", "replace"))
+    sys.stdout.buffer.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
