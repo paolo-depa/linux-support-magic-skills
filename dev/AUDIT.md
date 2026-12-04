@@ -1746,3 +1746,98 @@ Rows per lane, one table per card.
 | - | - | - |
 | `<access denied>` means unprivileged user | part of config space is restricted to root on many systems; normal-user `-nn -k` output seen on this host | local lspci(8) page; runner host run |
 | empty `-d ::0502` means no such device here | lspci shows no such device here | reviewer wording, no new fact |
+
+## T075b review of the E13 second-wave hardware cards
+
+Rows per lane, one table per card.
+
+### Lane REV-NV
+
+## nvidia-xid-lines-paraphrased-per-code
+| Old claim | New claim | Source |
+| - | - | - |
+| dev/AUDIT.md line 8: Xid 62 had been described, from memory, as an NVLink internal failure; to be verified later | The catalog row for code 62 has the mnemonic string `PMU_HALT_ERROR`, in-operation key RESET_GPU, investigatory key REPORT_ISSUE, description "Internal micro-controller halt (newer drivers)"; not an NVLink failure. The card does not name Xid 62 | dev/cache/e13-sources/P/nvidia-xid-catalog.html lines 1825-1835 (row 62, mnemonic on line 1826) |
+| Summary: "the number after the code names the error" | "the number after the colon names the error" (the parenthesis is the PCI bus, device and function) | nvidia-xid-working-with.html: "14 is the Xid error identifier" after the parenthesis |
+| Action keys given without saying which column | Keys below are the in-operation column; the investigatory column can differ (for 64 it is CONTACT_SUPPORT, for 13 WORKFLOW_XID_13) | nvidia-xid-catalog.html rows 13, 31, 64 and the column definitions |
+
+## nvidia-gpu-ecc-and-page-retirement-nvidia-smi-evidence
+| Old claim | New claim | Source |
+| - | - | - |
+| No RMA count is printed | removed: no local source says what is or is not printed | runner CANNOT-RUN EC-20; nvidia-smi.html has no RMA text |
+| A retired page is hidden but may still be allocated until blacklisted | A retired page is hidden; a page still pending blacklist on the next reboot may be allocated | nvidia-smi.html Page Retirement and Pending entries |
+| Without persistence mode volatile counts reset per app run | Only with no persistence mode and no other driver client (X11 given as example) | nvidia-smi.html note about volatile counts |
+| `-r`, `-p`, `-e` pitfalls silent on scope; `-r` "clears evidence" | `-r` resets all GPUs without `-i`; `-p` and `-e` impact all GPUs unless one is given with `-i`; `-r` clears GPU HW and SW state | nvidia-smi.html options -r, -p, -e |
+
+## dcgm-health-checks-dcgmi-health-and-diag-levels
+| Old claim | New claim | Source |
+| - | - | - |
+| `-r` takes 1 to 4 or a comma-separated list | `-r` takes a level 1 to 4, or test names as a comma-separated list | dcgm-diagnostics.html option table, row -r |
+| DCGM drops privileges by default; the page's fix restarts nvidia-dcgm | By default when running diagnostics; the problem is `-r 4` (pulse) with the service active; the page lists two workarounds, one restarts the service | dcgm-diagnostics.html, section on the pulse test log failure |
+| Not non-invasive: level 2 and up load the GPU | No level called non-invasive; the stress or power statements are tied to pcie, diagnostic and pulse | dcgm-diagnostics.html plugin texts |
+| nvidia-bug-report.sh human step | removed (not in the DCGM page); nouveau must not run and should be blacklisted | dcgm-diagnostics.html, deployment plugin preconditions |
+
+### Lane REV-IO
+
+## iommu-groups-and-vfio-device-isolation-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| each group is a set of devices the IOMMU isolates from others | a set of devices isolatable from all other devices | dev/cache/e13-sources/P/vfio.rst lines 71-72 |
+| if a group lists several devices, each must be bound to a VFIO driver first | to use the VFIO group each needs a VFIO driver; unbinding from host drivers alone makes the group available, not that device | vfio.rst, paragraph after "/dev/vfio/$GROUP" (each will need to be bound ... it's also sufficient to only unbind) |
+| if readlink prints nothing, the device has no group | no group link at that path: the address may not exist, or the device has no group | host run as uid 1000: readlink of a nonexistent PCI address prints nothing, exit 1 |
+| unbinding a root-file-system driver can be catastrophic | unbinding a driver of a device that hosts the root file system can have catastrophic effects | P/sysfs-kernel-iommu_groups.txt, type entry ("devices that host root file system could lead to catastrophic effects") |
+
+## ipmi-bmc-in-band-access-and-sel-read-first-pass
+
+| Old claim | New claim | Source |
+| - | - | - |
+| sel info: SEL contents | sel info: information about the SEL and its contents | P/ipmitool.1.in, sel info entry |
+| sel elist last: newest COUNT | the most recent COUNT entries; 0 = all | P/ipmitool.1.in, sel list last entry |
+| Pre-Init Time-stamp = set the clock first | Pre-Init Time-stamp in entry times = the SEL clock needs setting (human step) | P/ipmitool.1.in, sel NOTE |
+| sdr elist: name, reading, status, number, discrete states | adds entity id and instance; default types full and compact only | P/ipmitool.1.in, sdr list entry |
+| mc info: manufacturer | manufacturer ID | P/ipmitool.1.in, mc info entry |
+| Node: open-rights user | the user running ipmitool must be able to open the node (permissions not checked) | wording only; no source claim |
+
+## infiniband-port-state-and-subnet-manager-with-ibstat-and-sminfo
+
+| Old claim | New claim | Source |
+| - | - | - |
+| LID: port's local identifier | LID: lid of the Subnet Manager to query (sm_lid in the sminfo synopsis) | man sminfo (host page 66.0) synopsis and description |
+| Labels list presented as always printed | Effective speed only if the speed query works | P/ibstat.c comment "shown only if the verb is supported and succeeded" |
+| picking first ACTIVE port, else first UP (unconditional) | applies when no -C or -P is given | man sminfo, Local port Selection |
+| -s, -p, -a set activity | set activity count; any use beyond a query may malfunction the SM | man sminfo options and Note |
+
+### Lane REV-STO
+
+## smartctl-exit-status-bitmask-decode
+
+| Old claim | New claim | Source |
+| - | - | - |
+| status 2 means bit 1, an open failure | status exactly 2 means only bit 1 is set: an open failure or a low-power device (bit 1 covers both) | smartctl(8) 7.5 EXIT STATUS bit 1 and -n POWERMODE |
+| bit 1: did not open or low-power | bit 1 also covers: device did not return an IDENTIFY DEVICE structure | smartctl(8) 7.5 EXIT STATUS bit 1 |
+| -n returns status 2 unless another status is set | unless its STATUS argument sets another status | smartctl(8) 7.5 -n POWERMODE[,STATUS[,STATUS2]] |
+
+## sg-ses-ident-and-fault-led-requests-change-enclosure-state
+
+| Old claim | New claim | Source |
+| - | - | - |
+| A SES enclosure can flash a locator LED | a request to flash goes through the RQST IDENT field (the page says it asks a disk carrier to flash a LED) | sg_ses(8) 2.88 CHANGING STATE example text |
+| ed holds names, not slot status | ed holds the names; the device slot number for --dev-slot-num is found in the Additional Element Status page | sg_ses(8) 2.88 options -D and -x |
+| changing a page is a read-modify-write cycle | typically a read-modify-write cycle | sg_ses(8) 2.88 description (the word typically) |
+
+## smartctl-first-pass-health-flags-and-exit-status-bits
+
+| Old claim | New claim | Source |
+| - | - | - |
+| SCSI sense code of the Informal Exceptions log page | SCSI ASC and ASCQ from the Informal Exceptions log page or sense data (restores the pre-trim, page-faithful wording) | smartctl(8) 7.5 -H, and /tmp/opencode/E13-snap/w2pre card |
+| -a prints a fixed set per interface; -x adds 48-bit options | -a expands to a different option set per interface, no longer recommended for ATA because it does not enable the options needing 48-bit ATA commands (restored) | smartctl(8) 7.5 -a, and pre-trim card |
+
+## nvme-cli-smart-log-critical-warning-and-command-names
+
+| Old claim | New claim | Source |
+| - | - | - |
+| smartctl prints a line per set bit | smartctl 7.5 binary holds six texts in this order; the bit-to-text mapping is not checked | strings of /usr/sbin/smartctl (texts only, no code path read) |
+| nvme-cli prints available_spare, percentage_used | the nvme binary holds those names; output not checked (needs root) | strings of /usr/sbin/nvme; runner NV-7 |
+| temperature reads without root from hwmon1 path | on this host the path was readable without root; the number may differ; other hosts not checked | host run (one host only) |
+| (none) nvme log smart stated for all releases | nvme-cli 3.2 page says smart-log was the form before 3.0; first version with log smart: not checked | nvme-smart-log(1) 3.2 DESCRIPTION |
+| Related: three ids | adds smartctl-first-pass-health-flags-and-exit-status-bits and smartctl-exit-status-bitmask-decode | /tmp/opencode/E13-RV/brief2.md |
