@@ -4,11 +4,11 @@ This page is the orchestrator's pre-flight and authority gate for one run.
 
 ## Read before planning
 
-Read `AGENTS.md`, `dev/GLOSSARY.md`, every accepted file in `dev/adr/`, `dev/card-spec.md`, `dev/backlog/PROTOCOL.md`, `dev/worker-brief.md`, `dev/backlog/EXECUTION.md` (status and lane rules), `dev/decisions.md` (open items) and `git status --short`. Read the epic's survey through `tools/lane-brief` for each lane, never the whole file. Read `dev/decisions.md` entry 29 for the open decisions.
+Read `dev/digest.md` and run `tools/state` first; together they give the rules, the tools and the counts. Open a long page only when the task touches it: `AGENTS.md`, `dev/GLOSSARY.md`, the accepted files in `dev/adr/`, `dev/card-spec.md`, `dev/backlog/PROTOCOL.md`, `dev/worker-brief.md`, `dev/backlog/EXECUTION.md` (status and lane rules), `dev/decisions.md` (open items; entry 29 holds the open decisions) and `git status --short`. `AGENTS.md` itself still says to read the glossary, the ADRs, the card spec and `PROTOCOL.md` before any change; the digest does not replace that for a change to the repository. Read the epic's survey through `tools/lane-brief` for each lane, never the whole file.
 
 ## Ask the human before
 
-Any action beyond the approved plan needs a human decision first. Ask before: a network step or `tools/fetch-sources --fetch`; a change under `tools/`, `dev/adr/` or `AGENTS.md`, or any `allow-protected` or `allow-status` line; a change of the review policy (the runner, reviewer and pass-2 reviewer templates, `PROTOCOL.md`; decision D2 is open; D1 was answered on 2026-12-04 (option b: the runner runs only claims with a runnable command)); a change of card size rules or a card split of existing cards (D3); the man-check cache extension (D4); a new card id, or a rename, reuse or removal of one; more lanes than the cap of rule 3; deleting a lane file by hand; a push.
+Any action beyond the approved plan needs a human decision first. Ask before: a network step that the worker network rule forbids (`dev/worker-brief.md` section 1), or `tools/fetch-sources --fetch`; a change under `tools/`, `dev/adr/` or `AGENTS.md`, or any `allow-protected` or `allow-status` line; a change of the review policy (the runner, reviewer and pass-2 reviewer templates, `PROTOCOL.md`; decision D2 is open; D1 was answered on 2026-12-04 (option b: the runner runs only claims with a runnable command)); a change of card size rules or a card split of existing cards (D3); the man-check cache extension (D4); a new card id, or a rename, reuse or removal of one; more lanes than the cap of rule 3; deleting a lane file by hand; a push.
 
 ## Tools instead of typed commands
 
