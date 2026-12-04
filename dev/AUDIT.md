@@ -1841,3 +1841,27 @@ Rows per lane, one table per card.
 | temperature reads without root from hwmon1 path | on this host the path was readable without root; the number may differ; other hosts not checked | host run (one host only) |
 | (none) nvme log smart stated for all releases | nvme-cli 3.2 page says smart-log was the form before 3.0; first version with log smart: not checked | nvme-smart-log(1) 3.2 DESCRIPTION |
 | Related: three ids | adds smartctl-first-pass-health-flags-and-exit-status-bits and smartctl-exit-status-bitmask-decode | /tmp/opencode/E13-RV/brief2.md |
+
+## T076-e13 review of the E13 skills
+
+Rows per lane, one table per card.
+
+### Lane REV-A
+
+## gpu-hpc-fabric
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Workflow step 4: a bug report, reset, counter clear and any run beyond help are the human's (ECC mode change not named) | ECC mode change added to the human's list in step 4 | nvidia-gpu-ecc-and-page-retirement-nvidia-smi-evidence, Pitfalls: `-e` or `--ecc-config` is a human step |
+| Workflow step 5: done when state and the rising counter with its unit are recorded (a rise needs two reads; no card gives that method) | done when state and each counter beyond its threshold, with its unit, are recorded | infiniband-port-counters-with-perfquery-and-ibqueryerrors, Details: ibqueryerrors reports counters above a threshold and exits 1 when one is beyond |
+| Intro and steps 1 and 6 wording (body at 998 tokens, one edit would pass 1,000) | shortened: intro drops "on an HPC node", step 1 drops the duplicate "note the driver", step 6 reads "RDMA counters"; no meaning removed | body size limit 1,000 tokens (dev/worker-brief.md section 5 and dev/skeleton.md) |
+
+### Lane REV-B
+
+## hardware-memory-evidence
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Rules: "Most of these commands are tagged `unverified` and several cards rest on upstream master text" | "Every command in these cards is tagged `unverified`; two cards rest on upstream master text, kernel cards on cached base tags" | all 46 command rows in the 15 dealt cards are unverified; only nvme-cli-smart-log-critical-warning-and-command-names and ipmi-bmc-in-band-access-and-sel-read-first-pass cite master |
+| description: "NVMe, SMART or BMC trouble" (overlaps storage-latency-analysis) | "NVMe or SMART health or BMC trouble" | dev/skill-map.md entries 6 and 19; storage-latency-analysis description |
+| Step 5 named no human-only step for the BMC card | "SEL clear or clock set is the human's" | ipmi-bmc-in-band-access-and-sel-read-first-pass, Pitfalls |
