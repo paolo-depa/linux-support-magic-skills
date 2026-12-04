@@ -6,15 +6,13 @@ Date: 2026-12-02. Status: `interim, approved as working map 2026-12-02 (G5)`. Au
 
 ## 0. G5 decisions (2026-12-02)
 
-Note 2026-12-03: updated for entries 18 to 21 only; entries 8 to 17, the section-2 counts and the verdict totals still describe the deck of 2026-12-02 and are stale (E10 and E11 skills have been built since).
-
 1. This interim map is the working map; skill tasks may run before T078 closes. T078 itself stays open. Start now: T094 and T097 only.
 2. T091 `user-core-analysis` splits in two; the split and the names are the map's proposal (section 4, finding 1, option 2): `user-core-analysis` (20 cards, 12766 tokens) and `binary-reverse-engineering` (13 cards, 8284 tokens). T091 runs the split.
 3. T168 `log-triage` deals the 17 generic cards plus routing to other skills (section 4, finding 6), not the 60+ cards of ADR 0007 read literally.
 4. `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again when T106 lands.
 5. T096 `hardware-memory-evidence` keeps its INDEX dependency on T142 and waits.
 6. No task for the archive-layout cards now (blocked for lack of a source).
-7. The five weak-fit assignments are dropped (section 2). `x86-user-trap-lines-ip-sp-error` and `log-auth-lines-are-data` keep both skills, because dropping would leave them in no skill; see `dev/logs/G5-R.md`.
+7. The five weak-fit assignments are dropped. `x86-user-trap-lines-ip-sp-error` and `log-auth-lines-are-data` keep both skills, because dropping would leave them in no skill; see `dev/logs/G5-R.md`.
 8. T093 `kernel-oops-triage` is held until the separate read-only T156 check reports.
 
 Terms: a skill **deals** cards; the cards it deals are its **hand**. Token counts are the `tokens` field of the index (sum of whole cards). The hand-size ceiling used below is 16 cards, the size of the one hand proven so far (`kernel-crash-analysis`, 16 cards, SKILL.md 931 tokens, `dev/logs/T090.md`). The repo holds no stated limit for a hand: any other limit is `not checked`.
@@ -163,102 +161,6 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 
 Verdict count: can start now 6 (one, `kernel-oops-triage`, held at G5 on the T156 check), partly 10, blocked 7 (total 23).
 
-## 2. Unassigned cards and counts
-
-`tools/skeleton --audit` prints `0 undealt cards (audit only)` today, but only because no manifest has a `#! topics` header yet (no skill is opted in). Coverage below was computed from `deck/index.jsonl` instead.
-
-| Check | Count |
-| - | - |
-| Cards in the index | 105 |
-| Cards assigned to at least one skill | 105 |
-| Cards unassigned | 0 |
-| Assigned plus unassigned | 105 |
-| Cards in exactly 1 skill | 74 |
-| Cards in more than one skill | 31 (27 in 2 skills, 4 in 3 skills) |
-| Card slots over all hands (74 + 2x27 + 3x4) | 140 |
-
-These figures are after the G5 removal of four weak-fit assignments (point 7). Before: 71, 34 (29 in 2, 5 in 3), 144 slots. `dev/logs/G5-R.md` shows both computations.
-
-Table of unassigned cards: **empty**. Every card has a home.
-
-Weak fits (G5 resolved 2026-12-02; the weak assignment is dropped unless the drop would orphan the card):
-
-| Card | Weak skill(s) | Why weak | G5 result |
-| - | - | - | - |
-| `kernel-memory-growth-slab-pagetables-kernelstack` | `performance-measurement` | Only card that uses vmstat; main home is `hardware-memory-evidence`. | Dropped from `performance-measurement`; stays in `hardware-memory-evidence`. |
-| `kernel-taint-flags-decode` | `vendor-escalation-package` | Support-state use is my proposal, not in the card. Main home is `kernel-oops-triage`. | Dropped from `vendor-escalation-package`; stays in `kernel-oops-triage`. |
-| `debuginfo-package-per-family` | `kernel-oops-triage`, `debug-artifact-building` | Package names per family; main home is `kernel-crash-analysis`. | Dropped from both; stays in `kernel-crash-analysis`. |
-| `x86-user-trap-lines-ip-sp-error` | `kernel-oops-triage`, `user-core-analysis` | Kernel log line about a user-space trap; fits both. | Kept in both: dropping would leave it in no skill. |
-| `log-auth-lines-are-data` | `log-triage`, `access-control-forensics` | Pitfall about data in log lines; fits both. | Kept in both: dropping would leave it in no skill. |
-
-Cards in more than one skill:
-
-| Card | Skills dealing it |
-| - | - |
-| `build-id-links-binary-core-and-debug-file` | `user-core-analysis`, `debug-artifact-building` |
-| `debuginfod-lookup-by-build-id` | `user-core-analysis`, `debug-artifact-building` |
-| `debuginfod-urls-make-analysis-tools-contact-servers` | `user-core-analysis`, `debug-artifact-building` |
-| `dwarf-sections-and-split-debug-files` | `user-core-analysis`, `debug-artifact-building` |
-| `elf-symbol-tables-and-stripped-binaries` | `user-core-analysis`, `debug-artifact-building` |
-| `hung-task-blocked-report-lines-decode` | `kernel-hang-analysis`, `stuck-process-debugging` |
-| `hung-task-knobs-and-live-d-state-evidence` | `kernel-hang-analysis`, `stuck-process-debugging` |
-| `iommu-fault-lines-intel-dmar-and-amd-vi` | `hardware-memory-evidence`, `gpu-hpc-fabric` |
-| `journald-corrupt-journal-files-verify-and-read` | `support-archive-reading`, `systemd-investigation` |
-| `journald-rate-limit-and-size-limit-settings` | `support-archive-reading`, `systemd-investigation` |
-| `kdump-capture-chain` | `kernel-crash-analysis`, `kernel-hang-analysis` |
-| `kdump-failure-modes` | `kernel-crash-analysis`, `kernel-hang-analysis` |
-| `log-auth-lines-are-data` | `access-control-forensics`, `log-triage` |
-| `log-boot-ids-and-merging-timelines` | `support-archive-reading`, `log-triage` |
-| `log-clock-jumps-and-time-source` | `time-dns-tls`, `log-triage` |
-| `log-dmesg-ctime-drift` | `time-dns-tls`, `log-triage` |
-| `log-journal-persistence-check` | `support-archive-reading`, `systemd-investigation`, `log-triage` |
-| `log-journalctl-previous-boot-and-saved-journal` | `support-archive-reading`, `systemd-investigation`, `log-triage` |
-| `log-rotated-and-compressed-text-logs` | `support-archive-reading`, `log-triage` |
-| `log-sources-journald-and-rsyslog` | `support-archive-reading`, `log-triage` |
-| `nfs-client-evidence-nfsstat-ss-and-rpcdebug` | `kernel-hang-analysis`, `nfs-analysis` |
-| `nfs-hang-d-state-and-killable-waits` | `kernel-hang-analysis`, `stuck-process-debugging`, `nfs-analysis` |
-| `nvme-timeout-and-reset-lines` | `hardware-memory-evidence`, `storage-latency-analysis` |
-| `pcie-aer-error-report-lines` | `hardware-memory-evidence`, `gpu-hpc-fabric` |
-| `sosreport-collect-low-impact-archive` | `support-archive-reading`, `vendor-escalation-package` |
-| `strace-last-syscalls-before-a-crash` | `user-core-analysis`, `stuck-process-debugging` |
-| `strace-output-line-formats` | `user-core-analysis`, `stuck-process-debugging` |
-| `supportconfig-collect-low-impact-archive` | `support-archive-reading`, `vendor-escalation-package` |
-| `symbols-must-match-the-dump` | `kernel-crash-analysis`, `kernel-oops-triage`, `debug-artifact-building` |
-| `vmcore-read-kernel-log` | `kernel-crash-analysis`, `kernel-oops-triage` |
-| `x86-user-trap-lines-ip-sp-error` | `kernel-oops-triage`, `user-core-analysis` |
-
-## 3. Hand sizes, from the index
-
-| Skill | Cards | Tokens |
-| - | - | - |
-| `kernel-crash-analysis` | 17 | 9911 |
-| `kernel-hang-analysis` | 10 | 6318 |
-| `kernel-oops-triage` | 10 | 6228 |
-| `user-core-analysis` | 29 | 18488 |
-| `debug-artifact-building` | 6 | 3780 |
-| `hardware-memory-evidence` | 8 | 5098 |
-| `support-archive-reading` | 9 | 5457 |
-| `performance-measurement` | 0 | 0 |
-| `bpftrace-bcc-tracing` | 0 | 0 |
-| `benchmarking` | 0 | 0 |
-| `procfs-sysfs-inspection` | 0 | 0 |
-| `stuck-process-debugging` | 5 | 3161 |
-| `systemd-investigation` | 8 | 4856 |
-| `access-control-forensics` | 4 | 2456 |
-| `package-and-livepatch-forensics` | 0 | 0 |
-| `time-dns-tls` | 2 | 1283 |
-| `vendor-escalation-package` | 2 | 1176 |
-| `network-drop-analysis` | 10 | 5559 |
-| `storage-latency-analysis` | 11 | 6216 |
-| `nfs-analysis` | 8 | 4228 |
-| `ha-cluster-analysis` | 7 | 3498 |
-| `gpu-hpc-fabric` | 2 | 1285 |
-| `log-triage` | 17 | 10445 |
-
-Rows recomputed from the `tokens` field of `deck/index.jsonl` on 2026-12-02: the G5 removal changed four hands, and three hands carry small drift from cards edited after this map was written (`kernel-crash-analysis` +6, `kernel-hang-analysis` +4, `kernel-oops-triage` +2). `dev/logs/G5-R.md` gives both figures.
-
-A SKILL.md lists each card id at about 10 tokens (`dev/skeleton.md`), so a 29-card hand costs about 290 tokens of the 1,000-token body before the standard rules and the workflow. Skeleton limits: warn at 1,000, error at 1,500 body tokens. Cards are read one at a time through `references/<id>.md`, so the hand is not loaded at once; the ceiling above limits the routing inside one SKILL.md.
-
 ## 4. Overlap and size findings (proposals; G5 results noted)
 
 | # | Finding | Proposal | Reason |
@@ -295,22 +197,6 @@ Decisions at G5 (2026-12-02), all resolved:
 3. Resolved: `log-triage` deals 17 generic cards plus routing (finding 6).
 4. Resolved: `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again at T106.
 5. Resolved: `hardware-memory-evidence` keeps T142; T096 waits.
-6. Resolved: the five weak fits are dropped, except the two that dropping would orphan (section 2).
+6. Resolved: the five weak fits are dropped, except the two that dropping would orphan.
 7. Resolved: no task for archive-layout cards now.
 8. Resolved: T093 is held until the T156 check reports.
-
-## 6. Existing skills
-
-| Skill | State | Relation to the map |
-| - | - | - |
-| `kernel-crash-analysis` | Rebuilt by T090 over 16 cards via `references.txt`; 16 files in `references/`; body 931 tokens (`dev/logs/T090.md`). `tools/build.py --check`: references up to date. No `#!` header, so `tools/skeleton` skips it. | Section 1, skill 1. Proposed 17th card: `vmcore-read-kernel-log`. T174 (stale `reviewed` rule and two Gotchas) is committed (`git log -- skills`); the SKILL.md body now shows no `reviewed` text. |
-| `kernel-hang-analysis` | Still deals 5 runbook copies in `references/` (`hung-task-analysis`, `cpu-lockup-analysis`, `rcu-stall-analysis`, `sysrq-capture-state`, `kdump-enable-verify`); no `references.txt`. `tools/build.py --check` warns: `kernel-hang-analysis: no references.txt yet; still deals runbook copies (conversion task pending)`. | Section 1, skill 2. T094 converts it to the 10 cards proposed there. |
-
-The other three old skills (`memory-oom-analysis`, `boot-failure-analysis`, `storage-io-analysis`) are deleted per `dev/skill-set.md`; `skills/` holds only the two above.
-
-## 7. Not checked
-
-- Content of cards for T040-T044, T101-T106, T120-T124, T130-T133, T140, T142 (not written).
-- Verdicts inside the review logs T060, T061, T063, T169 (only the `STATUS: DONE` lines read).
-- Whether kdump enable and panic sysctl steps are folded into `kdump-capture-chain` or `kdump-failure-modes`.
-- Any hand-size limit other than the 16-card hand of T090.
