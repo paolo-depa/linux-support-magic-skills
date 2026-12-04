@@ -128,51 +128,20 @@ This card exists only to prove that the validator accepts the topic named in its
 - if the topic is not in the vocabulary -> the validator rejects the card before it can enter the deck.
 """
 
-    def test_topic_performance_in_its_folder_passes(self):
-        self.write_card("performance/sample-performance-card.md",
-                        self.topic_fixture("sample-performance-card",
-                                           "performance"))
+    def test_every_topic_in_its_folder_passes(self):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import _lib
+        finally:
+            sys.path.remove(str(TOOLS))
+        for topic in _lib.TOPICS:
+            self.write_card(f"{topic}/sample-{topic}-card.md",
+                            self.topic_fixture(f"sample-{topic}-card", topic))
         result = self.run_validator()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("0 errors", result.stdout)
-
-    def test_topic_live_system_in_its_folder_passes(self):
-        self.write_card("live-system/sample-live-system-card.md",
-                        self.topic_fixture("sample-live-system-card",
-                                           "live-system"))
-        result = self.run_validator()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("0 errors", result.stdout)
-
-    def test_topic_packages_in_its_folder_passes(self):
-        self.write_card("packages/sample-packages-card.md",
-                        self.topic_fixture("sample-packages-card",
-                                           "packages"))
-        result = self.run_validator()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("0 errors", result.stdout)
-
-    def test_topic_time_dns_tls_in_its_folder_passes(self):
-        self.write_card("time-dns-tls/sample-time-dns-tls-card.md",
-                        self.topic_fixture("sample-time-dns-tls-card",
-                                           "time-dns-tls"))
-        result = self.run_validator()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("0 errors", result.stdout)
-
-    def test_topic_ha_cluster_in_its_folder_passes(self):
-        self.write_card("ha-cluster/sample-ha-cluster-card.md",
-                        self.topic_fixture("sample-ha-cluster-card",
-                                           "ha-cluster"))
-        result = self.run_validator()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("0 errors", result.stdout)
-
-    def test_topic_hardware_in_its_folder_passes(self):
-        self.write_card("hardware/sample-hardware-card.md",
-                        self.topic_fixture("sample-hardware-card",
-                                           "hardware"))
-        result = self.run_validator()
+        for topic in _lib.TOPICS:
+            with self.subTest(topic=topic):
+                self.assertNotIn(f"ERROR deck/cards/{topic}/sample-{topic}-card.md",
+                                 result.stdout)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("0 errors", result.stdout)
 
