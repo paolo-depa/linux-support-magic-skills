@@ -7,7 +7,7 @@ Acceptance: ACCEPTANCE
 
 Steps:
 1. Read `dev/worker-brief.md`. Show the task row with `tools/task TASK_ID`. Run `tools/lane-brief LANE`: it prints the survey's shared rules and your lane's blocks. Read that output, not the survey file. If it exits with an error, do not read the survey: write `STATUS: NEEDS_INPUT: lane-brief` with its error line and stop. Read nothing else.
-2. Design the card split first. Hard limit 560 tokens per card on the validator's measure (characters divided by 3.5), so review fixes fit under 700. A card that would pass 560: split it, or stop with `STATUS: BLOCKED_TOO_COMPLEX`. Never cut sourced content to fit.
+2. Design the card split first. Hard limit 560 tokens per card on the validator's measure (characters divided by 3.5), so review fixes fit under 700. A card that would pass 560: split it, or stop with `STATUS: BLOCKED_TOO_COMPLEX`. Never cut sourced content to fit. Measure each card with `tools/room` before the validator run.
 3. Write each card. Take every fact from FACT_SOURCES; where none exists write `not checked` or tag `unverified`.
 4. Per card, run `tools/validate.py`, then `tools/check-man --offline` or `tools/check-kmsg --offline` as the task needs. Never run them without `--offline`. Their report goes under `/tmp/opencode/` (the default of `tools/check-man` after WF4-5); a `dev/logs/man-check-*` file that you find in `git status` is not yours: name it in the log and leave it. Set tags by the brief, not stronger than the tool proposes.
 5. Per card, append to your log at once a claims table with exactly these columns:

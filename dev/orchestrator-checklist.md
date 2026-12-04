@@ -21,3 +21,5 @@ Any action beyond the approved plan needs a human decision first. Ask before: a 
 - `tools/snapshot`: the copy, sums and compare of a snapshot.
 - `tools/mkmanifest` then `tools/taskcommit`: the manifest and the commits.
 - `tools/fetch-sources`: human only, see the rule above.
+- `tools/room`: the size of a card by the validator measure and the room left.
+- `tools/state`: the deck counts.

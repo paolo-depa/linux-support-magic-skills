@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Print the size of files by the validator measure and the room left.
+
+Usage:
+  tools/room [--limit N] FILE...
+
+Each FILE is measured as `tools/validate.py` measures a card: `lib.tokens` of
+the whole file text, front matter included. One line per file:
+
+  <tokens> <room560> <room600> <room700> <path>
+
+roomNNN is NNN minus tokens; it is negative when the file is over NNN. After
+the file lines the tool prints `files N over M`: N is the file count and M is
+the number of files with more tokens than `--limit`, or than 700 when `--limit`
+is absent. The tool proves the size only, nothing about the content.
+
+Exit codes: 0 printed; 1 `--limit N` was given and a file has more than N
+tokens; 2 usage error, or a file is missing or unreadable. Standard library
+only, read-only: it writes nothing and runs no subprocess.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # a read-only tool: importing _lib must not write a .pyc
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
+
+ROOMS = (560, 600, 700)
+DEFAULT_LIMIT = 700
+
+
+def measure(path):
+    """The validator's token count of the whole file text."""
+    return lib.tokens(path.read_text(encoding="utf-8"))
+
+
+def render(rows, over):
+    lines = []
+    for name, tokens in rows:
+        rooms = " ".join(str(room - tokens) for room in ROOMS)
+        lines.append(f"{tokens} {rooms} {name}")
+    lines.append(f"files {len(rows)} over {over}")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tools/room",
+        description="Print the size of files by the validator measure and the "
+                    "room left.",
+    )
+    parser.add_argument("files", nargs="+", metavar="FILE")
+    parser.add_argument("--limit", type=int, metavar="N",
+                        help="count and fail on files with more than N tokens")
+    args = parser.parse_args(argv)
+
+    rows = []
+    for name in args.files:
+        try:
+            tokens = measure(Path(name))
+        except UnicodeDecodeError as exc:
+            print(f"error: {name}: not UTF-8 ({exc})", file=sys.stderr)
+            return 2
+        except OSError as exc:
+            print(f"error: {name}: {exc.strerror or exc}", file=sys.stderr)
+            return 2
+        rows.append((name, tokens))
+
+    limit = args.limit if args.limit is not None else DEFAULT_LIMIT
+    over = sum(1 for _, tokens in rows if tokens > limit)
+    output = render(rows, over)
+    sys.stdout.buffer.write(output.encode("utf-8", "replace"))
+    sys.stdout.buffer.flush()
+
+    if args.limit is not None and over:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
