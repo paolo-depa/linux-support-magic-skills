@@ -168,8 +168,8 @@ class MkPromptTest(unittest.TestCase):
 
     def test_2_editing_the_template_changes_the_output(self):
         text = real_text()
-        edited = text.replace("LOCAL-ONLY RULE (absolute)",
-                              "LOCAL RULE (absolute)", 1)
+        edited = text.replace("NETWORK RULE (absolute)",
+                              "READ RULE (absolute)", 1)
         edited = edited.replace(
             "they hold the rules; do not expect them pasted here.",
             "they hold the rules; do not expect them spelled out here.", 1)
@@ -178,8 +178,8 @@ class MkPromptTest(unittest.TestCase):
         result = self.run_tool(self.full(), repo=self.root)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         out = result.stdout.decode("utf-8")
-        self.assertIn("LOCAL RULE (absolute)", out)
-        self.assertNotIn("LOCAL-ONLY RULE (absolute)", out)
+        self.assertIn("READ RULE (absolute)", out)
+        self.assertNotIn("NETWORK RULE (absolute)", out)
         self.assertIn("do not expect them spelled out here", out)
         self.assertTrue(out.endswith(section(edited, "## Fixed text") + "\n"))
 
