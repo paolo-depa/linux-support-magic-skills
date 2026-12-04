@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [fuser, ls]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [Could not get lock, another process is holding, zypp lock, dpkg frontend lock]
 verified: unverified
 risk: read-only

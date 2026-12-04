@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [uname, lsmod, modinfo, rpm, dpkg]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [record before a vendor case, is my kernel supported]
 verified: unverified
 risk: read-only

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [lsof, fuser]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [which process keeps a mount busy, device or resource busy, lsof hangs on NFS]
 verified: unverified
 risk: read-only

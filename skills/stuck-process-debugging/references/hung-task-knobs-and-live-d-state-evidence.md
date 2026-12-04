@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sysctl, ps]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [which sysctl limits hung task warnings, stack of a D state process]
 verified: unverified
 risk: intrusive

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [ps]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [NFS task stuck in D state, no hung task report, nfs server not responding, kill -9 on an NFS D state task]
 verified: unverified
 risk: read-only

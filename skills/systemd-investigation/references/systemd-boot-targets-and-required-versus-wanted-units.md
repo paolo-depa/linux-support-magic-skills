@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [systemctl]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [systemctl is-system-running degraded, failed required unit, local-fs.target failed]
 verified: unverified
 risk: read-only

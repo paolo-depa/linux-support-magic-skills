@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [vmstat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [what do r and b mean in vmstat, first vmstat line looks wrong, vmstat wa high]
 verified: unverified
 risk: read-only

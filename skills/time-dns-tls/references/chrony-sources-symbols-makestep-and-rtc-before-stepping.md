@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [chronyc, hwclock, timedatectl]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [chronyc sources shows ?, reach column 0, chronyc makestep]
 verified: unverified
 risk: intrusive

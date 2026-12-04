@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [update-crypto-policies, openssl]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [TLS handshake fails after policy, update-crypto-policies, openssl s_client showcerts]
 verified: unverified
 risk: disruptive

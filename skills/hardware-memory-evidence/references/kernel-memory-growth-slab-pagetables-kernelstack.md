@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [slabtop, vmstat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [Slab growing, SUnreclaim high, kernel leak suspected, PageTables growing]
 verified: unverified
 risk: read-only

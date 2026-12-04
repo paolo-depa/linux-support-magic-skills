@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [perf]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [perf c2c record, high HITM, RmtHitm, false sharing, perf c2c report]
 verified: unverified
 risk: intrusive

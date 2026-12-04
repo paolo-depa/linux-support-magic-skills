@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [bpftrace]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [Missing CAP_DAC_READ_SEARCH capability, bpftrace will not run as a normal user, list probes before writing a program]
 verified: unverified
 risk: intrusive

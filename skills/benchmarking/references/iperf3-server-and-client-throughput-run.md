@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [iperf3]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [network throughput between two hosts, iperf3 port 5201 refused, which flag reverses direction]
 verified: unverified
 risk: intrusive

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [dig, getent]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [DNS lookup pauses about 5 seconds, A and AAAA time out, single-request-reopen]
 verified: unverified
 risk: intrusive

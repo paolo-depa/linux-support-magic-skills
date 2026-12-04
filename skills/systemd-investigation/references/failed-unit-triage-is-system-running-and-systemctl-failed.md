@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [systemctl]
-artifacts: [log]
+artifacts: [live]
 symptoms: [systemctl is-system-running degraded, systemctl --failed, degraded vs maintenance, reset-failed]
 verified: unverified
 risk: intrusive

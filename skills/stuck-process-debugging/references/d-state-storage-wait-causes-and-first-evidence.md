@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [ps, iostat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [process in D state no hung task report, long disk wait, tasks blocked on block I/O]
 verified: unverified
 risk: read-only

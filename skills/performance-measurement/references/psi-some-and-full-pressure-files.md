@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [cat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [some avg10 total=0, memory pressure, io.pressure]
 verified: unverified
 risk: read-only

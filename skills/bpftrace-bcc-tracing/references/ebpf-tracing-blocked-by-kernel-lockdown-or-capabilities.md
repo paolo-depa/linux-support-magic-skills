@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [bpftrace]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [Lockdown restricted see man kernel_lockdown.7, BPF probes fail while lockdown is on, CAP_BPF CAP_PERFMON needed for tracing, perf_event_paranoid blocks tracing]
 verified: unverified
 risk: read-only

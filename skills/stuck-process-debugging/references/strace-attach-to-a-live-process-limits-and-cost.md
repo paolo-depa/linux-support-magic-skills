@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [strace]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [strace attach operation not permitted, is strace -p safe on a live service]
 verified: unverified
 risk: intrusive

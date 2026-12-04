@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [cat, ls]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [how to see open file limit and io counters, which proc file lists memory mappings, process io counters look wrong]
 verified: unverified
 risk: read-only

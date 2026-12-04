@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [biolatency, runqlat, ext4slower, xfsslower]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [biolatency per disk, runqlat output, ext4slower 10, xfsslower]
 verified: unverified
 risk: intrusive
