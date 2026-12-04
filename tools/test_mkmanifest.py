@@ -579,6 +579,154 @@ class MkManifestTest(unittest.TestCase):
                 self.assertEqual(proc.returncode, 2, label + proc.stdout + proc.stderr)
                 self.assertNotIn("Traceback", proc.stderr)
 
+    # -- deleted keys -----------------------------------------------------
+
+    def test_deleted_key_accepts_absent_file_and_emits_path_in_order(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        self.write(self.root / "dev/notes/keep-one.md", "a\n")
+        self.write(self.root / "dev/notes/keep-two.md", "b\n")
+        spec = (
+            "batch: B\n"
+            "task: T1\n"
+            "text: x\n"
+            "path: dev/notes/keep-one.md\n"
+            "deleted: dev/notes/gone-one.md\n"
+            "path: dev/notes/keep-two.md\n"
+            "deleted: dev/notes/gone-two.md\n")
+        proc = self.run_tool(spec, name="deleted-order.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        lines = proc.stdout.splitlines()
+        start = lines.index("path: dev/logs/T1.md")
+        self.assertEqual(lines[start:start + 5], [
+            "path: dev/logs/T1.md",
+            "path: dev/notes/keep-one.md",
+            "path: dev/notes/gone-one.md",
+            "path: dev/notes/keep-two.md",
+            "path: dev/notes/gone-two.md",
+        ])
+
+    def test_deleted_key_refuses_an_existing_file_or_folder(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        self.write(self.root / "dev/notes/still-here.md", "x\n")
+        (self.root / "dev/notes/folder").mkdir(parents=True, exist_ok=True)
+        base = "batch: B\ntask: T1\ntext: x\n"
+        for value in ("dev/notes/still-here.md", "dev/notes/folder"):
+            with self.subTest(value=value):
+                proc = self.run_tool(base + f"deleted: {value}\n",
+                                     name="deleted-exists.txt")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("`deleted`", proc.stderr)
+                self.assertIn(value, proc.stderr)
+
+    def test_deleted_key_form_errors_exit_2(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        base = "batch: B\ntask: T1\ntext: x\n"
+        for bad in ("/etc/hosts", "dev/../x.md", "./dev/notes/x.md", "~/x.md",
+                    ".git/config", "dev/*.md", "dev/notes/", ""):
+            with self.subTest(value=bad):
+                proc = self.run_tool(base + f"deleted: {bad}\n",
+                                     name="deleted-form.txt")
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("`deleted`", proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+
+    def test_deleted_key_refuses_debug_name_and_symlink(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        base = "batch: B\ntask: T1\ntext: x\n"
+        proc = self.run_tool(base + "deleted: dev/notes/core\n",
+                             name="deleted-core.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("`deleted`", proc.stderr)
+        self.assertIn("debug artifact", proc.stderr)
+
+        (self.root / "dev/notes").mkdir(parents=True, exist_ok=True)
+        outside = self.base / "outside-deleted"
+        self.write(outside / "secret.txt", "s\n")
+        os.symlink(outside, self.root / "dev/notes/linkdir")
+        proc = self.run_tool(base + "deleted: dev/notes/linkdir/secret.txt\n",
+                             name="deleted-link.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("`deleted`", proc.stderr)
+        self.assertIn("symlink", proc.stderr)
+
+    def test_deleted_key_refuses_generated_paths_but_allows_a_card_path(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        base = "batch: B\ntask: T1\ntext: x\n"
+        for value in ("deck/index.jsonl", "dist/bundle.txt",
+                      "skills/s1/references/gone.md"):
+            with self.subTest(value=value):
+                proc = self.run_tool(base + f"deleted: {value}\n",
+                                     name="deleted-generated.txt")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("`deleted`", proc.stderr)
+                self.assertIn("generated", proc.stderr)
+        # a card moved to another topic folder: the old path is deleted
+        proc = self.run_tool(base + "deleted: deck/cards/vmcore/old-home.md\n",
+                             name="deleted-card.txt")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("path: deck/cards/vmcore/old-home.md", proc.stdout)
+
+    def test_deleted_key_duplicate_with_a_path_key_refused(self):
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        base = "batch: B\ntask: T1\ntext: x\n"
+        proc = self.run_tool(base + "deleted: dev/notes/gone.md\n"
+                             "deleted: dev/notes/gone.md\n",
+                             name="deleted-dupe.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("used by T1 and T1", proc.stderr)
+        self.assertIn("gone.md", proc.stderr)
+
+        self.write(self.root / "dev/notes/here.md", "x\n")
+        proc = self.run_tool(base + "path: dev/notes/here.md\n"
+                             "deleted: dev/notes/here.md\n",
+                             name="deleted-path-dupe.txt")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("`deleted`", proc.stderr)
+        self.assertIn("here.md", proc.stderr)
+
+    def test_deleted_key_not_allowed_on_questions_and_generated(self):
+        for kind in ("questions", "generated"):
+            with self.subTest(kind=kind):
+                proc = self.run_tool(
+                    f"batch: B\n{kind}: X\ntext: x\n"
+                    "deleted: dev/notes/gone.md\n", name=f"{kind}-deleted.txt")
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("`deleted`", proc.stderr)
+                self.assertIn("is not a key of", proc.stderr)
+
+    def test_deleted_key_round_trip_with_taskcommit(self):
+        self.init_repo()
+        # a tracked file the task deletes in the work tree, then commits
+        self.write(self.root / "dev/notes/gone.md", "bye\n")
+        self.git("add", "--", "dev/notes/gone.md")
+        self.git("commit", "-q", "-m", "add gone")
+        (self.root / "dev/notes/gone.md").unlink()
+        self.write(self.root / "dev/logs/T1.md", log_text("T1"))
+        spec = (
+            "batch: B\n"
+            "task: T1\n"
+            "text: delete one tracked file\n"
+            "deleted: dev/notes/gone.md\n")
+        built = self.run_tool(spec, name="deleted-roundtrip.txt")
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        self.assertIn("path: dev/notes/gone.md", built.stdout)
+        manifest = self.base / "deleted-manifest.txt"
+        self.write(manifest, built.stdout)
+
+        before = self.files_of(self.root)
+        proc = subprocess.run(
+            [sys.executable, "-B", "tools/taskcommit", str(manifest),
+             "--root", str(self.root), "--input-root", str(self.base)],
+            cwd=str(self.root), capture_output=True, text=True,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertNotEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("check (dry run)", proc.stdout)
+        self.assertEqual(self.files_of(self.root), before)
+        staged = [line for line in proc.stdout.splitlines()
+                  if line.startswith("would stage:")]
+        self.assertTrue(any("dev/notes/gone.md" in line for line in staged),
+                        proc.stdout)
+
     def test_golden_example_stays_byte_identical(self):
         spec, expected = self.example_spec()
         proc = self.run_tool(spec)

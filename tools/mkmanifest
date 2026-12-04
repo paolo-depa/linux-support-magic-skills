@@ -27,9 +27,10 @@ TOP_KEYS = ("batch", "protected-file", "pre-staged")
 ENTRY_TYPES = ("verdict", "task", "questions", "generated")
 ENTRY_KEYS = {
     "verdict": {"text", "title", "intro", "cost", "lane", "audit-lane",
-                "audit-heading", "audit-sentence", "path", "allow-protected"},
+                "audit-heading", "audit-sentence", "path", "deleted",
+                "allow-protected"},
     "task": {"text", "title", "intro", "cost", "card", "lane", "path",
-             "allow-protected"},
+             "deleted", "allow-protected"},
     "questions": {"text"},
     "generated": {"text"},
 }
@@ -201,7 +202,10 @@ def parse_spec(path):
             current.cards.append(value)
         elif key == "path":
             check_path_form(value, path, number)
-            current.paths.append(value)
+            current.paths.append((value, "path"))
+        elif key == "deleted":
+            check_path_form(value, path, number, key="deleted")
+            current.paths.append((value, "deleted"))
         elif key == "allow-protected":
             check_path_form(value, path, number, key="allow-protected")
             current.allow_protected.append(value)
@@ -277,13 +281,14 @@ def resolve_cards(spec, root):
 
 def emitted_paths(entry):
     """The paths this entry writes into the manifest itself."""
+    extras = [value for value, _ in entry.paths]
     if entry.kind == "verdict":
-        paths = list(entry.paths)
+        paths = list(extras)
         if entry.audit_lanes:
             paths.append(AUDIT_PATH)
         paths.append(f"dev/logs/{entry.id}.md")
         return paths
-    return list(entry.card_paths) + [f"dev/logs/{entry.id}.md"] + list(entry.paths)
+    return list(entry.card_paths) + [f"dev/logs/{entry.id}.md"] + extras
 
 
 def check_allow_protected(spec):
@@ -305,11 +310,15 @@ def check_allow_protected(spec):
             seen[value] = entry
 
 
-def forbidden_path(value):
-    """Why a `path` must not be listed by hand, or None."""
+def forbidden_path(value, key="path"):
+    """Why a `path` or `deleted` must not be listed by hand, or None.
+
+    A deleted card file is allowed (a card moved to another topic folder has
+    no `card` entry for its old path); generated files are refused for both.
+    """
     if value == "deck/index.jsonl":
         return "the index is generated; use a `generated` entry"
-    if value.startswith("deck/cards/"):
+    if value.startswith("deck/cards/") and key == "path":
         return "cards go through `card`"
     if value.startswith("dist/"):
         return "dist/ is generated"
@@ -320,19 +329,24 @@ def forbidden_path(value):
 
 def check_paths(spec, root):
     for entry in spec.entries:
-        for value in entry.paths:
-            reason = forbidden_path(value)
+        for value, key in entry.paths:
+            reason = forbidden_path(value, key)
             if reason:
-                raise Refusal(f"`path`: {value}: {reason}")
+                raise Refusal(f"`{key}`: {value}: {reason}")
             parts = value.split("/")
             if any(fnmatch.fnmatchcase(parts[-1], glob) for glob in DEBUG_GLOBS):
-                raise Refusal(f"`path`: {value}: a debug artifact name is refused")
+                raise Refusal(f"`{key}`: {value}: a debug artifact name is refused")
             current = root
             for part in parts:
                 current = current / part
                 if current.is_symlink():
-                    raise Refusal(f"`path`: {value}: a symlink is refused")
-            if not (root / value).is_file():
+                    raise Refusal(f"`{key}`: {value}: a symlink is refused")
+            if key == "deleted":
+                if current.exists():
+                    raise Refusal(
+                        f"`deleted`: {entry.id}: {value} exists; `deleted` names a "
+                        "file that is already gone")
+            elif not (root / value).is_file():
                 raise Refusal(
                     f"`path`: {entry.id}: {value} is missing or not a regular file")
 
@@ -477,7 +491,7 @@ def build(spec, root):
             if entry.audit_lanes:
                 add_path(AUDIT_PATH, entry)
             add_path(f"dev/logs/{entry.id}.md", entry)
-            for extra in entry.paths:
+            for extra, _ in entry.paths:
                 add_path(extra, entry)
             lines.append(f"log: dev/logs/{entry.id}.md")
             for value in entry.allow_protected:
@@ -499,7 +513,7 @@ def build(spec, root):
             for path in entry.card_paths:
                 add_path(path, entry)
             add_path(f"dev/logs/{entry.id}.md", entry)
-            for extra in entry.paths:
+            for extra, _ in entry.paths:
                 add_path(extra, entry)
             lines.append(f"log: dev/logs/{entry.id}.md")
             if entry.cards:
