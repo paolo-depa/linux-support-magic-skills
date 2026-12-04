@@ -6,6 +6,8 @@ names. Sized so a small model can start the task from this output alone.
 Usage:
   tools/task T019 [T020 ...] [--no-spec] [--budget N] [--repo DIR]
 
+Exit codes: 0 printed; 2 unknown task id or missing dev/backlog/INDEX.md.
+
 The whole card spec is about 2,500 tokens, so only the H2 sections that govern
 what a worker writes are printed; the rest is per-tool detail and examples.
 """

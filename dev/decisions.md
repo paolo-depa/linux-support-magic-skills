@@ -4,14 +4,12 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 
 ## Open now
 
-- entry 2: Next epic: E4, E5 or stop.
 - entry 3: The E3 fetch list ranked in the E3 survey (retired 2026-12-04, in git history).
 - entry 4: INDEX counts differ from the E3 results for T030, T032, T035, T036.
 - entry 5: Risk level of `ldd`, `valgrind` and ASan reproducer runs: intrusive or disruptive.
 - entry 6: Card-level `verified` read per tool, rather than the lowest tag overall.
 - entry 7: Lab runs on the three families for kernel-written cores, PIE specimens and SI_KERNEL.
 - entry 8: Tooling follow-ups: the check-kmsg extractor gate (log-eval fix list B1 and B2) and check-man reading `env -u NAME cmd` as the tool `NAME`.
-- entry 12: Push.
 - entry 13: Conflicts listed in `dev/taskcommit.md` section 6.
 - entry 24: Open items after E11.
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
@@ -26,7 +24,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: after the E15 and E3 eval stop. E4 is NO-GO until its facts are obtained; E5 is GO after E3.
    - Options: E4, E5, or stop.
    - Recommendation: none in the inputs.
-   - Status: open.
+   - Status: answered 2026-12-04: E5 is done; E4 is the next epic (run N1).
 
 3. The E3 fetch list ranked in the E3 survey (retired 2026-12-04, in git history).
    - Context: E3 per-family facts (repositories, ddebs, debuginfo) need sources that are not local.
@@ -71,7 +69,7 @@ This list is a pointer; the Status line of each entry is the record.
     - Context: nothing is pushed.
     - Options: push, or hold.
     - Recommendation: only on the human's request.
-    - Status: open.
+    - Status: answered 2026-12-04: pushed three times at the human's request (7ffa153 to 33d286a, 33d286a to c229f3d, c229f3d to 5981ac6); a push stays on the human's request.
 
 13. Conflicts listed in `dev/taskcommit.md` section 6.
     - Context: several small process conflicts.

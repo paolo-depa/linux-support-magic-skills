@@ -84,5 +84,4 @@ Acceptance for T173; every test works on a temporary copy and touches no reposit
 ## 6. Open questions for the human
 
 1. The Gotchas of both skills restate card facts (crash: build match, makedumpfile level, `D` list, `--build-id`; hang: sysctl knobs, wait names, SLES journal, `sudo echo`, suppress thresholds), against the new rule. Convert them to pointers at T090 and T094 and open card tasks for facts no card holds?
-2. `kernel-hang-analysis` has no manifest, deals five legacy runbook copies and says "runbook" in its workflow, against the glossary (Card) and AGENTS.md (a skill deals cards). Convert it at T094?
 3. The 500-character `compatibility` limit is unconfirmed (no spec text in the repo, `skills-ref` not installed). Confirm it, or keep it a warning?
