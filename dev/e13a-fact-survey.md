@@ -50,13 +50,19 @@ Writer rules (in addition to `AGENTS.md`, `dev/card-spec.md` and `dev/worker-bri
 6. `Related` names existing card ids only; links between new E13 cards are added by the reviewers.
 7. Original wording. Names, flags and error strings may be copied; explanations re-worded. Name third-party methods with attribution.
 8. Size: aim at 500 tokens, hard limit 560 (validator measure). If the claim rows do not fit, split the card or reply BLOCKED_TOO_COMPLEX; never cut sourced content.
-9. Topic and `artifacts` come from the card split; no new topic or `artifacts` value, no card id outside the split.
+9. Topic and `artifacts` come from the card split; the topic `hardware` exists (ADR 0013); no other new topic or `artifacts` value, no card id outside the split.
 10. A claim whose Provable cell says `no` or `lead only` is written `not checked`, tagged `unverified`, or left out.
 
 How this survey applies the rules (planning choices, not new rules):
 - Front matter: `families: [all]` and `releases: [all]` as the E5 cards do, and a `Pitfalls` line says that the evidence is one host (openSUSE Tumbleweed, package versions named in the rows) and that family availability and package names are `not checked`.
 - Host man pages used here are dated 2017 (infiniband-diags), 2019 to 2020 (rdma, dcb) or are recent (ethtool, lspci); an older or newer package on another family may differ. Say "host page" where a fact rests only on one.
 - Placeholders are defined where first used: `<LID>` (the local identifier of a port, a number), `<PORT>` (port number on the adapter), `<CA>` (adapter name as printed by `ibstat -l`), `<DEV>` (network interface name), `<RDMA_DEV>` (RDMA device name as printed by `rdma link show`).
+
+### Gate decisions applied (2026-12-04)
+- Topic `hardware` exists (ADR 0013, `dev/adr/0013-topic-hardware.md`). Every card of the split marked WRITE or WRITE narrowed uses `topic: hardware` and `artifacts: [live]`.
+- First wave, the cards to write now: `gpu-cxl-and-infiniband-adapters-find-by-pci-class-with-lspci`, `infiniband-port-counters-with-perfquery-and-ibqueryerrors`, `roce-pfc-pause-and-rdma-statistics-with-dcb-ethtool-and-rdma`. Held, not written in the first wave: `infiniband-port-state-and-subnet-manager-with-ibstat-and-sminfo` (it waits for a second survey of a fetched source) and every card marked POSTPONE.
+- No existing card is edited. A new card links to an existing card only in its own `Related` section. The five overlapping kernel-log cards are 692 to 698 tokens by the validator measure, so none could take a back link.
+- Files under `dev/cache/e13-sources/` exist but are not facts of this survey: a writer does not read them.
 
 <!-- /lane -->
 
@@ -75,7 +81,7 @@ How this survey applies the rules (planning choices, not new rules):
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Families | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - | - |
-| `gpu-cxl-and-infiniband-adapters-find-by-pci-class-with-lspci` | WRITE narrowed | live-system (fit: weak, see D1) | live | howto | all | read-only | 420 to 500 | PC-1 to PC-17 | `lspci -d` filter syntax (vendor, device, class, prog-if), class codes for display (0300, 0302), CXL (0502, prog-if 10), InfiniBand (0207), the wrong research class 0500, vendor ids 10de and 15b3, `-nn` and `-k` to read the bound driver, uid 1000 shows `<access denied>`, `numactl --hardware` as the NUMA inventory (CXL as a CPU-less node: `not checked`), what is absent (no cxl tool, no `/sys/bus/cxl`), no conclusion about faults |
+| `gpu-cxl-and-infiniband-adapters-find-by-pci-class-with-lspci` | WRITE narrowed | hardware | live | howto | all | read-only | 420 to 500 | PC-1 to PC-17 | `lspci -d` filter syntax (vendor, device, class, prog-if), class codes for display (0300, 0302), CXL (0502, prog-if 10), InfiniBand (0207), the wrong research class 0500, vendor ids 10de and 15b3, `-nn` and `-k` to read the bound driver, uid 1000 shows `<access denied>`, `numactl --hardware` as the NUMA inventory (CXL as a CPU-less node: `not checked`), what is absent (no cxl tool, no `/sys/bus/cxl`), no conclusion about faults |
 | `nvidia-xid-lines-paraphrased-per-code` | POSTPONE | kernel-log (fit: good, precedent AER and IOMMU cards) | kernel-log | decode | all | read-only | not planned | GX-1 to GX-4 | wait for the fetch (item 1) |
 | `nvidia-gpu-ecc-and-page-retirement-nvidia-smi-evidence` | POSTPONE | live-system (fit: weak, D1) | live | howto | all | read-only | not planned | GE-1 to GE-4 | wait for the fetch (item 2) |
 | `dcgm-health-checks-dcgmi-health-and-diag-levels` | POSTPONE | live-system (fit: weak, D1) | live | howto | all | intrusive if `diag` is listed | not planned | GD-1 to GD-3 | wait for the fetch (item 3) |
@@ -149,9 +155,9 @@ See the ranked list near the end. Items 1, 2, 3 and 5 unlock the postponed GPU c
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Families | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - | - |
-| `infiniband-port-state-and-subnet-manager-with-ibstat-and-sminfo` | WRITE narrowed | live-system (fit: weak, D1) | live | howto | all | read-only | 400 to 480 | IBS-1 to IBS-13 | which adapters and ports exist (`ibstat -l`, `-p`, `<CA> <PORT>`, `-s`), the fields `ibstat` prints (LID, SMLID, port state, link width active, physical state), `sminfo` and `sminfo <LID>` to query the Subnet Manager, how the local port is chosen (first ACTIVE, then first UP), the page warning on `sminfo` options, what is not checked (state words, SM failure effect) |
-| `infiniband-port-counters-with-perfquery-and-ibqueryerrors` | WRITE narrowed | performance (fit: good, performance counters) | live | howto | all | read-only | 450 to 530 | IBC-1 to IBC-17 | `perfquery -x <LID> <PORT>`, data counters are octets divided by 4, optional counters, `ibqueryerrors` default threshold zero, threshold file, `-c`, `--data`, `-r`, exit status, the reset and clear hazards (Pitfalls), PortXmitWait: not checked |
-| `roce-pfc-pause-and-rdma-statistics-with-dcb-ethtool-and-rdma` | WRITE narrowed | performance (fit: good, NIC counter cards live there) | live | howto | all | read-only | 450 to 530 | RC-1 to RC-17 | `dcb -s pfc show dev <DEV>` (requests, indications, pfc-cap), `ethtool -a <DEV>` pause settings, `ethtool -S` names differ by vendor, `ethtool --get-tunable <DEV> pfc-prevention-tout`, `rdma link show`, `rdma statistic show`, `rdma statistic mode supported link <RDMA_DEV>/<PORT>`, the optional counter names in the host page example (meaning not stated), ECN and CNP meaning: not checked |
+| `infiniband-port-state-and-subnet-manager-with-ibstat-and-sminfo` | WRITE narrowed | hardware | live | howto | all | read-only | 400 to 480 | IBS-1 to IBS-13 | which adapters and ports exist (`ibstat -l`, `-p`, `<CA> <PORT>`, `-s`), the fields `ibstat` prints (LID, SMLID, port state, link width active, physical state), `sminfo` and `sminfo <LID>` to query the Subnet Manager, how the local port is chosen (first ACTIVE, then first UP), the page warning on `sminfo` options, what is not checked (state words, SM failure effect) |
+| `infiniband-port-counters-with-perfquery-and-ibqueryerrors` | WRITE narrowed | hardware | live | howto | all | read-only | 450 to 530 | IBC-1 to IBC-17 | `perfquery -x <LID> <PORT>`, data counters are octets divided by 4, optional counters, `ibqueryerrors` default threshold zero, threshold file, `-c`, `--data`, `-r`, exit status, the reset and clear hazards (Pitfalls), PortXmitWait: not checked |
+| `roce-pfc-pause-and-rdma-statistics-with-dcb-ethtool-and-rdma` | WRITE narrowed | hardware | live | howto | all | read-only | 450 to 530 | RC-1 to RC-17 | `dcb -s pfc show dev <DEV>` (requests, indications, pfc-cap), `ethtool -a <DEV>` pause settings, `ethtool -S` names differ by vendor, `ethtool --get-tunable <DEV> pfc-prevention-tout`, `rdma link show`, `rdma statistic show`, `rdma statistic mode supported link <RDMA_DEV>/<PORT>`, the optional counter names in the host page example (meaning not stated), ECN and CNP meaning: not checked |
 
 ### Related plan (E13-FAB)
 
@@ -282,6 +288,9 @@ A | 7 | - | - | no
 - InfiniBand: printed state words, PortXmitWait definition and unit, which counter means congestion (fetch item 3).
 - RoCE: ECN and CNP counter meaning, vendor counter names, PFC deadlock behaviour (fetch item 7).
 - All cards: per-family availability, package names, a `man` tag (fetch item 1).
+
+## Gate decisions (human, 2026-12-04)
+Topic `hardware` approved (ADR 0013). Write the cards that local evidence carries now; the held and postponed cards wait for a second survey of the fetched files `dev/fetch/e13.txt` group P (13 files, all landed). The sizes of the old cards in the back-link table above use the index figure, which counts the body only; by the validator measure each is about 50 tokens higher, so no old card has room for a link and no back-link batch is planned.
 
 ## Checks (outside the blocks)
 

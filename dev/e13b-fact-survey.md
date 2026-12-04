@@ -49,7 +49,7 @@ Writer rules (in addition to `AGENTS.md`, `dev/card-spec.md` and `dev/worker-bri
 6. `Related` names existing card ids only; links between new E13 cards are added by the reviewers.
 7. Original wording. Names, flags and error strings may be copied; explanations re-worded. Name third-party methods with attribution.
 8. Size: aim at 500 tokens, hard limit 560 (validator measure). If the claim rows do not fit, split the card or reply BLOCKED_TOO_COMPLEX; never cut sourced content.
-9. Topic and `artifacts` come from the card split; no new topic or `artifacts` value, no card id outside the split.
+9. Topic and `artifacts` come from the card split; the topic `hardware` exists (ADR 0013); no other new topic or `artifacts` value, no card id outside the split.
 10. A claim whose Provable cell says `no` or `lead only` is written `not checked`, tagged `unverified`, or left out.
 
 Lane facts that every E13-B writer needs:
@@ -58,6 +58,11 @@ Lane facts that every E13-B writer needs:
 - No output example is quoted: this host has no ATA, SAS, enclosure or BMC device, and the one NVMe device needs root. A line that a card shows as output is a format name from a claims row, not a captured line.
 - Placeholders such as `<DEVICE>` are defined where first used.
 - Existing cards a writer may name in `Related` (checked to exist; room means 700 minus the old card tokens, not a limit for the new card): `scsi-command-failure-and-sense-lines`, `block-io-error-line-fields`, `nvme-timeout-and-reset-lines`, `pcie-aer-error-report-lines`, `mce-and-apei-ghes-hardware-error-lines`, `edac-memory-ce-and-ue-lines-and-counters`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `multipath-state-marginal-path-settings-and-multipathd-show`, `d-state-storage-wait-causes-and-first-evidence`, `iostat-extended-columns-and-first-report`, `support-state-facts-to-record-before-escalation`, `sosreport-collect-low-impact-archive`, `supportconfig-collect-low-impact-archive`.
+
+### Gate decisions applied (2026-12-04)
+- Topic `hardware` (ADR 0013) and `artifacts: [live]` for every WRITE or WRITE narrowed card of the E13-STO split.
+- Write now: the three `smartctl` cards and `sg-ses-read-pages-es-ed-and-join-for-enclosure-state`. Held: `nvme-cli-smart-log-critical-warning-and-command-names` (waits for a second survey), `sg-ses-ident-and-fault-led-requests-change-enclosure-state` (a human decision is open), `ipmi-bmc-in-band-access-and-sel-read-first-pass` (postponed).
+- Edit no existing card; link to one only in the new card's own `Related`. Do not read `dev/cache/e13-sources/`.
 
 <!-- /lane -->
 
@@ -96,7 +101,7 @@ Lane facts that every E13-B writer needs:
 <!-- lane: E13-STO -->
 
 ### Rules specific to E13-STO
-- Six cards, all `topic: live-system` by precedent (decision D2), `artifacts: [live]`, `families: [all]`, `releases: [all]`. Every Commands row is `unverified`. No row is tagged `man`: the man-check cache holds none of these tools.
+- Six cards, all `topic: hardware` (ADR 0013), `artifacts: [live]`, `families: [all]`, `releases: [all]`. Every Commands row is `unverified`. No row is tagged `man`: the man-check cache holds none of these tools.
 - Thresholds: write none (no RMA count, no temperature, no percentage). A number appears only where a row prints it (SM-12 prints 24 hours; NV-4 prints 64 entries).
 - Self-test, SMART enable and disable, offline test and abort switches of `smartctl` (SM-22), `perccli` and every `sg_ses --set` or `--clear` appear in no Commands table except the LED card (LE rows), which has `CONFIRM WITH HUMAN: <impact>` before each row and `risk: intrusive`. Elsewhere they are named only in `Pitfalls`, in words.
 - Do not copy research claims: SM-11, RMA counts, the 75 C line, NV-9 bits, the `Slot04` example, "LOW RISK" for LEDs (LE-5).
@@ -106,12 +111,12 @@ Lane facts that every E13-B writer needs:
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `smartctl-ata-attribute-table-columns-pre-fail-and-failing-now` | WRITE | live-system (precedent) | live | decode | read-only | 440 to 520 | SM-1 to SM-11 | `smartctl -A <DEVICE>` table: VALUE, WORST, THRESH, TYPE, WHEN_FAILED; failed rule; Pre-fail versus Old age; raw is vendor-specific; default names of IDs 5, 197, 199; what is not known (meaning, thresholds). Related: `scsi-command-failure-and-sense-lines`, `block-io-error-line-fields` (about 55 tokens) |
-| `smartctl-first-pass-health-flags-and-exit-status-bits` | WRITE | live-system (precedent) | live | howto | read-only | 450 to 530 | SM-12 to SM-22 | `-H`, `-x`, `-a` per interface, `-n standby`, `--scan`, root needed, exit status bits as a decode, what the switches `-t -s -o` do in words. Related: `d-state-storage-wait-causes-and-first-evidence`, `support-state-facts-to-record-before-escalation` |
-| `smartctl-scsi-sas-health-source-and-pending-defects-log` | WRITE narrowed | live-system (precedent) | live | howto | read-only | 400 to 500 | SC-1 to SC-6, SM-13 | SCSI `-H` source, `-a` and `-x` sets, `-l defects` (background scan pending defects), the grown defect list label, `lsscsi -H` and `lsscsi -g` correction; no meaning for the grown defect count. Related: `scsi-command-failure-and-sense-lines`, `multipath-state-marginal-path-settings-and-multipathd-show` |
-| `nvme-cli-smart-log-critical-warning-and-command-names` | WRITE narrowed (D5) | live-system (precedent) | live | howto | read-only | 430 to 520 | NV-1 to NV-11, SM-13 | `nvme list`, `nvme log smart`, deprecated `smart-log`, `nvme log error -e`, root, `smartctl -H` critical-warning lines (no bit numbers), field names, hwmon temperature file without root. Related: `nvme-timeout-and-reset-lines`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `pcie-aer-error-report-lines` |
-| `sg-ses-read-pages-es-ed-and-join-for-enclosure-state` | WRITE | live-system (precedent) | live | reference | read-only | 430 to 520 | SE-1 to SE-9 | find the SES device with `lsscsi`, list pages with `sg_ses <DEVICE>`, `es` versus `ed` versus `cf` versus `aes`, `--join`, RAID controllers that hide the node, what a read command is (RECEIVE DIAGNOSTIC RESULTS). Related: `scsi-command-failure-and-sense-lines`, `support-state-facts-to-record-before-escalation` |
-| `sg-ses-ident-and-fault-led-requests-change-enclosure-state` | WRITE narrowed (D3) | live-system (precedent) | live | howto | intrusive | 380 to 480 | LE-1 to LE-6, SE-3, SE-5 | `--set=ident` and `--clear=ident` with `--descriptor` or `--dev-slot-num`, read-modify-write, `fault` named but unexplained, no ledctl, no safety claim. Rows behind `CONFIRM WITH HUMAN: <impact>`. Related: `support-state-facts-to-record-before-escalation` |
+| `smartctl-ata-attribute-table-columns-pre-fail-and-failing-now` | WRITE | hardware | live | decode | read-only | 440 to 520 | SM-1 to SM-11 | `smartctl -A <DEVICE>` table: VALUE, WORST, THRESH, TYPE, WHEN_FAILED; failed rule; Pre-fail versus Old age; raw is vendor-specific; default names of IDs 5, 197, 199; what is not known (meaning, thresholds). Related: `scsi-command-failure-and-sense-lines`, `block-io-error-line-fields` (about 55 tokens) |
+| `smartctl-first-pass-health-flags-and-exit-status-bits` | WRITE | hardware | live | howto | read-only | 450 to 530 | SM-12 to SM-22 | `-H`, `-x`, `-a` per interface, `-n standby`, `--scan`, root needed, exit status bits as a decode, what the switches `-t -s -o` do in words. Related: `d-state-storage-wait-causes-and-first-evidence`, `support-state-facts-to-record-before-escalation` |
+| `smartctl-scsi-sas-health-source-and-pending-defects-log` | WRITE narrowed | hardware | live | howto | read-only | 400 to 500 | SC-1 to SC-6, SM-13 | SCSI `-H` source, `-a` and `-x` sets, `-l defects` (background scan pending defects), the grown defect list label, `lsscsi -H` and `lsscsi -g` correction; no meaning for the grown defect count. Related: `scsi-command-failure-and-sense-lines`, `multipath-state-marginal-path-settings-and-multipathd-show` |
+| `nvme-cli-smart-log-critical-warning-and-command-names` | WRITE narrowed (D5) | hardware | live | howto | read-only | 430 to 520 | NV-1 to NV-11, SM-13 | `nvme list`, `nvme log smart`, deprecated `smart-log`, `nvme log error -e`, root, `smartctl -H` critical-warning lines (no bit numbers), field names, hwmon temperature file without root. Related: `nvme-timeout-and-reset-lines`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `pcie-aer-error-report-lines` |
+| `sg-ses-read-pages-es-ed-and-join-for-enclosure-state` | WRITE | hardware | live | reference | read-only | 430 to 520 | SE-1 to SE-9 | find the SES device with `lsscsi`, list pages with `sg_ses <DEVICE>`, `es` versus `ed` versus `cf` versus `aes`, `--join`, RAID controllers that hide the node, what a read command is (RECEIVE DIAGNOSTIC RESULTS). Related: `scsi-command-failure-and-sense-lines`, `support-state-facts-to-record-before-escalation` |
+| `sg-ses-ident-and-fault-led-requests-change-enclosure-state` | WRITE narrowed (D3) | hardware | live | howto | intrusive | 380 to 480 | LE-1 to LE-6, SE-3, SE-5 | `--set=ident` and `--clear=ident` with `--descriptor` or `--dev-slot-num`, read-modify-write, `fault` named but unexplained, no ledctl, no safety claim. Rows behind `CONFIRM WITH HUMAN: <impact>`. Related: `support-state-facts-to-record-before-escalation` |
 
 ### Claims, smartctl attribute card and first-pass card (E13-STO)
 
@@ -250,6 +255,9 @@ D6. Output examples. No captured output exists for any tool here. Options: (a) c
 - NVMe: bit numbers of the critical warning, the reading of `media_errors`, `available_spare` and `percentage_used`, any temperature or throttle rule, the nvme-cli version that introduced `log smart` (NV-9, NV-10, NV-1).
 - Enclosure: element status code names (OK, Critical and the like), what `fault` does to a LED, `ledctl`, IBPI and the ledmon daemon, kernel `/sys/class/enclosure` behaviour, any output of `sg_ses` (LE-5, LE-6, SE-9).
 - Families: every per-family statement (package names, versions, availability) is `not checked`; `families: [all]` with a `Pitfalls` line says so.
+
+## 6. Gate decisions (human, 2026-12-04)
+Topic `hardware` approved (ADR 0013), replacing decision D2 for the six storage cards. Write the cards that local evidence carries now; the NVMe card, the LED card and the BMC card wait (a second survey of the fetched files, and a human decision on the LED card). The old-card sizes in section 1 are the validator figures and stand.
 
 ## 5. Checks run (outside the blocks)
 
