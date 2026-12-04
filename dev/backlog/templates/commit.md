@@ -4,7 +4,7 @@ Task TASK_ID. Lane: LANE. Goal: GOAL
 Expected changed paths: FILES_MAY_CHANGE
 Required evidence: ACCEPTANCE
 
-Planned: `tools/taskcommit` will run these steps; this template stays until it exists.
+`tools/taskcommit` runs these steps; this template describes them.
 
 Steps:
 1. Read `dev/worker-brief.md`. Confirm that `dev/logs/TASK_ID.md` ends with `STATUS: DONE` and holds a verdict `approved` or `fixed` for every card of the task. If a card has no verdict or is `rejected`, stop.

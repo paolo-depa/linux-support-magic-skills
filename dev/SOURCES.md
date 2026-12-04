@@ -1,6 +1,6 @@
 # Sources
 
-Every runbook lists its own primary sources in front matter (`sources:`). This file lists sources used for repo-level documents and the source classes accepted as primary.
+A card may list its own primary sources in front matter (`sources:`); the field is optional (ADR 0004, decision 4). This file lists sources used for repo-level documents and the source classes accepted as primary.
 
 ## Accepted primary sources
 
@@ -13,5 +13,5 @@ Every runbook lists its own primary sources in front matter (`sources:`). This f
 | Document | Sources |
 | - | - |
 | `docs/INSTALL.md` | https://agentskills.io/specification.md, https://agentskills.io/client-implementation/adding-skills-support.md, plus the per-tool pages linked inside that file |
-| `docs/runbook-template.md`, `AGENTS.md` | https://agentskills.io/skill-creation/best-practices.md (progressive disclosure, gotchas, validation loops) |
+| `AGENTS.md` | https://agentskills.io/skill-creation/best-practices.md (progressive disclosure, gotchas, validation loops) |
 | Method names | USE Method: Brendan Gregg, https://www.brendangregg.com/usemethod.html |

@@ -109,4 +109,3 @@ Conflicts (nothing edited):
 - `.github/workflows/validate.yml` hard-codes four tests; this tool globs.
 - `dev/logs/T016.md` has two STATUS lines; `T167.md` ends `NEEDS_INPUT`.
 - AUDIT.md holds card headings at H2 inside an H3 lane (T061 Lane R4); "never demote" keeps that.
-- `dev/backlog/templates/commit.md` and `dev/worker-brief.md` are untracked now; the expected-set check stops on them.

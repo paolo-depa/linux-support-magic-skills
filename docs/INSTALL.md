@@ -74,7 +74,7 @@ Context floor: 64k for agent harnesses, 32k for Open WebUI prompt injection (eac
 
 ## Air-gapped sites
 
-1. On a connected host: `tools/build.py --dist dist`. (Until T095 rewrites the skill build for cards, this still steps over the old runbook tree; build the archive from a checkout that has it, or copy `skills/` by hand.)
+1. On a connected host: `tools/build.py --dist dist`. The build copies the cards named in each skill's `references.txt` from `deck/cards/` into that skill's `references/` as real files, then writes the archives, so the checkout must hold `deck/cards/`.
 2. Move `dist/linux-support-magic-skills.tar.gz` (and `dist/zips/` for Open WebUI) inside.
 3. Run `tar -xzf linux-support-magic-skills.tar.gz`, then `linux-support-magic-skills/tools/install.sh --tool <tool> --scope user --from linux-support-magic-skills.tar.gz`.
 

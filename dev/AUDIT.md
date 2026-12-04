@@ -1,6 +1,6 @@
 # Audit log
 
-Corrections to existing claims: old claim, new claim, source. The original twelve topic modules were discarded rather than audited (see `docs/adr/0002-runbooks-with-fixed-template.md`); spot checks before removal found these problems, recorded so they are not reintroduced:
+Corrections to existing claims: old claim, new claim, source. The original twelve topic modules were discarded rather than audited (see `dev/adr/0002-runbooks-with-fixed-template.md`); spot checks before removal found these problems, recorded so they are not reintroduced:
 
 | Old claim (discarded) | Finding | Source |
 | - | - | - |
