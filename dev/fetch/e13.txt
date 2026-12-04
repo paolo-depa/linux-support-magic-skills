@@ -1,6 +1,7 @@
 # Fetch manifest for the E13 sources (dev/e13a-fact-survey.md and dev/e13b-fact-survey.md, fetch lists).
 # Human approval 2026-12-04: rows P1 to P9 (addresses proposed by the orchestrator from memory, unverified; P7 is the address the human named) and rows P10 to P13 (addresses taken from links in the fetched P1, P3 and P7 pages, approved the same day).
 # Human approval 2026-12-04 (later): row Q1, the IPMI page that the fetched P7 page links; the human asked for the IPMI specification download.
+# Human approval 2026-12-04 (later still): rows R1 and R2, two text sources the orchestrator found online (libnvme types.h for the NVMe critical-warning bits, ipmitool ipmi_sel.c for the SEL record layout); both addresses were opened once read-only and answered.
 # No row is fetched without `tools/fetch-sources e13 --group P --fetch` run in a session where the human opened the network.
 # A new fetch needs a new human approval and a new row in this file.
 # A `yes` row stores dev/cache/e13-sources/<path> with its `SOURCE-URL:` first line.
@@ -18,3 +19,5 @@ P | 11 | https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.
 P | 12 | https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html | dev/cache/e13-sources/P/dcgm-diagnostics.html | yes
 P | 13 | https://raw.githubusercontent.com/ipmitool/ipmitool/master/doc/ipmitool.1.in | dev/cache/e13-sources/P/ipmitool.1.in | yes
 Q | 1 | https://www.intel.com/content/www/us/en/servers/ipmi/ipmi-home.html | dev/cache/e13-sources/Q/ipmi-home.html | yes
+R | 1 | https://raw.githubusercontent.com/linux-nvme/libnvme/master/src/nvme/types.h | dev/cache/e13-sources/R/libnvme-types.h | yes
+R | 2 | https://raw.githubusercontent.com/ipmitool/ipmitool/master/lib/ipmi_sel.c | dev/cache/e13-sources/R/ipmitool-ipmi_sel.c | yes
