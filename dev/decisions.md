@@ -290,3 +290,10 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - (d) items (a) and (b) of entry 31 are partly answered here.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-04; the open items are left open.
+
+33. Workflow v5 and decision D1.
+    - Context: the E13 cost review (metrics and ledger, 2026-12-04) showed that the runner step ran about 350 claim rows and found 0 real defects, while the pass-2 reviewers found about 63 and the orchestrator's re-read context was the largest single cost; the human chose the D1 option and approved a documents-only workflow v5 run.
+    - Options and status: answered 2026-12-04 with these decisions:
+      - D1 option (b): the runner runs only claims whose `Command and result` cell holds a runnable command; quote-only rows are covered by `tools/claimcheck` and the H pass-2 reviewer, so a runner table may carry `SKIPPED` rows;
+      - plan WF5-A approved with its full scope: the D1 edits (`runner.md`, `reviewer2.md`, `PROTOCOL.md`, `orchestrator-checklist.md`), a source-inventory step before surveys, a review core file `dev/backlog/review-core.md`, a retry rule for L editors, and a phase handoff note;
+      - D2, D3 and D4 of entry 29 stay open; the tool tasks (a validator-measure helper, a larger lane-brief budget, batched fetch rows) and the claim-id design wait for a later step B and C.

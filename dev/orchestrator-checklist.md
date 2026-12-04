@@ -8,7 +8,7 @@ Read `AGENTS.md`, `dev/GLOSSARY.md`, every accepted file in `dev/adr/`, `dev/car
 
 ## Ask the human before
 
-Any action beyond the approved plan needs a human decision first. Ask before: a network step or `tools/fetch-sources --fetch`; a change under `tools/`, `dev/adr/` or `AGENTS.md`, or any `allow-protected` or `allow-status` line; a change of the review policy (the runner, reviewer and pass-2 reviewer templates, `PROTOCOL.md`; decisions D1 and D2 are open); a change of card size rules or a card split of existing cards (D3); the man-check cache extension (D4); a new card id, or a rename, reuse or removal of one; more lanes than the cap of rule 3; deleting a lane file by hand; a push.
+Any action beyond the approved plan needs a human decision first. Ask before: a network step or `tools/fetch-sources --fetch`; a change under `tools/`, `dev/adr/` or `AGENTS.md`, or any `allow-protected` or `allow-status` line; a change of the review policy (the runner, reviewer and pass-2 reviewer templates, `PROTOCOL.md`; decision D2 is open; D1 was answered on 2026-12-04 (option b: the runner runs only claims with a runnable command)); a change of card size rules or a card split of existing cards (D3); the man-check cache extension (D4); a new card id, or a rename, reuse or removal of one; more lanes than the cap of rule 3; deleting a lane file by hand; a push.
 
 ## Tools instead of typed commands
 
