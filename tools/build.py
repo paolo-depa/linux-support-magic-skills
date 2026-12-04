@@ -32,9 +32,6 @@ class BuildError(Exception):
     pass
 
 
-UNCONVERTED = []
-
-
 def skill_dirs():
     return sorted(path for path in lib.SKILLS.iterdir()
                   if path.is_dir() and (path / "SKILL.md").is_file())
@@ -75,19 +72,16 @@ def plan():
     """[(skill, {id: source path})] for every skill."""
     cards = card_index()
     planned = []
-    unconverted = []
     for skill in skill_dirs():
         wanted = {}
         manifest = read_manifest(skill)
         if manifest is None:
-            unconverted.append(skill.name)
             continue
         for card_id in manifest:
             if card_id not in cards:
                 raise BuildError(f"{skill.name}: references.txt names unknown card {card_id!r}")
             wanted[card_id] = cards[card_id]
         planned.append((skill, wanted))
-    UNCONVERTED[:] = unconverted
     return planned
 
 
@@ -179,9 +173,6 @@ def main(argv=None):
 
     try:
         planned = plan()
-        for name in UNCONVERTED:
-            print(f"WARN {name}: no references.txt yet; still deals runbook copies "
-                  "(conversion task pending)", file=sys.stderr)
         problems = check_links(planned)
         if problems:
             for problem in problems:
@@ -208,17 +199,11 @@ def main(argv=None):
 
 
 def skill_refs(skill):
-    """Ids a skill references: its manifest, or the legacy runbook copies."""
-    manifest = read_manifest(skill)
-    if manifest is not None:
-        return manifest
-    refs = skill / REFERENCES
-    if refs.is_dir():
-        return sorted(path.stem for path in refs.glob("*.md"))
-    return []
+    """Ids a skill references: its manifest."""
+    return read_manifest(skill) or []
 
 
-def expected_skill_files(_runbooks=None):
+def expected_skill_files():
     """{reference path: source card path} for every converted skill."""
     expected = {}
     for skill, wanted in plan():

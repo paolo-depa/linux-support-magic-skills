@@ -9,9 +9,7 @@ Usage:
   tools/validate.py [-q]                 cards in deck/cards plus skills
   tools/validate.py --cards-dir DIR      only the card tree at DIR (drafts, tests)
 
-Runbooks are no longer a deliverable (ADR 0004); their text is reshaped into
-cards by other tasks, so this script does not gate on them. The generated root
-files were replaced by the deck index (T012).
+The generated root files were replaced by the deck index (T012).
 """
 
 import argparse
@@ -439,8 +437,8 @@ def check_skill(rep, sd, known_ids):
                 rep.error(where, f"orphan file in references/: {path.name} (run tools/build.py)")
 
 
-def check_skill_copies(rep, runbooks):
-    for dst, src in build.expected_skill_files(runbooks).items():
+def check_skill_copies(rep):
+    for dst, src in build.expected_skill_files().items():
         rel = dst.relative_to(lib.ROOT).as_posix()
         if not dst.exists():
             rep.error(rel, "missing generated copy; run tools/build.py")
@@ -512,13 +510,12 @@ def main():
 
     skills = []
     if not cards_only:
-        runbooks = lib.load_runbooks()
-        known = set(ids) | {rb.id for rb in runbooks}
+        known = set(ids)
         skills = build.skill_dirs()
         for sd in skills:
             check_skill(rep, sd, known)
             check_skeleton(rep, sd)
-        check_skill_copies(rep, runbooks)
+        check_skill_copies(rep)
 
     for line in rep.errors + ([] if args.q else rep.warnings):
         print(line)
