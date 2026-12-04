@@ -47,7 +47,7 @@ Writer rules (in addition to `AGENTS.md`, `dev/card-spec.md` and `dev/worker-bri
 6. `Related` names existing card ids only; links between new E13 cards are added by the reviewers.
 7. Original wording. Names, flags and error strings may be copied; explanations re-worded. Name third-party methods with attribution.
 8. Size: aim at 500 tokens, hard limit 560 (validator measure). If the claim rows do not fit, split the card or reply BLOCKED_TOO_COMPLEX; never cut sourced content.
-9. Topic and `artifacts` come from the card split; no new topic or `artifacts` value, no card id outside the split.
+9. Topic and `artifacts` come from the card split; the topic `hardware` exists (ADR 0013); no other new topic or `artifacts` value, no card id outside the split.
 10. A claim whose Provable cell says `no` or `lead only` is written `not checked`, tagged `unverified`, or left out.
 
 Added for the second pass (survey E13D):
@@ -57,7 +57,19 @@ Added for the second pass (survey E13D):
 - Placeholders are defined where first used. A person-typed value of a page example (a group number, a PCI address, a LID) is an example, not a default.
 - No existing card is edited. Write the sizes with the validator measure (`tools/_lib.tokens`, characters divided by 3.5).
 
+### Gate decisions applied (2026-12-04)
+- Topic `hardware` (ADR 0013), `artifacts: [live]` for the IOMMU, BMC, NVMe and InfiniBand cards.
+- Scope as in each lane's card split: the BMC card is in-band only with six read subcommands, no SEL decode, `sel clear` only in `Pitfalls` in words; the NVMe card names bits 0 to 4 from the kernel header and names the sixth `smartctl` message without a bit; the InfiniBand card gives the printed state words and the version note, no meanings.
+- `Pitfalls` of each card: "upstream master text; distro kernels and packages not checked". No per-family rows. No captured output. The old IOMMU fault-line card is not edited.
+
 <!-- /lane -->
+
+## Gate decisions (human, 2026-12-04)
+
+- All decisions D1 to D7 of section 3 are answered as the survey recommended.
+- Topic `hardware` (ADR 0013) with `artifacts: [live]` for all four cards; every FETCHED-P fact is `master` text, with a Pitfalls line and no per-family row.
+- BMC card in-band only, six read subcommands, no SEL decode, `sel clear` in `Pitfalls` in words; NVMe card names bits 0 to 4 and the sixth `smartctl` message without a bit; InfiniBand card gives the state words only; the old IOMMU fault-line card is not edited.
+- No captured output; no further download now, the fetch list stays `NOT APPROVED`.
 
 ## E13-S3 row 1: IOMMU groups and VFIO isolation
 
@@ -76,7 +88,7 @@ Added for the second pass (survey E13D):
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `iommu-groups-and-vfio-device-isolation-evidence` | WRITE | hardware (D1) | live | howto | read-only | 440 to 540 | IOM-1 to IOM-27 | where the groups live in sysfs, which files a group holds, how to find the group of one PCI device and list its members, what a group means for isolation and VFIO ownership, why a group may hold several devices, the `/dev/vfio` nodes, an empty folder on a host, what is `not checked`. Related: `iommu-fault-lines-intel-dmar-and-amd-vi`, `pcie-aer-error-report-lines` (about 55 tokens for two lines) |
+| `iommu-groups-and-vfio-device-isolation-evidence` | WRITE | hardware | live | howto | read-only | 440 to 540 | IOM-1 to IOM-27 | where the groups live in sysfs, which files a group holds, how to find the group of one PCI device and list its members, what a group means for isolation and VFIO ownership, why a group may hold several devices, the `/dev/vfio` nodes, an empty folder on a host, what is `not checked`. Related: `iommu-fault-lines-intel-dmar-and-amd-vi`, `pcie-aer-error-report-lines` (about 55 tokens for two lines) |
 
 ### Related plan (E13-IOM)
 
@@ -138,7 +150,7 @@ See section 2.
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `ipmi-bmc-in-band-access-and-sel-read-first-pass` | WRITE narrowed (D2) | hardware (D1) | live | howto | read-only | 440 to 540 | BMI-1 to BMI-36 | what the in-band path needs (three module roles, the device node), the six read-only `ipmitool` subcommands above and what the page says each one does, the SEL clock note, the steps that change state (Pitfalls), what is not provable here and in which families. Related: `mce-and-apei-ghes-hardware-error-lines`, `edac-memory-ce-and-ue-lines-and-counters`, `pcie-aer-error-report-lines` (about 55 tokens for three short lines) |
+| `ipmi-bmc-in-band-access-and-sel-read-first-pass` | WRITE narrowed | hardware | live | howto | read-only | 440 to 540 | BMI-1 to BMI-36 | what the in-band path needs (three module roles, the device node), the six read-only `ipmitool` subcommands above and what the page says each one does, the SEL clock note, the steps that change state (Pitfalls), what is not provable here and in which families. Related: `mce-and-apei-ghes-hardware-error-lines`, `edac-memory-ce-and-ue-lines-and-counters`, `pcie-aer-error-report-lines` (about 55 tokens for three short lines) |
 
 ### Related plan (E13-BMI)
 
@@ -208,7 +220,7 @@ See section 2.
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `nvme-cli-smart-log-critical-warning-and-command-names` | WRITE narrowed (D3) | hardware | live | howto | read-only | 430 to 540 | NV-1 to NV-8, NV-11, SM-13, NVN-1 to NVN-9 | `nvme list`, `nvme log smart <DEVICE>`, the deprecated `smart-log`, `nvme log error <DEVICE> -e <ENTRIES>`, root, the `smartctl -H` source (the critical warning byte), the five bit names and numbers of the kernel header, the six smartctl message lines (by meaning, no bit claim for the sixth), the field names, the hwmon temperature file readable without root. Related: `nvme-timeout-and-reset-lines`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `pcie-aer-error-report-lines` (about 80 tokens for three short lines; write the body at 470 or less) |
+| `nvme-cli-smart-log-critical-warning-and-command-names` | WRITE narrowed | hardware | live | howto | read-only | 430 to 540 | NV-1 to NV-8, NV-11, SM-13, NVN-1 to NVN-9 | `nvme list`, `nvme log smart <DEVICE>`, the deprecated `smart-log`, `nvme log error <DEVICE> -e <ENTRIES>`, root, the `smartctl -H` source (the critical warning byte), the five bit names and numbers of the kernel header, the six smartctl message lines (by meaning, no bit claim for the sixth), the field names, the hwmon temperature file readable without root. Related: `nvme-timeout-and-reset-lines`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `pcie-aer-error-report-lines` (about 80 tokens for three short lines; write the body at 470 or less) |
 
 ### Related plan (E13-NVM)
 
@@ -275,7 +287,7 @@ See section 2.
 
 | Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
-| `infiniband-port-state-and-subnet-manager-with-ibstat-and-sminfo` | WRITE narrowed (D4) | hardware | live | howto | read-only | 430 to 540 | IBS-1 to IBS-10, IBS-13, IBN-1 to IBN-13 | which adapters and ports exist (`ibstat -l`, `-p`, `<CA> <PORT>`, `-s`), the labels `ibstat` prints for a port, the printed state words and physical state words (no meaning), `sminfo` and `sminfo <LID>` for the Subnet Manager, how the local port is picked by `sminfo` (first ACTIVE, then first UP), the page warning on `sminfo` options, what is `not checked`. Related: `pcie-aer-error-report-lines` (about 60 tokens for one line) |
+| `infiniband-port-state-and-subnet-manager-with-ibstat-and-sminfo` | WRITE narrowed | hardware | live | howto | read-only | 430 to 540 | IBS-1 to IBS-10, IBS-13, IBN-1 to IBN-13 | which adapters and ports exist (`ibstat -l`, `-p`, `<CA> <PORT>`, `-s`), the labels `ibstat` prints for a port, the printed state words and physical state words (no meaning), `sminfo` and `sminfo <LID>` for the Subnet Manager, how the local port is picked by `sminfo` (first ACTIVE, then first UP), the page warning on `sminfo` options, what is `not checked`. Related: `pcie-aer-error-report-lines` (about 60 tokens for one line) |
 
 ### Related plan (E13-IBS)
 

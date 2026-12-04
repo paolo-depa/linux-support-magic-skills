@@ -34,7 +34,7 @@ Writer rules (in addition to `AGENTS.md`, `dev/card-spec.md` and `dev/worker-bri
 6. `Related` names existing card ids only; links between new E13 cards are added by the reviewers.
 7. Original wording. Names, flags and error strings may be copied; explanations re-worded. Name third-party methods with attribution.
 8. Size: aim at 500 tokens, hard limit 560 (validator measure). If the claim rows do not fit, split the card or reply BLOCKED_TOO_COMPLEX; never cut sourced content.
-9. Topic and `artifacts` come from the card split; no new topic or `artifacts` value, no card id outside the split.
+9. Topic and `artifacts` come from the card split; the topic `hardware` exists (ADR 0013); no other new topic or `artifacts` value, no card id outside the split.
 10. A claim whose Provable cell says `no` or `lead only` is written `not checked`, tagged `unverified`, or left out.
 
 How this survey applies the rules (planning choices, not new rules):
@@ -52,6 +52,13 @@ How this survey applies the rules (planning choices, not new rules):
 | `nvidia-gpu-ecc-and-page-retirement-nvidia-smi-evidence` | WRITE narrowed | P2 documents `-q`, `-i`, `-d` types and what ECC, retired pages and row remaps mean. Narrowed: the printed labels, the `--query-retired-pages` fields and any replacement threshold are not in a local file. |
 | `dcgm-health-checks-dcgmi-health-and-diag-levels` | WRITE narrowed | P12 proves which plugin runs at which `dcgmi diag` level and that levels 2 to 4 load the GPU. `dcgmi health` is in no fetched file: that half is `not checked` until a fetch (D2). |
 
+## Gate decisions (human, 2026-12-04)
+
+- Xid card: topic `kernel-log`, `artifacts: [kernel-log, log]`; it paraphrases only the eight planned codes (13, 31, 48, 63 with 64, 79, 94 with 95, 119 with 120, 154) and never Xid 62; the Xid 62 correction goes to `dev/AUDIT.md` through the reviewer audit of the card, not into the card.
+- ECC card: `hardware`, `artifacts: [live]`, scope as the survey recommended.
+- DCGM card: `hardware`, diag levels only; no `dcgmi diag -r` run row, the only DCGM command row is `dcgmi diag -h`; `dcgmi health` stays `not checked`.
+- Fetch: no further download now; every item of the fetch list (Q1 to Q7) stays `NOT APPROVED`.
+
 ## T140 (second pass): NVIDIA cards
 
 <!-- lane: E13-NV -->
@@ -65,12 +72,13 @@ How this survey applies the rules (planning choices, not new rules):
 - DCGM card: say that DCGM diagnostics are not non-invasive: levels 2 and up load the GPU and level 3 stresses it (DG-4, DG-7, DG-8, DG-9). Level 1 is only the `software` test in the page's table; the page does not say that it runs no workload, so do not call level 1 safe. Print no run time and no test duration (the page contradicts itself, DG-7). Commands table: only `dcgmi diag -h` (DG-6). Any `dcgmi diag -r` run, the `nvidia-dcgm` service stop or restart (DG-11), `nvidia-bug-report.sh` (XL-22) and blacklisting `nouveau` appear in `Pitfalls` only, in words. `dcgmi health` and `dcgmi nvlink`: write `not checked` (DG-12); name no flag.
 - Placeholders, defined where first used: `<LOGFILE>` (a plain-text log file that holds kernel messages; the file name per family is `not checked`, XL-23), `<GPU>` (index, UUID or PCI bus ID, EC-1).
 - Host (this host only): the NVIDIA GPU is bound to open `nouveau`; no `nvidia-smi`; whether `nouveau` prints Xid text is `not checked`.
+- Human decisions of 2026-12-04: the Xid card is `kernel-log` with `artifacts: [kernel-log, log]`; it paraphrases the eight bullets (codes 13, 31, 48, 63 with 64, 79, 94 with 95, 119 with 120, 154) and never Xid 62; the DCGM card covers diag levels only, has no `dcgmi diag` run row, and its only DCGM command row is `dcgmi diag -h`; `dcgmi health` is `not checked`. The ECC and DCGM cards are `hardware`.
 
 ### Card split (E13-NV)
 
 | Card id | Verdict | Topic (fit) | `artifacts` | Type | Families | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - | - |
-| `nvidia-xid-lines-paraphrased-per-code` | WRITE narrowed | kernel-log proposed, `hardware` as alternative (D1); fit good, precedent AER and IOMMU line cards | `kernel-log` (add `log` if the card keeps the file route, D1) | decode | all | read-only | 480 to 540 | XL-1 to XL-23 | where Xid lines are logged, the search text, the fields of an Xid line, how NVIDIA reads a code (catalog, action keys), up to eight code bullets, the triage by cause, one grep row |
+| `nvidia-xid-lines-paraphrased-per-code` | WRITE narrowed | kernel-log | kernel-log, log | decode | all | read-only | 480 to 540 | XL-1 to XL-23 | where Xid lines are logged, the search text, the fields of an Xid line, how NVIDIA reads a code (catalog, action keys), up to eight code bullets, the triage by cause, one grep row |
 | `nvidia-gpu-ecc-and-page-retirement-nvidia-smi-evidence` | WRITE narrowed | hardware | live | howto | all | read-only | 480 to 540 | EC-1 to EC-21 | the display query for ECC, page retirement and row remapper; what volatile, aggregate, retired and remapped mean; what is `not checked`; reset and counter-clear steps in Pitfalls |
 | `dcgm-health-checks-dcgmi-health-and-diag-levels` | WRITE narrowed | hardware | live | reference | all | read-only | 420 to 500 | DG-1 to DG-13 | what each `dcgmi diag` level runs, which tests load or stress the GPU, the privilege note, `dcgmi health` as not checked; title proposal: DCGM diagnostics: what each dcgmi diag level runs |
 

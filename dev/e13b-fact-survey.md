@@ -60,9 +60,9 @@ Lane facts that every E13-B writer needs:
 - Existing cards a writer may name in `Related` (checked to exist; room means 700 minus the old card tokens, not a limit for the new card): `scsi-command-failure-and-sense-lines`, `block-io-error-line-fields`, `nvme-timeout-and-reset-lines`, `pcie-aer-error-report-lines`, `mce-and-apei-ghes-hardware-error-lines`, `edac-memory-ce-and-ue-lines-and-counters`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `multipath-state-marginal-path-settings-and-multipathd-show`, `d-state-storage-wait-causes-and-first-evidence`, `iostat-extended-columns-and-first-report`, `support-state-facts-to-record-before-escalation`, `sosreport-collect-low-impact-archive`, `supportconfig-collect-low-impact-archive`.
 
 ### Gate decisions applied (2026-12-04)
-- Topic `hardware` (ADR 0013) and `artifacts: [live]` for every WRITE or WRITE narrowed card of the E13-STO split.
-- Write now: the three `smartctl` cards and `sg-ses-read-pages-es-ed-and-join-for-enclosure-state`. Held: `nvme-cli-smart-log-critical-warning-and-command-names` (waits for a second survey), `sg-ses-ident-and-fault-led-requests-change-enclosure-state` (a human decision is open), `ipmi-bmc-in-band-access-and-sel-read-first-pass` (postponed).
-- Edit no existing card; link to one only in the new card's own `Related`. Do not read `dev/cache/e13-sources/`.
+- Wave 1 (written, reviewed, committed): three `smartctl` cards and `sg-ses-read-pages-es-ed-and-join-for-enclosure-state`.
+- Wave 2 is lane `E13-STO2`: the LED card, the new exit-status card, the trimmed first-pass card. NVMe card (E13D, `E13-NVM`) and BMC card (E13D, `E13-BMI`): not written here.
+- Edit no existing card except as the `E13-STO2` block says; link only in a new card's `Related`; do not read `dev/cache/e13-sources/`.
 
 <!-- /lane -->
 
@@ -112,11 +112,11 @@ Lane facts that every E13-B writer needs:
 | Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
 | - | - | - | - | - | - | - | - | - |
 | `smartctl-ata-attribute-table-columns-pre-fail-and-failing-now` | WRITE | hardware | live | decode | read-only | 440 to 520 | SM-1 to SM-11 | `smartctl -A <DEVICE>` table: VALUE, WORST, THRESH, TYPE, WHEN_FAILED; failed rule; Pre-fail versus Old age; raw is vendor-specific; default names of IDs 5, 197, 199; what is not known (meaning, thresholds). Related: `scsi-command-failure-and-sense-lines`, `block-io-error-line-fields` (about 55 tokens) |
-| `smartctl-first-pass-health-flags-and-exit-status-bits` | WRITE | hardware | live | howto | read-only | 450 to 530 | SM-12 to SM-22 | `-H`, `-x`, `-a` per interface, `-n standby`, `--scan`, root needed, exit status bits as a decode, what the switches `-t -s -o` do in words. Related: `d-state-storage-wait-causes-and-first-evidence`, `support-state-facts-to-record-before-escalation` |
+| `smartctl-first-pass-health-flags-and-exit-status-bits` | WRITE | hardware | live | howto | read-only | 450 to 530 | SM-12 to SM-22 | `-H`, `-x`, `-a` per interface, `-n standby`, `--scan`, root needed, exit status bits as a decode, what the switches `-t -s -o` do in words. Related: `d-state-storage-wait-causes-and-first-evidence`, `support-state-facts-to-record-before-escalation`. Trimmed in wave 2 (lane E13-STO2); the exit-status bits move to `smartctl-exit-status-bitmask-decode`. |
 | `smartctl-scsi-sas-health-source-and-pending-defects-log` | WRITE narrowed | hardware | live | howto | read-only | 400 to 500 | SC-1 to SC-6, SM-13 | SCSI `-H` source, `-a` and `-x` sets, `-l defects` (background scan pending defects), the grown defect list label, `lsscsi -H` and `lsscsi -g` correction; no meaning for the grown defect count. Related: `scsi-command-failure-and-sense-lines`, `multipath-state-marginal-path-settings-and-multipathd-show` |
-| `nvme-cli-smart-log-critical-warning-and-command-names` | WRITE narrowed (D5) | hardware | live | howto | read-only | 430 to 520 | NV-1 to NV-11, SM-13 | `nvme list`, `nvme log smart`, deprecated `smart-log`, `nvme log error -e`, root, `smartctl -H` critical-warning lines (no bit numbers), field names, hwmon temperature file without root. Related: `nvme-timeout-and-reset-lines`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `pcie-aer-error-report-lines` |
+| `nvme-cli-smart-log-critical-warning-and-command-names` | moved to survey E13D, lane E13-NVM | hardware | live | howto | read-only | 430 to 520 | NV-1 to NV-11, SM-13 | `nvme list`, `nvme log smart`, deprecated `smart-log`, `nvme log error -e`, root, `smartctl -H` critical-warning lines (no bit numbers), field names, hwmon temperature file without root. Related: `nvme-timeout-and-reset-lines`, `nvme-of-subsystem-paths-ana-state-and-reconnect-options`, `pcie-aer-error-report-lines` |
 | `sg-ses-read-pages-es-ed-and-join-for-enclosure-state` | WRITE | hardware | live | reference | read-only | 430 to 520 | SE-1 to SE-9 | find the SES device with `lsscsi`, list pages with `sg_ses <DEVICE>`, `es` versus `ed` versus `cf` versus `aes`, `--join`, RAID controllers that hide the node, what a read command is (RECEIVE DIAGNOSTIC RESULTS). Related: `scsi-command-failure-and-sense-lines`, `support-state-facts-to-record-before-escalation` |
-| `sg-ses-ident-and-fault-led-requests-change-enclosure-state` | WRITE narrowed (D3) | hardware | live | howto | intrusive | 380 to 480 | LE-1 to LE-6, SE-3, SE-5 | `--set=ident` and `--clear=ident` with `--descriptor` or `--dev-slot-num`, read-modify-write, `fault` named but unexplained, no ledctl, no safety claim. Rows behind `CONFIRM WITH HUMAN: <impact>`. Related: `support-state-facts-to-record-before-escalation` |
+| `sg-ses-ident-and-fault-led-requests-change-enclosure-state` | written in lane E13-STO2 | hardware | live | howto | intrusive | 380 to 480 | LE-1 to LE-6, SE-3, SE-5 | `--set=ident` and `--clear=ident` with `--descriptor` or `--dev-slot-num`, read-modify-write, `fault` named but unexplained, no ledctl, no safety claim. Rows behind `CONFIRM WITH HUMAN: <impact>`. Related: `support-state-facts-to-record-before-escalation` |
 
 ### Claims, smartctl attribute card and first-pass card (E13-STO)
 
@@ -194,6 +194,54 @@ Lane facts that every E13-B writer needs:
 
 <!-- /lane -->
 
+<!-- lane: E13-STO2 -->
+
+### Rules specific to E13-STO2
+- Three cards are written in this lane: the new `smartctl-exit-status-bitmask-decode`, the trim of the existing `smartctl-first-pass-health-flags-and-exit-status-bits`, and the new `sg-ses-ident-and-fault-led-requests-change-enclosure-state`. All `topic: hardware`, `artifacts: [live]`, `families: [all]`, `releases: [all]`; every Commands row is `unverified`.
+- Thresholds: write no RMA count, temperature or percentage; a number appears only where a copied row prints it (SM-12 prints 24 hours).
+- State-changing steps (SMART self-test, enable or disable, offline test, abort of SM-22; `sg_ses --set` or `--clear`) appear in no Commands table, except the LED card, where each row sits below `CONFIRM WITH HUMAN: <impact>` and the card risk is above read-only. A read-only row is never called non-invasive without a local page.
+- Research claims are not copied (SM-11, RMA counts, the 75 C line, the LE-5 "LOW RISK" text).
+- A card shows format names only (for example the column names in SM-1 or the word `FAILING_NOW`), never a captured line.
+- New `smartctl-exit-status-bitmask-decode`, type `decode`, risk `read-only`: decode the `smartctl` exit status bits from the copied rows SM-16 to SM-20 (the bit 0 to bit 7 meanings); a `Pitfalls` line says the NVMe reading of the bits is `not checked` (SM-18) and that bit 7 is ATA only; no state-changing command.
+- Trim `smartctl-first-pass-health-flags-and-exit-status-bits` (file under `deck/cards/hardware/`): keep its id and its first-pass flags content (`-H`, `-a`, `-x`, `-n`, `--scan`, root needed; SM-12 to SM-15, SM-19 to SM-22); move the exit-status bits to the new card; keep one `Related` line to `smartctl-exit-status-bitmask-decode`; the title and Summary may drop the exit-status promise; add no new fact; stay under 560 tokens.
+- New `sg-ses-ident-and-fault-led-requests-change-enclosure-state`, type `howto`, risk `intrusive`: `ident` only (`--set=ident`, `--clear=ident`, alias `locate`, with `--descriptor` or `--dev-slot-num` as the rows allow; define `<DESCRIPTOR>` where first used); every Commands row sits below `CONFIRM WITH HUMAN: <impact>` saying what changes; `fault` is named but its effect is `not checked` (LE-5); no `ledctl`, no IBPI, no copied research example, no safety claim.
+
+### Card split (E13-STO2)
+
+| Card id | Status | Topic (fit) | `artifacts` | Type | Risk | Tokens | Claims used | Scope |
+| - | - | - | - | - | - | - | - | - |
+| `smartctl-exit-status-bitmask-decode` | WRITE new | hardware | live | decode | read-only | 380 to 480 | SM-16 to SM-20 | the `smartctl` exit status as a bitmask: the bit 0 to bit 7 meanings, which bits are `not checked` (the NVMe meaning, bit 7 ATA only), no state-changing command. Related: `smartctl-first-pass-health-flags-and-exit-status-bits` |
+| `smartctl-first-pass-health-flags-and-exit-status-bits` | trim (lane E13-STO2) | hardware | live | howto | read-only | under 560 | SM-12 to SM-15, SM-19 to SM-22 | keep the id and the first-pass flags content (`-H`, `-a`, `-x`, `-n`, `--scan`, root needed); move the exit-status bits to the new card; one `Related` line to `smartctl-exit-status-bitmask-decode`; no new fact; file under `deck/cards/hardware/` |
+| `sg-ses-ident-and-fault-led-requests-change-enclosure-state` | WRITE new | hardware | live | howto | intrusive | 380 to 480 | LE-1 to LE-6, SE-3, SE-5 | `--set=ident` and `--clear=ident` with `--descriptor` or `--dev-slot-num`, read-modify-write, `fault` named but unexplained, no `ledctl`; every row behind `CONFIRM WITH HUMAN: <impact>`. Related: `support-state-facts-to-record-before-escalation` |
+
+### Claims (E13-STO2)
+
+These rows are copied byte for byte from the E13-STO tables.
+
+| Claim | Source | Provable locally? | Quote | Command and result | Tag |
+| - | - | - | - | - | - |
+| SM-12. `-H` prints the health status; a failing status means the device has already failed or predicts failure within the next 24 hours | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "predicting its own failure within the next 24 hours." | `man smartctl(8)` (host page) | unverified |
+| SM-13. `-H` takes its status from a different source per interface: ATA from SMART RETURN STATUS, SCSI from the sense code of the Informal Exceptions log page, NVMe from the Critical Warning byte of the SMART/Health log | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "byte from the SMART/Health Information log." | `man smartctl(8)` (host page); the three sources are three paragraphs of the `-H` entry | unverified |
+| SM-14. `-a` prints a fixed set per interface (ATA `-H -i -c -A -l error -l selftest -l selective`, SCSI `-H -i -A -l error -l selftest`, NVMe `-H -i -c -A -l error -l selftest`); for ATA it is no longer recommended (`-x` adds the 48-bit options) | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "This option is no longer recommended for ATA disks" | `man smartctl(8)` (host page) | unverified |
+| SM-15. `-x` prints all SMART and non-SMART information about the device | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "Prints all SMART and non-SMART information about the device." | `man smartctl(8)` (host page) | unverified |
+| SM-16. Exit status is a bitmask; bit 0 command line did not parse, bit 1 device open failed or device in a low-power mode, bit 2 a SMART or ATA command failed or a checksum error | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "Bit 1: Device open failed, device did not return an IDENTIFY DEVICE" | `man smartctl(8)` (host page) | unverified |
+| SM-17. Bit 3 is a DISK FAILING status, bit 4 prefail Attributes at or below threshold, bit 5 an Attribute at or below threshold in the past while the status is OK | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "Bit 4: We found prefail Attributes <= threshold." | `man smartctl(8)` (host page) | unverified |
+| SM-18. Bit 6 is records in the device error log, bit 7 is records of errors in the self-test log (ATA only); the page lists the meanings for ATA disks and says only some may apply to SCSI | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "Bit 6: The device error log contains records of errors." | `man smartctl(8)` (host page); the NVMe meaning of the bits is `not checked` | unverified |
+| SM-19. Without root, smartctl cannot open the NVMe device: it prints `Permission denied` and exits with status 2 (bit 1) | RUN-HOST | yes | none | `smartctl -H /dev/nvme0n1; echo $?` as uid 1000 -> `Smartctl open device: /dev/nvme0n1 failed: Permission denied`, status 2 | unverified |
+| SM-20. `-n POWERMODE` makes smartctl exit before checking a device in a low-power mode, so it can avoid spinning a disk up; it may need `-d TYPE` so that autodetection does not spin it up; the exit status is then 2 unless changed | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "It may be used to prevent a disk from being spun-up by smartctl." | `man smartctl(8)` (host page, `-n` entry) | unverified |
+| SM-21. `--scan` prints each device name, type and protocol; on this host it prints one line for `/dev/nvme0` with `-d nvme` | MAN-HOST and RUN-HOST | yes | man: smartctl(8) :: "Scans for devices and prints each device name, device type and" | `smartctl --scan` as uid 1000 -> `/dev/nvme0 -d nvme # /dev/nvme0, NVMe device` | unverified |
+| SM-22. `-t TEST` starts a self-test now and a running test can slow the drive; `-s on` and `-s off` enable and disable SMART; `-o` sets automatic offline test; `-X` aborts a test (all state-changing, so Pitfalls only) | MAN-HOST smartctl(8) | yes | man: smartctl(8) :: "Executes TEST immediately." | `man smartctl(8)` (host page, entries `-t`, `-s`, `-o`, `-X`); the slow-down sentence is in the `-t` entry | unverified |
+| LE-1. Changing an enclosure (for example asking the ident LED of a disk tray to flash) is a read-modify-write cycle | MAN-HOST sg_ses(8) | yes | man: sg_ses(8) :: "is typically done using a read-modify-write cycle." | `man sg_ses(8)` (host page) | unverified |
+| LE-2. `--set=STR` and `--clear=STR` change an element field of the Enclosure Control page and need an indexing option (`--index`, `--descriptor` or `--dev-slot-num`); they imply `--control` | MAN-HOST sg_ses(8) | yes | man: sg_ses(8) :: "Used to set an element field in the Enclosure Control or" | `man sg_ses(8)` (host page) | unverified |
+| LE-3. For a disk slot the field RQST IDENT is called `ident`, and `locate` is accepted as another name | MAN-HOST sg_ses(8) | yes | man: sg_ses(8) :: "RQST IDENT" | `man sg_ses(8)` (host page); `sg_ses -ee` printed `ident  [Device slot] [2:1:1]  flash LED` | unverified |
+| LE-4. The page example to stop the flash is `sg_ses --dev-slot-num=7 --clear=ident /dev/sg3`, and to start it `sg_ses --descriptor=ArrayDevice07 --set=ident /dev/sg3` (the names and numbers are page examples, not defaults) | MAN-HOST sg_ses(8) | yes | man: sg_ses(8) :: "sg_ses --dev-slot-num=7 --clear=ident /dev/sg3" | `man sg_ses(8)` (host page, CHANGING STATE) | unverified |
+| LE-5. The acronym `fault` exists for Device slot and Array device slot at byte 3 bit 5; what it does to the LED, and whether it clears a fault the drive reported, is not stated; the research text "controls LEDs without I/O impact" and "clear the Fault LED after replacing" is not local | RUN-HOST and AUDIT 02/07 | lead only | none | `sg_ses -ee` printed `fault  [Device slot] [3:5:1]` and the same for the array device slot, without a description; not checked beyond that | not checked |
+| LE-6. `ledctl`, IBPI and SFF-8489, and which LED patterns a family supports, have no local source | AUDIT 02/07 | no | none | `man -w ledctl` printed `No manual entry for ledctl`; `man sg_ses` through `col -b`, filtered with `grep -c -i` for ibpi and for SFF-8489, gave 0 hits | not checked |
+| SE-3. A SES device is a logical unit with peripheral device type 0xd, so plain `lsscsi` lists it; `lsscsi -g` adds its sg node | MAN-HOST lsscsi(8) | yes | man: lsscsi(8) :: "peripheral device type (PDT) of 0xd (for enclosure) so it will appear" | `man lsscsi(8)` (host page) | unverified |
+| SE-5. `ed` holds element descriptor names (the string used with `--descriptor`), not slot status; the research label of `ed` as "slot status and LED indicators" is wrong | MAN-HOST sg_ses(8) | yes | man: sg_ses(8) :: "as found in the Element Descriptor dpage." | `man sg_ses(8)` (host page, `--descriptor` entry) | unverified |
+
+<!-- /lane -->
+
 ## 1. Related plan (outside the blocks)
 
 Sizes use the validator measure. New card plan: aim 500 tokens, leave about 55 tokens for two `Related` lines of about 27 tokens each.
@@ -258,6 +306,13 @@ D6. Output examples. No captured output exists for any tool here. Options: (a) c
 
 ## 6. Gate decisions (human, 2026-12-04)
 Topic `hardware` approved (ADR 0013), replacing decision D2 for the six storage cards. Write the cards that local evidence carries now; the NVMe card, the LED card and the BMC card wait (a second survey of the fetched files, and a human decision on the LED card). The old-card sizes in section 1 are the validator figures and stand.
+
+## 7. Gate decisions (human, 2026-12-04, wave 2)
+
+- D1 to D6 are answered as the survey recommended.
+- The LED card is written with `ident` only (D3 option a).
+- The first-pass card is split now (not in the survey's recommendation).
+- No further download now; every fetch item stays `NOT APPROVED`.
 
 ## 5. Checks run (outside the blocks)
 
