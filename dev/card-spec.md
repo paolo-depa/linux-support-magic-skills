@@ -20,6 +20,7 @@ A card is one self-contained topic for retrieval. It must make sense when return
 | `packages` | package manager state, RPM database, solver conflicts, locks and livepatch state |
 | `time-dns-tls` | clock sync, name resolution, TLS and crypto-policy probes |
 | `ha-cluster` | high-availability cluster state: corosync membership and quorum, Pacemaker fencing, SBD and DLM evidence |
+| `hardware` | hardware state and telemetry on a live host: storage device health, PCI and fabric device state, GPU, BMC and enclosure evidence |
 
 ## Front matter
 

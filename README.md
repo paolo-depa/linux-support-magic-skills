@@ -28,7 +28,7 @@ tools/install.sh --tool <tool> --from linux-support-magic-skills.tar.gz  # air-g
 
 Per-tool folders, invocation syntax and local-model setups are in [docs/INSTALL.md](docs/INSTALL.md).
 
-Without an agent, read the cards directly: `deck/cards/<topic>/<id>.md`. The topics are `vmcore`, `kernel-log`, `system-log`, `process-core`, `binary-analysis`, `debug-artifacts`, `support-bundles`, `performance`, `live-system`, `packages`, `time-dns-tls` and `ha-cluster`; each card names one topic, gives one command per family and says what the output means.
+Without an agent, read the cards directly: `deck/cards/<topic>/<id>.md`. The topics are `vmcore`, `kernel-log`, `system-log`, `process-core`, `binary-analysis`, `debug-artifacts`, `support-bundles`, `performance`, `live-system`, `packages`, `time-dns-tls`, `ha-cluster` and `hardware`; each card names one topic, gives one command per family and says what the output means.
 
 ## How it is organised
 
