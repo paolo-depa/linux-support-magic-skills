@@ -1,6 +1,6 @@
 # Decisions for the human
 
-One list of the open decisions. Each entry gives context, options, a recommendation and a status. Entries marked answered were settled by a human on the date shown and may be overruled. Content comes from `dev/pilot-report.md`, `dev/log-eval-report.md`, `dev/taskcommit.md`, `dev/e3-fact-survey.md` and the `INDEX.md` rows.
+One list of the open decisions. Each entry gives context, options, a recommendation and a status. Entries marked answered were settled by a human on the date shown and may be overruled. Content comes from `dev/pilot-report.md`, `dev/log-eval-report.md`, `dev/taskcommit.md`, the E3 survey (retired 2026-12-04, in git history) and the `INDEX.md` rows.
 
 1. Level C of the log inspection eval needs a named local small model.
    - Context: level C was not run; no model named, no runner, no grader.
@@ -14,7 +14,7 @@ One list of the open decisions. Each entry gives context, options, a recommendat
    - Recommendation: none in the inputs.
    - Status: open.
 
-3. The E3 fetch list ranked in `dev/e3-fact-survey.md`.
+3. The E3 fetch list ranked in the E3 survey (retired 2026-12-04, in git history).
    - Context: E3 per-family facts (repositories, ddebs, debuginfo) need sources that are not local.
    - Options: a single fetch batch, or a list per epic.
    - Recommendation: per epic with an exact list; the man-check cache extension first.
@@ -115,7 +115,7 @@ One list of the open decisions. Each entry gives context, options, a recommendat
     - Status: answered 2026-12-02: approved; recorded in ADR 0009.
 
 19. T100 fact sheets for epic E10.
-    - Context: the E10 fact survey (dev/e10-fact-survey.md section 4) shows 13 of the 15 cards of T102, T104 and T105 can be written from host evidence.
+    - Context: the E10 fact survey (the E10 survey (retired 2026-12-04, in git history) section 4) shows 13 of the 15 cards of T102, T104 and T105 can be written from host evidence.
     - Options: wait for T100, or postpone it.
     - Recommendation: postpone.
     - Status: answered 2026-12-02: T100 postponed; the fio card and the sysfs card are postponed with it; no fetch is approved for E10.
@@ -302,7 +302,7 @@ One list of the open decisions. Each entry gives context, options, a recommendat
     - Context: the architecture review of `tools/` and `dev/` (2026-12-04) found a retired runbook import path and stale pages.
     - Options: do the two approved cleanups now, or leave them; the human answered on 2026-12-04.
     - Recommendation: none in the inputs.
-    - Status: answered 2026-12-04: T082 approved; `runbooks/` and `tools/convert` removed with the dead runbook code in `tools/_lib.py`, `validate.py` and `build.py`; `PROTOCOL.md` Deletions updated; `dev/workflow-v4.md` sections 10 to 12 removed and section 9 cut to a pointer to entry 29, section 8 kept because `dev/AUDIT.md` cites it; `dev/lane-brief.md` sections 6 and 7 removed, section 5 kept for the same reason; `dev/skill-map.md` sections 2, 3, 6 and 7 removed (the section 2 counts of entry 31 (g) are gone). Open now, waiting for the human, as lettered bullets:
+    - Status: answered 2026-12-04: T082 approved; `runbooks/` and `tools/convert` removed with the dead runbook code in `tools/_lib.py`, `validate.py` and `build.py`; `PROTOCOL.md` Deletions updated; `dev/workflow-v4.md` sections 10 to 12 removed and section 9 cut to a pointer to entry 29, section 8 kept because `dev/AUDIT.md` cites it; `dev/lane-brief.md` sections 6 and 7 removed, section 5 kept for the same reason; `dev/skill-map.md` sections 2, 3, 6 and 7 removed (the section 2 counts of entry 31 (g) are gone). Open now, waiting for the human, as lettered bullets: Its items (a) to (h) are taken up in entry 35.
       - (a) `LICENSE` still names `runbooks/`, `scripts/`, `docs/adr/0001` and "each runbook"; license text is human-only;
       - (b) `dev/skill-set.md` says 23 skills and lists four that have no folder, 19 exist; the title of skill-map section 1 also says 23;
       - (c) `dev/e3-fact-survey.md`, e5 and e10 (263 KB, no lane markers, no tool reads them); ADR 0009 line 8 names e10;
@@ -311,3 +311,21 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - (f) the property `Card.topic` in `tools/_lib.py` has no reader;
       - (g) D2, D3 and D4 of entry 29;
       - (h) review candidate not started: the helpers that several tools define each for themselves (`fence_step`, `printable`, `is_inside`, `DEBUG_GLOBS`, the cost-line grammar) could move into `tools/_lib.py`; the review notes name further candidates (test consolidation, worker-rule duplication, the `EXECUTION.md` Status section) that this entry does not verify.
+
+35. Follow-up to the architecture cleanup: open items answered.
+    - Context: the human went through the open items of entry 34 one by one on 2026-12-04.
+    - Options and status: answered 2026-12-04, as bullets:
+      - push: the 23 commits of the cleanup were pushed at the human's request, origin/main moved from 7ffa153 to 33d286a;
+      - (a) LICENSE: the stale paths were corrected with the approved wording, the licenses unchanged; LICENSE line 12 now names dev/SOURCES.md;
+      - (b) dev/skill-set.md now says 19 skills, the four unbuilt skills are kept under 'Planned, not built', and the skill-map section 1 title is fixed, and the four entries of those skills were removed from skill-map sections 0, 1, 4 and 5 (section 4 row 7, the one mention FU-S2 left unclear, was removed in the review FU-R1b; dev/logs/FU-S2.md and FU-R1b.md);
+      - (c) the surveys e3, e5 and e10 were retired, the evidence is in git history and in dev/logs/E5-S0.md and E10-S0.md;
+      - (d) the six ADRs 0005, 0007, 0009, 0011, 0012 and 0013 got a dated note about tools/convert, ADR 0009 also about e10;
+      - (e) the empty scripts/ folder was removed;
+      - (f) Card.topic is planned for removal in the tool round below (not done yet; `tools/_lib.py` still has it);
+      - (g) D2 of entry 29 stays open until a link-only batch exists, D3 is answered: the writer target stays at 560 tokens, D4 is approved in principle: the tool list is set in a later session with network access and nothing is fetched until then;
+      - (h) the tool round was approved in part after the design page dev/logs/FU-C0.md: lane C1 (shared helpers in tools/_lib.py, Card.topic removed, tools/test_lib.py, a refuse and keep test for debug-artifact names in snapshot, taskcommit and mkmanifest, the no-bytecode flag; the lane cost digit rule changes from \d to [0-9] in mkmanifest and taskcommit, accepted by the human on 2026-12-04 (question 5)) and lane C2 (one parametrised topic test); lane C3, a shared test harness tools/_testkit.py, was dropped because the design measured a net gain of about 35 lines for 14 changed test files, and stays a later option; C1 and C2 are plans until their commits exist;
+      - (i) the stale line in dev/taskcommit.md about four hard-coded tests was fixed;
+      - (j) the tools/task token estimate (import _lib once a smoke test exists) and the naive fence toggles in _lib, skeleton, hedgelint and taskcommit stay open as later options.
+      - (k) dev/skill-map.md section 0 point 7 and the verdict count line at the end of section 1 still describe the 23-skill G5 record; they are left as dated history.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-04; D2 stays open; the harness (C3), the tools/task import and the naive fence toggles are later options.
