@@ -16,12 +16,12 @@ One file per batch: `dev/backlog/manifests/<batch>.txt`. One `key: value` per li
 - `generated`, instead of `path`, last entry only: `deck/index.jsonl` and changed `skills/*/references/`.
 
 ```
-batch: E3
-commit: E3-0
-subject: E3-0: fact-source survey for epic E3
-path: dev/e3-fact-survey.md
-path: dev/logs/E3-0.md
-log: dev/logs/E3-0.md
+batch: E11
+commit: E11-0
+subject: E11-0: fact-source survey for epic E11
+path: dev/e11-fact-survey.md
+path: dev/logs/E11-0.md
+log: dev/logs/E11-0.md
 commit: T061
 subject: T061: fresh-session review of 26 E3 cards; verdicts and audit
 path: dev/AUDIT.md
@@ -106,6 +106,6 @@ Questions:
 Conflicts (nothing edited):
 - `PROTOCOL.md` says verdict and merge are one commit; E3 history commits the verdict first, as here.
 - `EXECUTION.md` rule 2 says `tools/validate`, `tools/export` without `.py`.
-- `.github/workflows/validate.yml` hard-codes four tests; this tool globs.
+- `.github/workflows/validate.yml` runs every `tools/test_*.py`; this tool globs the same way.
 - `dev/logs/T016.md` has two STATUS lines; `T167.md` ends `NEEDS_INPUT`.
 - AUDIT.md holds card headings at H2 inside an H3 lane (T061 Lane R4); "never demote" keeps that.
