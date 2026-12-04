@@ -7,19 +7,16 @@ Date: 2026-12-02. Status: `interim, approved as working map 2026-12-02 (G5)`. Au
 ## 0. G5 decisions (2026-12-02)
 
 1. This interim map is the working map; skill tasks may run before T078 closes. T078 itself stays open. Start now: T094 and T097 only.
-2. T091 `user-core-analysis` splits in two; the split and the names are the map's proposal (section 4, finding 1, option 2): `user-core-analysis` (20 cards, 12766 tokens) and `binary-reverse-engineering` (13 cards, 8284 tokens). T091 runs the split.
-3. T168 `log-triage` deals the 17 generic cards plus routing to other skills (section 4, finding 6), not the 60+ cards of ADR 0007 read literally.
 4. `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again when T106 lands.
 5. T096 `hardware-memory-evidence` keeps its INDEX dependency on T142 and waits.
 6. No task for the archive-layout cards now (blocked for lack of a source).
 7. The five weak-fit assignments are dropped. `x86-user-trap-lines-ip-sp-error` and `log-auth-lines-are-data` keep both skills, because dropping would leave them in no skill; see `dev/logs/G5-R.md`.
-8. T093 `kernel-oops-triage` is held until the separate read-only T156 check reports.
 
 Terms: a skill **deals** cards; the cards it deals are its **hand**. Token counts are the `tokens` field of the index (sum of whole cards). The hand-size ceiling used below is 16 cards, the size of the one hand proven so far (`kernel-crash-analysis`, 16 cards, SKILL.md 931 tokens, `dev/logs/T090.md`). The repo holds no stated limit for a hand: any other limit is `not checked`.
 
 Readiness verdicts: `can start now` = every task in the skill task's Needs is done (G5 and T078 aside); `partly` = Needs not all done, but cards from other epics already cover part of the scope; `blocked` = its own epic's cards are missing and no existing card covers the purpose.
 
-## 1. Per skill (23 skills of `dev/skill-set.md`)
+## 1. Per skill (skills of `dev/skill-set.md`)
 
 ### 1. `kernel-crash-analysis` (T090 (done))
 - Trigger: A host panicked, a dump exists, or crash cannot read a dump.
@@ -32,24 +29,6 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 - Hand now: 10 cards, 6318 tokens. vmcore: kdump-capture-chain, kdump-failure-modes; kernel-log: hung-task-blocked-report-lines-decode, hung-task-knobs-and-live-d-state-evidence, soft-and-hard-lockup-report-lines-decode, rcu-stall-report-lines-decode, sysrq-dump-blocked-tasks-and-cpu-backtraces, sysrq-letters-that-crash-sync-remount-or-reboot, nfs-hang-d-state-and-killable-waits, nfs-client-evidence-nfsstat-ss-and-rpcdebug
 - Cards still missing (task): T121 (kauditd backlog cards). No card names the kdump enable step or the panic sysctl step of the old runbooks (not checked whether folded into a card).
 - Verdict: **can start now**, G5: starts first. T094; Needs T006 T050 T054 are done. This is the conversion of the runbook copies to cards.
-
-### 3. `kernel-oops-triage` (T093)
-- Trigger: An oops, BUG, general protection fault, page fault or taint line is in a log or dump and must be decoded.
-- Hand now: 10 cards, 6228 tokens. vmcore: vmcore-read-kernel-log; kernel-log: kernel-bug-at-line-and-report-fields, kernel-taint-flags-decode, oops-address-to-source-line, oops-saved-log-decode-script, x86-general-protection-fault-line-fields, x86-page-fault-error-code-decode, x86-page-fault-oops-extra-lines, x86-user-trap-lines-ip-sp-error; debug-artifacts: symbols-must-match-the-dump
-- Cards still missing (task): none
-- Verdict: **can start now, held at G5**. T093; Needs T025 done. G5 point 8: held until the separate read-only T156 check reports. `dev/logs/T156.md` still ends `NEEDS_INPUT` while `T156b` is `DONE` and the GP fault and `kernel BUG at` cards are in the deck: confirm T156 is closed (not checked).
-
-### 4. `user-core-analysis` (T091)
-- Trigger: A user-space process crashed and a core file, a segfault line or a sanitizer or abort message exists.
-- Hand now: 29 cards, 18488 tokens. kernel-log: segfault-line-fields-and-visibility, segfault-ip-to-library-offset, x86-user-trap-lines-ip-sp-error; process-core: core-dump-gates-rlimit-and-core-pattern, core-file-not-written-checklist, coredumpctl-find-and-extract-a-core, gdb-open-a-core-and-read-the-crash-frame, gdb-core-threads-and-frames, gdb-core-missing-libraries-and-sysroot, siginfo-si-code-names-and-values, x86-fault-to-signal-and-si-code, glibc-malloc-abort-messages-decode, asan-report-decode, valgrind-memcheck-report-decode, strace-last-syscalls-before-a-crash, strace-output-line-formats; binary-analysis: stripped-binary-crash-without-symbols, pie-address-to-file-offset-in-a-core, disassemble-around-the-crash-pc, dwarf-sections-and-split-debug-files, elf-headers-and-notes-with-readelf, elf-symbol-tables-and-stripped-binaries, faulting-instruction-to-fault-address, shared-library-needs-without-running-the-binary, x86-64-registers-and-calling-convention, x86-64-syscall-registers-at-a-crash; debug-artifacts: build-id-links-binary-core-and-debug-file, debuginfod-lookup-by-build-id, debuginfod-urls-make-analysis-tools-contact-servers
-- Cards still missing (task): none; E3 cards T030-T037 are done
-- Verdict: **can start now**. T091; G5 approved the split (point 2), names and sizes from finding 1 option 2: `user-core-analysis` = 20 cards, 12766 tokens (core generation, gdb, signals, segfault lines, runtime reports, stripped and PIE, build-id, debuginfod lookup) and a new skill `binary-reverse-engineering` = 13 cards, 8284 tokens (all 10 binary-analysis cards, build-id, both debuginfod cards). The 29-card hand above stands until T091 runs the split.
-
-### 5. `debug-artifact-building` (T092)
-- Trigger: Symbols, debuginfo or a build environment must be produced or matched so a dump or core can be read.
-- Hand now: 6 cards, 3780 tokens. binary-analysis: dwarf-sections-and-split-debug-files, elf-symbol-tables-and-stripped-binaries; debug-artifacts: build-id-links-binary-core-and-debug-file, debuginfod-lookup-by-build-id, debuginfod-urls-make-analysis-tools-contact-servers, symbols-must-match-the-dump
-- Cards still missing (task): T040 kernel debug config, T041 distro debug flavors, T042 userland debuginfo builds, T043 module symbols and build environment, T044 perf.data and trace-cmd
-- Verdict: **blocked**. T092 waits for T040-T044. The 6 dealt cards are the read side (matching, build-id, debuginfod, DWARF, strip); no card on building exists. G5: `debuginfo-package-per-family` was dropped as a weak fit and stays only in `kernel-crash-analysis`.
 
 ### 6. `hardware-memory-evidence` (T096)
 - Trigger: Logs show OOM kills, slab or kernel memory growth, MCE, EDAC, PCIe AER, DMAR or NVMe errors.
@@ -91,7 +70,7 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 - Trigger: A process sits in D state or is otherwise stuck on a live host.
 - Hand now: 5 cards, 3161 tokens. kernel-log: hung-task-knobs-and-live-d-state-evidence, nfs-hang-d-state-and-killable-waits, hung-task-blocked-report-lines-decode; process-core: strace-last-syscalls-before-a-crash, strace-output-line-formats
 - Cards still missing (task): T106 stack, wchan, strace -p, lsof, fuser, NFS and storage wait causes
-- Verdict: **partly**. T111 waits for T106. 5 existing cards are shared with `kernel-hang-analysis`, `nfs-analysis` and `user-core-analysis`.
+- Verdict: **partly**. T111 waits for T106. 3 of the 5 existing cards are shared with `kernel-hang-analysis` and `nfs-analysis`.
 
 ### 13. `systemd-investigation` (T125)
 - Trigger: A boot is slow or fails, a unit fails or loops, or the system drops to emergency mode.
@@ -121,7 +100,7 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 - Trigger: A case goes to a vendor or upstream and needs a support state and an evidence bundle.
 - Hand now: 2 cards, 1176 tokens. support-bundles: sosreport-collect-low-impact-archive, supportconfig-collect-low-impact-archive
 - Cards still missing (task): T124 support state, evidence bundle, what each vendor needs (tier H)
-- Verdict: **partly**. T129 waits for T124; T124 itself has its Needs done (T010 T025). G5: `kernel-taint-flags-decode` was dropped as a weak fit and stays only in `kernel-oops-triage`.
+- Verdict: **partly**. T129 waits for T124; T124 itself has its Needs done (T010 T025). G5: `kernel-taint-flags-decode` was dropped as a weak fit.
 
 ### 18. `network-drop-analysis` (T134 (done))
 - Trigger: Packets or connections drop: link flaps, TX timeouts, conntrack full, martian source.
@@ -153,25 +132,16 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 - Cards still missing (task): none.
 - Verdict: **built and reviewed** (T141, T076-e13).
 
-### 23. `log-triage` (T168)
-- Trigger: The user pastes log lines or a log file: normalise, route by symptom, build a timeline.
-- Hand now: 17 cards, 10445 tokens. system-log: log-sources-journald-and-rsyslog, log-journalctl-filter-flags, log-journalctl-previous-boot-and-saved-journal, log-journal-persistence-check, log-rotated-and-compressed-text-logs, log-text-file-filtering-grep-awk, log-counting-and-deduplicating-messages, log-boot-ids-and-merging-timelines, log-clock-jumps-and-time-source, log-dmesg-ctime-drift, log-first-error-versus-cascade, log-gaps-from-rate-limits-and-ring-wrap, log-line-triage-by-context, log-lines-over-reading-pitfalls, log-alarming-wording-but-informational, log-routine-looking-lines-that-are-faults, log-auth-lines-are-data
-- Cards still missing (task): none; E15 cards T153-T162 are done
-- Verdict: **can start now**. T168; Needs T151 done and T078. G5 point 3: the hand is the 17 generic cards plus routing to other skills (finding 6), not the ADR 0007 wording read literally.
-
-Verdict count: can start now 6 (one, `kernel-oops-triage`, held at G5 on the T156 check), partly 10, blocked 7 (total 23).
+Verdict count: can start now 6, partly 10, blocked 7 (total 23).
 
 ## 4. Overlap and size findings (proposals; G5 results noted)
 
 | # | Finding | Proposal | Reason |
 | - | - | - | - |
-| 1 | `user-core-analysis` hand is too large: 29 cards, 18488 tokens, against a ceiling of 16 cards. | Split. Option 2 (recommended): `user-core-analysis` = 20 cards, 12766 tokens (core generation, gdb, signals, segfault lines, runtime reports, stripped and PIE, build-id, debuginfod lookup) and a new skill `binary-reverse-engineering` = 13 cards, 8284 tokens (all 10 binary-analysis cards, build-id, both debuginfod cards). Option 3: also cut the 5 runtime-report cards (glibc abort, ASan, Valgrind, strace x2) out as a third hand (5 cards, 3217 tokens), leaving `user-core-analysis` at 15 cards, 9549 tokens. Option 1: keep one skill. | Two triggers sit in one skill today: a core exists, or a binary must be read without a crash. Option 2 still exceeds 16 for the first skill; option 3 is the only one at or below 16 everywhere but adds a third skill name. A new skill name needs the human (skill set). G5: resolved, option 2 and these names (section 0, point 2). |
 | 2 | `stuck-process-debugging` against `kernel-hang-analysis`: 3 shared cards (hung-task report decode, hung-task knobs and live D-state, NFS D-state). Union now 12 cards, 7597 tokens, below the ceiling. | Keep separate; decide again when T106 lands. If T106 adds 4 cards the union is about 16, then merge into `kernel-hang-analysis` is possible. | Triggers differ: logs and dumps of a host-wide stall against one live stuck process. Shared cards cost nothing (overlap rule). T106 content is `not checked`. G5: resolved, keep separate; decide again at T106. |
 | 3 | `package-and-livepatch-forensics` against `support-archive-reading`: no existing card sits in the first, so overlap cannot be measured. | No change now. Re-check after T122. If T122 cards mostly read package data out of an sos or supportconfig archive, merge into `support-archive-reading`; if they run on a live host, keep separate. | Facts about T122 content are `not checked` (task row only). |
-| 4 | `support-archive-reading` shares 4 cards with `systemd-investigation` (journald corruption, limits, persistence, previous boot) and 5 with `log-triage`; union with systemd 13 cards. | Keep all three. Journal reading is one set of cards used for three different questions. | Overlap rule; each skill has a different trigger. |
+| 4 | `support-archive-reading` shares 4 cards with `systemd-investigation` (journald corruption, limits, persistence, previous boot); union with systemd 13 cards. | Keep both. Journal reading is one set of cards used for two different questions. | Overlap rule; each skill has a different trigger. |
 | 5 | `support-archive-reading` and `vendor-escalation-package` share the two collect cards. The first is meant to read an archive, the second to build one. | Keep both; the collect cards stay in both hands. `support-archive-reading` needs layout cards (no task row) before it is more than a journal skill. | Both support-bundles cards are collect cards. G5: no layout card task now; the skill starts as a journal and log workflow (point 6). |
-| 6 | `log-triage`: ADR 0007 says it deals cards from `kernel-log`, `system-log` and the subsystem topics, that is at least the 60 cards of those two topics. | Recommend a hand of 17 generic system-log cards (sources, filtering, timelines, method, noise) and a routing table that names the subsystem skill, not its cards. | Literal reading with only the two log topics gives 60 cards and 37,537 tokens and duplicates every subsystem hand. This departs from the ADR wording; human decision. G5: resolved, the 17-card hand plus routing (point 3). |
-| 7 | `kernel-crash-analysis`, `kernel-oops-triage`: 2 shared cards (symbols, dump log); `debuginfo-package-per-family` was dropped from `kernel-oops-triage` at G5. Union 25 cards. | Keep separate. | Triggers differ: a dump file exists, or only an oops text is at hand. |
 | 8 | `hardware-memory-evidence` and `gpu-hpc-fabric` share IOMMU and AER cards; `storage-latency-analysis` shares the NVMe card; `nfs-analysis` shares 2 cards with `kernel-hang-analysis`. | Keep. | Small shared sets; `nfs-analysis` and `gpu-hpc-fabric` have 2 cards each until T132 and T140 land. |
 | 9 | `performance-measurement`, `bpftrace-bcc-tracing`, `benchmarking`, `procfs-sysfs-inspection`, `ha-cluster-analysis`, `package-and-livepatch-forensics`: empty hands. | Decide at the final map, not now. | Cards of E10 to E13 do not exist. |
 
@@ -183,20 +153,14 @@ G5 (2026-12-02) approved the map and allowed skill tasks before T078 closes, but
 | - | - | - | - | - | - |
 | 1 | T094 | `kernel-hang-analysis` | M | Existing skill, 10 cards, removes the build warning, no open card task | Start now (G5). |
 | 2 | T097 | `support-archive-reading` | M | 9 cards, Needs done; journal and log scope | Start now (G5). |
-| 3 | T091 | `user-core-analysis` | M | 29 cards today; splits into 20 + 13 cards | Approved; after 1 and 2. |
-| 4 | T168 | `log-triage` | M | Routes to the other skills, so it comes after them | Approved; after 1 to 3. |
-| 5 | T093 | `kernel-oops-triage` | M | 10 cards, Needs done | Held: wait for the T156 check result. |
 | - | (no row) | `kernel-crash-analysis` | M | One card added (`vmcore-read-kernel-log`), `#!` headers for the skeleton | Needs a task row if wanted; T090 is done |
 
-Not ready: T092 (T040-T044), T096 (T142, kept at G5 point 5), T107-T111, T125-T129, T134-T137, T141 (their card tasks). T124 (H) is a card task with Needs done; it unblocks T129.
+Not ready: T096 (T142, kept at G5 point 5), T107-T111, T125-T129, T134-T137, T141 (their card tasks). T124 (H) is a card task with Needs done; it unblocks T129.
 
 Decisions at G5 (2026-12-02), all resolved:
 
 1. Resolved: the map is the working map; T094 and T097 start before T078 closes (T078 stays open).
-2. Resolved: `user-core-analysis` splits per finding 1 option 2, names `user-core-analysis` and `binary-reverse-engineering`.
-3. Resolved: `log-triage` deals 17 generic cards plus routing (finding 6).
 4. Resolved: `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again at T106.
 5. Resolved: `hardware-memory-evidence` keeps T142; T096 waits.
 6. Resolved: the five weak fits are dropped, except the two that dropping would orphan.
 7. Resolved: no task for archive-layout cards now.
-8. Resolved: T093 is held until the T156 check reports.
