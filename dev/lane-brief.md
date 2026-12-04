@@ -1,6 +1,6 @@
 # Workflow v3: lane brief, claim check, eval baseline, lane cost, manifest builder (T197)
 
-Design for four tool changes and the template edits that go with them. Nothing here is built; each section is one task for an M worker. Evidence from the E10 trial (`dev/logs/T193.md`): H review took 54 percent of the input tokens; every card and skill came back `fixed`, about 3.3 defects per card, mostly a claim broader than the page sentence or a meaning stated from memory; the runner pass found no disagreement; per-lane costs were lost in merged logs. The tools below cut the reading per writer, move the quote-exists check from the H reviewer to a program, and stop the cost loss.
+Design for four tool changes and the template edits that go with them. Built in the workflow v3 run (sections 1 to 5). Evidence from the E10 trial (`dev/logs/T193.md`): H review took 54 percent of the input tokens; every card and skill came back `fixed`, about 3.3 defects per card, mostly a claim broader than the page sentence or a meaning stated from memory; the runner pass found no disagreement; per-lane costs were lost in merged logs. The tools below cut the reading per writer, move the quote-exists check from the H reviewer to a program, and stop the cost loss.
 
 Common to every new tool: Python 3, standard library only; no network, no install; runs without root; never runs git; writes nothing except where its section says so; no bytecode written by the tests (`PYTHONDONTWRITEBYTECODE=1` or `-B`). New tools live in `tools/` without an extension, like `tools/task` and `tools/taskcommit`; each gets a `tools/test_<name>.py`, which the `taskcommit` check chain already finds by glob. Exit codes: 0 done, 1 a refusal or a failed check (the data is wrong), 2 usage or input-format error (the call or the file is wrong), 3 a size budget exceeded. Token estimates use `_lib.tokens` (characters divided by 3.5), the validator's measure.
 
@@ -402,8 +402,8 @@ The same line grammar as a manifest: `key: value`, split at the first colon, val
 
 | Entry | Keys |
 | - | - |
-| `verdict: <id>` | `text` (required), `lane: <id> <file>` (repeat, at least one), `audit-lane: <id> <file>` (repeat), `path: <file>` (repeat), `title`, `intro`, `cost`, `audit-heading`, `audit-sentence` |
-| `task: <id>` | `text` (required), `card: <card id>` (repeat), `lane: <id> <file>` (repeat), `path: <file>` (repeat), `title`, `intro`, `cost` |
+| `verdict: <id>` | `text` (required), `lane: <id> <file>` (repeat, at least one), `audit-lane: <id> <file>` (repeat), `path: <file>` (repeat), `deleted: <file>` (repeat), `title`, `intro`, `cost`, `audit-heading`, `audit-sentence` |
+| `task: <id>` | `text` (required), `card: <card id>` (repeat), `lane: <id> <file>` (repeat), `path: <file>` (repeat), `deleted: <file>` (repeat), `title`, `intro`, `cost` |
 | `questions: <id>` | `text` (required) |
 | `generated: <id>` | `text` (required) |
 
@@ -413,6 +413,7 @@ Rules:
 - Verdict entry: paths `dev/AUDIT.md` (only when it has `audit-lane`) and `dev/logs/<id>.md`; `log` is that log; `merge-logs` from its lanes; `merge-audit` from its audit lanes. Defaults: `title` is `<id> <text>`; `intro` is `Lanes: <lane ids>.`; `audit-heading` is the title; `audit-sentence` is `Rows per lane, one table per card.`; the status is always `STATUS: DONE`; `cost` is the value of the cost line, and by default the sum of the lane files' `cost: in=<n> out=<n>` lines written as `cost: in=<sum> out=<sum> (sum of the lane estimates)` (no sum possible and no `cost` key: refusal).
 - Task entry: paths are the cards, then `dev/logs/<id>.md`; `log` is that log. With `lane` keys the log is merged from the lane files (same defaults); without, the log must already exist. A task entry with cards gets `verdict-log: dev/logs/<verdict id>.md` (the verdict entry's log); with cards and no verdict entry, a refusal.
 - Path key: `path` is optional and repeatable on `verdict` and `task` entries; its value is a repository-relative POSIX path of an existing regular file (a leading slash or `~`, a drive prefix, a `.` or `..` or empty component, a first component `.git`, a glob character, a trailing slash or an empty value is a spec error, exit 2). Its lines come after the entry's card paths (or the verdict's `dev/AUDIT.md` and log) and before `log:`, in spec order. A missing file is a refusal naming the key, as is a symlink (the file or a folder on the way), a debug artifact name (`vmcore*`, `vmlinux*`, `core`, `core.*`, `*.debug`), a path listed twice or by two entries; `deck/cards/`, `deck/index.jsonl`, `dist/` and `skills/<name>/references/` are refused because cards and generated files go through their own entry.
+- Deleted key: `deleted` is optional and repeatable on `verdict` and `task` entries; its value has the same form as `path` and the same debug-artifact name, symlink and one-entry-per-path checks (a bad form is a spec error, exit 2). `deck/index.jsonl`, `dist/` and `skills/<name>/references/` are refused as for `path` (a `generated` entry commits their deletions); a `deck/cards/` path is allowed, for the old file of a card moved to another topic folder. Unlike `path`, the named file must not exist in the tree: an existing file or folder is a refusal that names `deleted`. Its value is emitted as an ordinary `path: <file>` line, in the order the `path` and `deleted` keys appear in the spec.
 - Questions entry: path `deck/eval/questions.jsonl` (must exist), no log. Generated entry: `generated`, no path, last.
 - Refusals (exit 1), each naming the key: a missing lane file, audit lane file, card, questions file or existing task log; a path used by two entries; a card id repeated in one task. Lane files outside the repository are fine (read only), as in taskcommit.
 - The tool reads the lane files only for the cost sum and the existence check; it does not judge STATUS or tables (taskcommit does).
@@ -511,23 +512,3 @@ Tests build a temporary tree with stub cards and lane files.
 | `survey.md` | Lane-block format; Quote column and token forms; run `tools/lane-brief` for every lane and `tools/claimcheck` on the survey before replying |
 
 The reply cap is one fixed line in every prompt, `Reply in at most 8 lines; the details are in the log.`, and the templates repeat the shape the 8 lines take. Consistency checks for the M or commit worker that builds the tools: the column names in `writer.md`, `survey.md` and section 2 are the same string; the marker syntax in `survey.md` and section 1 is the same; the reply cap is 8 lines in all four templates.
-
-## 6. Conflicts and open points
-
-1. `dev/worker-brief.md` section 5 says the writer aims at about 550 tokens; `writer.md` now says hard limit 560. They agree (aim 550, never above 560) but a reader may see two numbers. The brief was not in scope and is unchanged; the orchestrator may align it.
-2. The templates name tools that are not built yet. Do not dispatch writers or reviewers with the new templates before the four tool tasks are done and `tools/lane-brief` and `tools/claimcheck` exist.
-3. The reviewer template says not to read the writer's log first. `tools/claimcheck` prints only row ids, results and a 60-character claim excerpt, so running it first keeps the intent; the reviewer reads no other part of the log.
-4. `tools/claimcheck` cannot check kernel claims or other families. Those stay with `tools/kgrep` and the reviewer; the footer says so.
-5. Baseline drops: default tolerance 0.00 follows PROTOCOL but will flag a small drop caused by new cards competing with old ones in the same topic. The remedy is the logged reason (PROTOCOL) or a stated `--tolerance`.
-6. `--cards-dir` replaces the deck cards, so a lane-only index cannot reproduce the all-deck per-topic recall; the baseline gate belongs to the integrate step on the whole deck (an orchestrator task, not a writer step). `PROTOCOL.md` is unchanged.
-7. `tools/export.py` has no guard on plain `--out`. Left as is.
-8. `dev/taskcommit.md` needs the lane-cost paragraph (listed in 4a); it was outside this task's file list.
-
-## 7. Suggested build tasks (all M, one per section)
-
-1. `tools/lane-brief` and `tools/test_lane_brief.py` (section 1).
-2. `tools/claimcheck` and `tools/test_claimcheck.py` (section 2).
-3. `tools/eval.py --baseline`, `tools/export.py --cards-dir`, with `tools/test_eval_export.py` (section 3).
-4. `tools/taskcommit` lane cost, `dev/taskcommit.md`, `tools/test_taskcommit.py` (section 4a).
-5. `tools/mkmanifest` and `tools/test_mkmanifest.py` (section 4b); depends on 4 only for the final taskcommit round trip.
-6. A survey author applies the lane blocks and the Quote column to the next epic's survey; no tool task.
