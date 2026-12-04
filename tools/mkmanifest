@@ -15,12 +15,12 @@ path, no cost); 2 usage or spec error.
 """
 
 import argparse
-import fnmatch
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # a read-only tool: importing _lib must not write a .pyc
 import _lib
 
 TOP_KEYS = ("batch", "protected-file", "pre-staged")
@@ -39,12 +39,10 @@ TASK_ONLY_KEYS = {"lane", "card", "path", "cost", "title", "intro"}
 GLOB_CHARS = ("*", "?", "[", "]")
 SKILL_REFERENCE = re.compile(r"^skills/[^/]+/references/")
 DRIVE_PATH = re.compile(r"^[A-Za-z]:[/\\]")
-DEBUG_GLOBS = ("vmcore*", "vmlinux*", "core", "core.*", "*.debug")
 SUBJECT_MAX = 100
 QUESTIONS_PATH = "deck/eval/questions.jsonl"
 AUDIT_PATH = "dev/AUDIT.md"
 DEFAULT_SENTENCE = "Rows per lane, one table per card."
-COST_IN_LINE = re.compile(r"^cost: in=(\d+) out=(\d+)")
 
 
 class SpecError(Exception):
@@ -261,10 +259,6 @@ def finalize(spec):
 # --- files ------------------------------------------------------------------
 
 
-def is_inside(base, path):
-    return path == base or base in path.parents
-
-
 def lane_file(root, raw):
     path = Path(raw)
     return path if path.is_absolute() else root / raw
@@ -334,7 +328,7 @@ def check_paths(spec, root):
             if reason:
                 raise Refusal(f"`{key}`: {value}: {reason}")
             parts = value.split("/")
-            if any(fnmatch.fnmatchcase(parts[-1], glob) for glob in DEBUG_GLOBS):
+            if _lib.debug_name(parts[-1]):
                 raise Refusal(f"`{key}`: {value}: a debug artifact name is refused")
             current = root
             for part in parts:
@@ -404,9 +398,10 @@ def lane_cost(path):
     except (OSError, UnicodeDecodeError) as exc:
         raise Refusal(f"`lane`: {path}: {exc}")
     for line in text.split("\n"):
-        match = COST_IN_LINE.match(line)
-        if match:
-            return int(match.group(1)), int(match.group(2))
+        if line.startswith(_lib.COST_PREFIX):
+            numbers = _lib.cost_numbers(line[len(_lib.COST_PREFIX):])
+            if numbers:
+                return numbers
     return None
 
 
@@ -502,7 +497,7 @@ def build(spec, root):
             for lane in entry.lanes:
                 lines.append(f"log-lane: {lane.id} {lane.raw}")
             lines.append("log-status: STATUS: DONE")
-            lines.append(f"log-cost: cost: {entry_cost(entry, root)}")
+            lines.append(f"log-cost: {_lib.COST_PREFIX}{entry_cost(entry, root)}")
             if entry.audit_lanes:
                 lines.append("merge-audit")
                 lines.append(f"audit-heading: {heading}")
@@ -531,7 +526,7 @@ def build(spec, root):
                 for lane in entry.lanes:
                     lines.append(f"log-lane: {lane.id} {lane.raw}")
                 lines.append("log-status: STATUS: DONE")
-                lines.append(f"log-cost: cost: {entry_cost(entry, root)}")
+                lines.append(f"log-cost: {_lib.COST_PREFIX}{entry_cost(entry, root)}")
         elif entry.kind == "questions":
             add_path(QUESTIONS_PATH, entry)
         else:
@@ -546,7 +541,7 @@ def check_out(root, out):
     real = Path(out).expanduser().resolve()
     manifests = (root / "dev" / "backlog" / "manifests").resolve()
     tmp = Path("/tmp/opencode").resolve()
-    if not (is_inside(manifests, real) or is_inside(tmp, real)):
+    if not (_lib.is_inside(manifests, real) or _lib.is_inside(tmp, real)):
         raise SpecError(
             f"{out}: --out must lie under dev/backlog/manifests/ or /tmp/opencode/")
     if real.is_dir():

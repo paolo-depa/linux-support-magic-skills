@@ -84,6 +84,7 @@ class TaskCommitTest(unittest.TestCase):
         (root / "tools").mkdir(parents=True)
         shutil.copyfile(TOOL, root / "tools" / "taskcommit")
         (root / "tools" / "taskcommit").chmod(0o755)
+        shutil.copyfile(HERE / "_lib.py", root / "tools" / "_lib.py")
         for filename, text in dict(STUBS, **(stubs or {})).items():
             self.write(root / "tools" / filename, text)
         for rel, text in (files or {}).items():
@@ -563,6 +564,39 @@ class TaskCommitTest(unittest.TestCase):
                 self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
                 self.assertEqual(self.head(root), head)
                 self.assertEqual(self.staged(root), [])
+
+    # -- acceptance 7b: debug artifact names ------------------------------
+
+    def test_debug_names_refused(self):
+        refused = ["vmcore", "vmcore-5.14.0", "vmlinux", "vmlinux-5.14.0-1",
+                   "core", "core.4242", "app.debug"]
+        kept = ["notes.md", "scoreboard.md", "mycore", "a.debug.md", "corefile"]
+        for index, name in enumerate(refused):
+            with self.subTest(name=name):
+                root = self.make_repo(f"debug-refused-{index}")
+                self.write(root / "dev" / "notes" / name, "data\n")
+                manifest = ("batch: S\n"
+                            "commit: S\n"
+                            "subject: S: entry\n"
+                            f"path: dev/notes/{name}\n")
+                head = self.head(root)
+                proc = self.run_tool(root, manifest, "--apply",
+                                     name=f"debug-refused-{index}")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("debug artifact name", proc.stderr)
+                self.assertEqual(self.head(root), head)
+                self.assertEqual(self.staged(root), [])
+        for index, name in enumerate(kept):
+            with self.subTest(name=name):
+                root = self.make_repo(f"debug-kept-{index}")
+                self.write(root / "dev" / "notes" / name, "data\n")
+                manifest = ("batch: S\n"
+                            "commit: S\n"
+                            "subject: S: entry\n"
+                            f"path: dev/notes/{name}\n")
+                proc = self.run_tool(root, manifest, name=f"debug-kept-{index}")
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertNotIn("debug artifact name", proc.stderr)
 
     # -- section 4: staging -------------------------------------------------
 

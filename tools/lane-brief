@@ -32,13 +32,13 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # a read-only tool: importing _lib must not write a .pyc
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as lib  # noqa: E402
 
 LANE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 OPEN_RE = re.compile(r"^<!-- lane: ?(.*) -->$")
 CLOSE = "<!-- /lane -->"
-FENCE_CHARS = "`~"
 RESERVED = "shared"
 DEFAULT_BUDGET = 8000
 
@@ -62,26 +62,6 @@ class Block:
     names: tuple
     line: int
     body: str
-
-
-def fence_step(line, fence):
-    """Next fence state. `fence` is None outside a fence, else (character, length)
-    of the opener. A fence opens at a run of three or more backticks or tildes at
-    the start of a line (a backtick opener holds no further backtick, so inline
-    code is no fence) and closes at a run of the same character, at least as
-    long, with only blanks after it."""
-    char = line[:1]
-    if char not in ("`", "~"):
-        return fence
-    length = len(line) - len(line.lstrip(char))
-    if length < 3:
-        return fence
-    rest = line[length:]
-    if fence is None:
-        return None if char == "`" and "`" in rest else (char, length)
-    if char == fence[0] and length >= fence[1] and not rest.strip():
-        return None
-    return fence
 
 
 def parse_open(stripped, display, number):
@@ -110,7 +90,7 @@ def parse_survey(text, display):
     names, open_line, body = (), 0, []
     for number, line in enumerate(lines, 1):
         was_fenced = fence is not None
-        fence = fence_step(line, fence)
+        fence = lib.fence_step(line, fence)
         if was_fenced or fence is not None:
             if in_block:
                 body.append(line)
@@ -158,7 +138,7 @@ def survey_lane_names(path):
     names, fence = set(), None
     for line in text.split("\n"):
         was_fenced = fence is not None
-        fence = fence_step(line, fence)
+        fence = lib.fence_step(line, fence)
         if was_fenced or fence is not None:
             continue
         stripped = line.strip()

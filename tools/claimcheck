@@ -41,9 +41,12 @@ import re
 import shutil
 import subprocess
 import sys
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # a read-only tool: importing _lib must not write a .pyc
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lib as lib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -101,7 +104,7 @@ class Row:
     def source(self):
         if self.kind == "none":
             return "-"
-        return f"{self.kind}:{printable(self.target)}"
+        return f"{self.kind}:{lib.printable(self.target)}"
 
 
 @dataclass
@@ -109,33 +112,6 @@ class Group:
     heading: str            # nearest H2 or H3 above the table, or ""
     line: int               # header row line number
     rows: list = field(default_factory=list)
-
-
-def printable(text, limit=None):
-    """Text for output: control and format characters become a space, so a log
-    cannot move the cursor or retitle a terminal; optionally cut at `limit`."""
-    clean = "".join(" " if unicodedata.category(char) in ("Cc", "Cf") else char
-                    for char in text[:limit])
-    return clean
-
-
-def fence_step(line, fence):
-    """Next code-fence state for one trimmed line: `fence` is None outside a
-    fence, else (character, length) of the opener. A fence opens at three or
-    more backticks or tildes (a backtick opener holds no other backtick) and
-    closes at the same character, at least as long, with nothing after it."""
-    char = line[:1]
-    if char not in ("`", "~"):
-        return fence
-    length = len(line) - len(line.lstrip(char))
-    if length < 3:
-        return fence
-    rest = line[length:]
-    if fence is None:
-        return None if char == "`" and "`" in rest else (char, length)
-    if char == fence[0] and length >= fence[1] and not rest.strip():
-        return None
-    return fence
 
 
 def normalise(text):
@@ -188,7 +164,7 @@ def find_tables(lines):
     for number, line in enumerate(lines, 1):
         stripped = line.strip()
         was_fenced = fence is not None
-        fence = fence_step(stripped, fence)
+        fence = lib.fence_step(stripped, fence)
         if was_fenced:
             continue
         if fence is not None:
@@ -213,7 +189,7 @@ def parse_quote(cell, display, number):
         value = value[1:-1].strip()
     if not value or value.lower() == "none":
         return None
-    shown = printable(cell.strip(), 80)
+    shown = lib.printable(cell.strip(), 80)
     match = TOKEN_RE.match(value)
     if not match:
         raise InputError(f"{display}:{number}: unparsable Quote token: {shown}")
@@ -227,7 +203,7 @@ def parse_quote(cell, display, number):
         page = PAGE_RE.match(target)
         if not page:
             raise InputError(f"{display}:{number}: bad man page name: "
-                             f"{printable(target, 80)}")
+                             f"{lib.printable(target, 80)}")
         return "man", target, page.group(1), page.group(2) or "", needle
     return "file", target, target, "", needle
 
@@ -365,7 +341,7 @@ def render(groups, display, only_bad):
                       row.result.ljust(result_width), row.source.ljust(source_width)]
             if row.long_words:
                 fields.append(f"LONG({row.long_words})")
-            fields.append(printable(row.excerpt, EXCERPT))
+            fields.append(lib.printable(row.excerpt, EXCERPT))
             lines.append("  ".join(fields).rstrip())
 
     def count(result):

@@ -239,6 +239,33 @@ class SnapshotTest(unittest.TestCase):
         # The outside file is inside the temporary folder but not the root.
         self.assertTrue(outside.is_file())
 
+    # -- acceptance 4b: debug artifact names ------------------------------
+
+    def test_4b_debug_names(self):
+        refused = ["vmcore", "vmcore-5.14.0", "vmlinux", "vmlinux-5.14.0-1",
+                   "core", "core.4242", "app.debug"]
+        kept = ["notes.md", "scoreboard.md", "mycore", "a.debug.md", "corefile"]
+        for index, name in enumerate(refused):
+            with self.subTest(name=name):
+                self.write(name, "dump\n")
+                dest = self.make_dest() / f"refused{index}"
+                result = self.run_tool(
+                    "--root", str(self.root), "--dest", str(dest), name
+                )
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertFalse(dest.exists())
+                self.assertIn("debug artifact name", result.stderr)
+        for index, name in enumerate(kept):
+            with self.subTest(name=name):
+                self.write(name, "data\n")
+                dest = self.make_dest() / f"kept{index}"
+                result = self.run_tool(
+                    "--root", str(self.root), "--dest", str(dest), name
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((dest / name).read_text(encoding="utf-8"),
+                                 "data\n")
+
     # -- acceptance 5: a copy changed after the copy step -----------------
 
     def test_5_changed_copy_fails(self):

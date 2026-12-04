@@ -180,6 +180,7 @@ class MkManifestTest(unittest.TestCase):
         (self.root / "tools").mkdir(parents=True, exist_ok=True)
         shutil.copyfile(TASKCOMMIT, self.root / "tools" / "taskcommit")
         (self.root / "tools" / "taskcommit").chmod(0o755)
+        shutil.copyfile(HERE / "_lib.py", self.root / "tools" / "_lib.py")
         for name, text in STUBS.items():
             self.write(self.root / "tools" / name, text)
         self.git("init", "-q")
@@ -542,13 +543,24 @@ class MkManifestTest(unittest.TestCase):
         self.write(self.root / "dev/notes/vmcore-1", "d\n")
         self.write(self.root / "dev/notes/core", "d\n")
         self.write(self.root / "dev/notes/x.debug", "d\n")
+        self.write(self.root / "dev/notes/vmlinux-1", "d\n")
+        self.write(self.root / "dev/notes/vmlinux", "d\n")
+        self.write(self.root / "dev/notes/core.1", "d\n")
+        self.write(self.root / "dev/notes/vmcore", "d\n")
+        kept = ["notes.md", "scoreboard.md", "mycore", "a.debug.md", "corefile"]
+        for name in kept:
+            self.write(self.root / "dev/notes" / name, "d\n")
         base = "batch: B\ntask: T1\ntext: x\n"
         cases = {
             "p-link-file.txt": ("dev/notes/link.md", "symlink"),
             "p-link-dir.txt": ("dev/linkdir/secret.txt", "symlink"),
-            "p-debug-vmcore.txt": ("dev/notes/vmcore-1", "debug artifact"),
+            "p-debug-vmcore-1.txt": ("dev/notes/vmcore-1", "debug artifact"),
             "p-debug-core.txt": ("dev/notes/core", "debug artifact"),
             "p-debug-suffix.txt": ("dev/notes/x.debug", "debug artifact"),
+            "p-debug-vmlinux-1.txt": ("dev/notes/vmlinux-1", "debug artifact"),
+            "p-debug-vmlinux.txt": ("dev/notes/vmlinux", "debug artifact"),
+            "p-debug-core-1.txt": ("dev/notes/core.1", "debug artifact"),
+            "p-debug-vmcore.txt": ("dev/notes/vmcore", "debug artifact"),
         }
         for name, (value, needle) in cases.items():
             with self.subTest(value=value):
@@ -556,6 +568,12 @@ class MkManifestTest(unittest.TestCase):
                 self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
                 self.assertIn("`path`", proc.stderr)
                 self.assertIn(needle, proc.stderr)
+        for name in kept:
+            with self.subTest(value=name):
+                proc = self.run_tool(base + f"path: dev/notes/{name}\n",
+                                     name=f"p-kept-{name}.txt")
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertNotIn("debug artifact", proc.stderr)
 
     def test_path_spec_errors_exit_2(self):
         cases = {
@@ -633,11 +651,14 @@ class MkManifestTest(unittest.TestCase):
     def test_deleted_key_refuses_debug_name_and_symlink(self):
         self.write(self.root / "dev/logs/T1.md", log_text("T1"))
         base = "batch: B\ntask: T1\ntext: x\n"
-        proc = self.run_tool(base + "deleted: dev/notes/core\n",
-                             name="deleted-core.txt")
-        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-        self.assertIn("`deleted`", proc.stderr)
-        self.assertIn("debug artifact", proc.stderr)
+        for name in ("vmcore", "vmcore-5.14.0", "vmlinux", "vmlinux-5.14.0-1",
+                     "core", "core.4242", "app.debug"):
+            with self.subTest(value=name):
+                proc = self.run_tool(base + f"deleted: dev/notes/{name}\n",
+                                     name="deleted-debug.txt")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("`deleted`", proc.stderr)
+                self.assertIn("debug artifact", proc.stderr)
 
         (self.root / "dev/notes").mkdir(parents=True, exist_ok=True)
         outside = self.base / "outside-deleted"

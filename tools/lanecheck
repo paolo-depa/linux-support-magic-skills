@@ -36,7 +36,6 @@ import os
 import re
 import subprocess
 import sys
-import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -46,7 +45,7 @@ import _lib as lib  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-COST_RE = re.compile(r"^cost: in=[0-9]+ out=[0-9]+ \(estimate\)$")
+COST_RE = re.compile("^" + re.escape(lib.COST_PREFIX) + lib.COST_NUMBERS + r" \(estimate\)$")
 RELATED_RE = re.compile(r"^- ([a-z0-9]+(?:-[a-z0-9]+)*): (.+)$")
 DEFAULT_LIMIT = 560
 RELATED_LIMIT = 700
@@ -55,28 +54,6 @@ DEFAULT_TIMEOUT = 300.0
 
 class UsageError(Exception):
     """Bad call or bad input: exit 2."""
-
-
-def printable(text):
-    """Text for output: control and format characters become a space."""
-    return "".join(" " if unicodedata.category(char) in ("Cc", "Cf") else char
-                   for char in text)
-
-
-def fence_step(line, fence):
-    """Next fence state for one trimmed line, as in tools/claimcheck."""
-    char = line[:1]
-    if char not in ("`", "~"):
-        return fence
-    length = len(line) - len(line.lstrip(char))
-    if length < 3:
-        return fence
-    rest = line[length:]
-    if fence is None:
-        return None if char == "`" and "`" in rest else (char, length)
-    if char == fence[0] and length >= fence[1] and not rest.strip():
-        return None
-    return fence
 
 
 # -- cards -----------------------------------------------------------------
@@ -199,12 +176,12 @@ def check_log(display):
             checks.append(("PASS", "log-status", display, f"STATUS: DONE (line {number})"))
         else:
             checks.append(("FAIL", "log-status", display,
-                           f"line {number} is {printable(line)}"))
+                           f"line {number} is {lib.printable(line)}"))
 
     lane = [number for number, line in enumerate(lines, 1)
-            if line.startswith("lane-cost: ")]
+            if line.startswith(lib.LANE_COST_PREFIX)]
     costs = [(number, line) for number, line in enumerate(lines, 1)
-             if line.startswith("cost: ")]
+             if line.startswith(lib.COST_PREFIX)]
     if lane:
         numbers = ", ".join(str(number) for number in lane)
         checks.append(("FAIL", "log-cost", display,
@@ -229,7 +206,7 @@ def check_log(display):
 def run_claimcheck(program, log, timeout):
     path = Path(program)
     if not path.is_file():
-        return "FAIL", f"program not found: {printable(program)}"
+        return "FAIL", f"program not found: {lib.printable(program)}"
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     try:
         proc = subprocess.run([sys.executable, str(path), log],
@@ -239,17 +216,17 @@ def run_claimcheck(program, log, timeout):
     except subprocess.TimeoutExpired:
         return "FAIL", f"timed out after {timeout:g} s"
     except (OSError, subprocess.SubprocessError) as exc:
-        return "FAIL", f"cannot run {printable(program)}: {exc}"
+        return "FAIL", f"cannot run {lib.printable(program)}: {exc}"
     if proc.returncode == 0:
         return "PASS", "exit 0"
     if proc.returncode == 2:
         first = proc.stderr.splitlines()[0] if proc.stderr.splitlines() else ""
-        return "FAIL", f"exit 2: {printable(first)}"
+        return "FAIL", f"exit 2: {lib.printable(first)}"
     summary = next((line for line in proc.stdout.splitlines()
                     if line.startswith("--- claimcheck:")), "")
     detail = f"exit {proc.returncode}"
     if summary:
-        detail += f"; {printable(summary)}"
+        detail += f"; {lib.printable(summary)}"
     return "FAIL", detail
 
 
@@ -265,7 +242,7 @@ def read_tracked(path):
             continue
         candidate = Path(line)
         if candidate.is_absolute() or ".." in candidate.parts:
-            raise UsageError(f"--tracked entry is not a repository path: {printable(line)}")
+            raise UsageError(f"--tracked entry is not a repository path: {lib.printable(line)}")
         tracked.add(line)
     return tracked
 
@@ -296,7 +273,7 @@ def split_sections(body):
     preamble, sections, fence, current = [], [], None, None
     for number, line in enumerate(lines, 1):
         inside = fence is not None
-        fence = fence_step(line.strip(), fence)
+        fence = lib.fence_step(line.strip(), fence)
         if not inside and line.startswith("## "):
             current = {"name": line[3:].strip(), "lines": [line], "start": number}
             sections.append(current)
@@ -389,7 +366,7 @@ def check_related(entry, base, root, limit):
             continue
         match = RELATED_RE.match(line)
         if not match:
-            return "FAIL", f"line {number} does not match `- <id>: <why>`: {printable(line)}", False
+            return "FAIL", f"line {number} does not match `- <id>: <why>`: {lib.printable(line)}", False
         target = match.group(1)
         if target == entry["id"]:
             return "FAIL", f"line {number} links the card to itself: {target}", False
@@ -514,7 +491,7 @@ def run(args):
         checks.extend(check_stray(root, tracked))
 
     for result, check, subject, detail in checks:
-        print(f"{result}  {check}  {printable(subject)}  {printable(detail)}")
+        print(f"{result}  {check}  {lib.printable(subject)}  {lib.printable(detail)}")
 
     passed = sum(1 for result, _, _, _ in checks if result == "PASS")
     failed = len(checks) - passed
