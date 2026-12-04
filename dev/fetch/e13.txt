@@ -1,0 +1,14 @@
+# Fetch manifest for the E13 sources (dev/e13a-fact-survey.md and dev/e13b-fact-survey.md, fetch lists).
+# Human approval 2026-12-04: the nine rows of group P below (addresses proposed by the orchestrator from memory, unverified; P7 is the address the human named).
+# No row is fetched without `tools/fetch-sources e13 --group P --fetch` run in a session where the human opened the network.
+# A new fetch needs a new human approval and a new row in this file.
+# A `yes` row stores dev/cache/e13-sources/<path> with its `SOURCE-URL:` first line.
+P | 1 | https://docs.nvidia.com/deploy/xid-errors/index.html | dev/cache/e13-sources/P/nvidia-xid-errors.html | yes
+P | 2 | https://docs.nvidia.com/deploy/nvidia-smi/index.html | dev/cache/e13-sources/P/nvidia-smi.html | yes
+P | 3 | https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/index.html | dev/cache/e13-sources/P/dcgm-user-guide.html | yes
+P | 4 | https://raw.githubusercontent.com/torvalds/linux/master/Documentation/ABI/testing/sysfs-kernel-iommu_groups | dev/cache/e13-sources/P/sysfs-kernel-iommu_groups.txt | yes
+P | 5 | https://raw.githubusercontent.com/torvalds/linux/master/Documentation/driver-api/vfio.rst | dev/cache/e13-sources/P/vfio.rst | yes
+P | 6 | https://raw.githubusercontent.com/torvalds/linux/master/Documentation/driver-api/ipmi.rst | dev/cache/e13-sources/P/ipmi.rst | yes
+P | 7 | https://github.com/ipmitool/ipmitool | dev/cache/e13-sources/P/ipmitool-github-repo.html | yes
+P | 8 | https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h | dev/cache/e13-sources/P/nvme.h | yes
+P | 9 | https://raw.githubusercontent.com/linux-rdma/rdma-core/master/infiniband-diags/ibstat.c | dev/cache/e13-sources/P/ibstat.c | yes
