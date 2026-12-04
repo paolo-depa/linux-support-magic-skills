@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [cat, grep]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [fields of proc loadavg, meminfo available estimate, iowait not reliable]
 verified: unverified
 risk: read-only

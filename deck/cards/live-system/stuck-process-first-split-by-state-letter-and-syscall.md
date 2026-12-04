@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [ps]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [process stuck in D state, ps state letters, which syscall is a process stuck in]
 verified: unverified
 risk: read-only

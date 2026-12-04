@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [mpstat, pidstat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [one CPU busy others idle, which process causes iowait, high context switch rate]
 verified: unverified
 risk: read-only

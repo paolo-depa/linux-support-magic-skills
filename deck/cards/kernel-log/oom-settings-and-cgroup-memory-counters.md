@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sysctl]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [panic_on_oom 1 or 2, oom_kill_allocating_task, oom_score_adj -1000, memory.events oom_kill]
 verified: unverified
 risk: intrusive

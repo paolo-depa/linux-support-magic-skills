@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [iostat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [iostat util 100 percent but disk fine, what does await include, aqu-sz growing]
 verified: unverified
 risk: read-only

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [numactl, numastat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [numa_miss high, other_node, how many NUMA nodes]
 verified: unverified
 risk: read-only

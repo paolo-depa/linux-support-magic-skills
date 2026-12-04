@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [getent, dig]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [getent finds a name but dig does not, /etc/hosts ignored, nsswitch hosts order]
 verified: unverified
 risk: read-only

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [cat, grep]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [/proc/PID/stat parse fails on a name, /proc/PID/io permission denied, hidepid proc mount]
 verified: unverified
 risk: read-only

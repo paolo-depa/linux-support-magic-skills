@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [stress-ng]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [generate CPU load for a test, stress-ng memory test froze the host, stress-ng cannot be killed]
 verified: unverified
 risk: disruptive

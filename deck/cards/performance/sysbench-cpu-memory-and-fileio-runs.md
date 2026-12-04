@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sysbench]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [run a short sysbench cpu test, what does sysbench fileio prepare write, sysbench default threads and time]
 verified: unverified
 risk: intrusive

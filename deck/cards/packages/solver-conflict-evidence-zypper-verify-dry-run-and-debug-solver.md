@@ -7,7 +7,7 @@ families: [rhel, sles, debian]
 releases: [all]
 arch: [x86_64]
 tools: [zypper, dnf, dpkg]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [dependency conflict, zypper verify, solver test case, nothing provides]
 verified: unverified
 risk: intrusive

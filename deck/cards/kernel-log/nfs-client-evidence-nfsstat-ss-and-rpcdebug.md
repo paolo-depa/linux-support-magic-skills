@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [nfsstat, ss, rpcdebug, ps]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [nfs client hung, nfsstat retransmissions, sockets on port 2049, enable sunrpc debug]
 verified: unverified
 risk: intrusive

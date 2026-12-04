@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [bpftrace]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [histogram vfs_read latency with bpftrace, trace which files a process opens, run queue wait time one-liner]
 verified: unverified
 risk: intrusive

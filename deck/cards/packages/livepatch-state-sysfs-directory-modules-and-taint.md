@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [lsmod, ls, cat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [is a livepatch loaded, /sys/kernel/livepatch empty, Tainted K, livepatch status]
 verified: unverified
 risk: read-only

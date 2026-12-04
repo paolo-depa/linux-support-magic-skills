@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [cat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [which field of proc stat is the state, where are the context switch counts, stat field numbers]
 verified: unverified
 risk: read-only

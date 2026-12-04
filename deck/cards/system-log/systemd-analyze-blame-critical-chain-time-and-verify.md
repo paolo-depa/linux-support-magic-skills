@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [systemd-analyze]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [boot is slow, which service delayed boot, systemd-analyze blame, critical-chain timeout]
 verified: unverified
 risk: read-only
