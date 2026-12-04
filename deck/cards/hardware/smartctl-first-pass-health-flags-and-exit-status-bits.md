@@ -1,6 +1,6 @@
 ---
 id: smartctl-first-pass-health-flags-and-exit-status-bits
-title: smartctl first pass: -H, -x, --scan and exit bits
+title: "smartctl first pass: -H, -x and --scan"
 topic: hardware
 type: howto
 families: [all]
@@ -14,19 +14,17 @@ risk: read-only
 updated: 2026-12-04
 ---
 
-# smartctl first pass: -H, -x, --scan and exit bits
+# smartctl first pass: -H, -x and --scan
 
 ## Summary
-`smartctl -H` prints health status; the exit status is a bitmask: open failure and failing disk both give non-zero.
+`smartctl -H` prints the health status, `-x` prints all SMART and non-SMART information and `--scan` lists devices with type and protocol.
 
 ## Details
-- `<DEVICE>` is the device path; run with rights that open it.
+- `<DEVICE>` is the device path; run with the rights that open the device.
 - `-H` failing: already failed or failure predicted within 24 hours.
-- `-H` source per interface: ATA SMART RETURN STATUS command, SCSI ASC and ASCQ from the Informal Exceptions log page or sense data, NVMe Critical Warning byte of the SMART/Health log.
-- `-x` prints all SMART and non-SMART info; `-a` expands to a different option set per interface and is no longer recommended for ATA: it does not enable the options that need 48-bit ATA commands.
-- `--scan` lists devices with type and protocol.
-- `-n POWERMODE` (`never`, `sleep`, `standby` or `idle`) makes smartctl exit before checks when the disk is in that low-power mode, so it is not spun up; it may need `-d TYPE`, the device type. Default exit status 2 in that case.
-- exit status bits, as the page lists them for ATA: bit 0 command line did not parse, 1 open failed or low-power mode, 2 command or checksum error, 3 `DISK FAILING`, 4 prefail at or below threshold, 5 at or below threshold in the past, 6 error log has errors, 7 self-test log has errors (ATA only); some may also apply to SCSI; NVMe not checked.
+- `-H` source per interface: ATA SMART RETURN STATUS, SCSI ASC and ASCQ from the Informal Exceptions log page or sense data, NVMe Critical Warning byte.
+- `-x` prints all SMART and non-SMART information; `-a` expands to a different option set per interface and is no longer recommended for ATA: it does not enable the options that need 48-bit ATA commands.
+- `-n POWERMODE` (`never`, `sleep`, `standby`, `idle`) exits before checks in that low-power mode, avoiding a spin-up; it may need `-d TYPE`. Status is 2 unless changed.
 
 ## Commands
 
@@ -39,9 +37,10 @@ updated: 2026-12-04
 
 ## Pitfalls
 - Source: smartmontools 7.5 here; other versions, rhel and debian not checked.
-- No open rights: `Permission denied`, exit status 2 (bit 1 set), an open failure, not a disk fault.
+- No open rights: `Permission denied`, exit status 2, an open failure and not a disk fault.
 - CONFIRM WITH HUMAN: `-t TEST`, `-s on|off`, `-o on|off` and `-X` change the device (run a self-test, switch SMART, switch automatic offline test, abort a self-test); they are not read-only.
 
 ## Related
+- smartctl-exit-status-bitmask-decode: decode the exit status bits
 - d-state-storage-wait-causes-and-first-evidence: hangs
 - support-state-facts-to-record-before-escalation: record
