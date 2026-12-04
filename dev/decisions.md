@@ -276,3 +276,17 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - (g) the skill map: entries 6 and 22 were updated, section 0 and the section 2 counts are still stale.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-04; the open items are left open.
+
+32. E13 follow-up: NVMe and BMC widening.
+    - Context: after the E13 close-out (entry 31) the human allowed an online search for text sources on 2026-12-04; two were found and fetched, and the human answered the four decisions of survey `dev/e13e-fact-survey.md`.
+    - Result recorded 2026-12-04:
+      - rows R1 (libnvme `types.h`) and R2 (ipmitool `ipmi_sel.c`) of `dev/fetch/e13.txt` were approved and fetched;
+      - the NVMe card now names all six critical-warning bits and a companion card `nvme-smart-log-critical-warning-bit-and-field-texts` carries the header's texts; the BMC card links a companion card `ipmi-sel-record-fields-and-event-type-classes` with the SEL record layout; no third BMC card; the corrected claims (the sixth bit, the bit-2 name, `Pre-Init`) are in `dev/AUDIT.md`;
+      - the pass-2 review T075c came back with all four cards `fixed`; the deck holds 196 cards, 13 topics, 349 questions and 19 skills; nothing is pushed.
+    - Options and status: open for each:
+      - (a) the IPMI specification and the NVMe base specification stay unfetched (PDF); the ipmitool sensor-type tables and the smartctl bit mapping are not stored; the fetch items of the survey are NOT APPROVED;
+      - (b) the skill `hardware-memory-evidence` does not deal the two companion cards; adding them needs a skill change and a review (hand 15 to 17 cards), not decided;
+      - (c) the edited and new NVMe and BMC cards are above the 600-token validator warning (at most 700);
+      - (d) items (a) and (b) of entry 31 are partly answered here.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-04; the open items are left open.
