@@ -33,3 +33,7 @@ The topic list is fixed by ADR 0005 and extended by ADR 0007, 0009 and 0011. A n
 - One more topic, and seven more cards when the E12 cluster tasks finish. No card exists in the folder yet.
 - No existing card changes, so no per-topic recall of an existing topic changes.
 - No card id, tag, section or skill changes, so nothing is deprecated.
+
+## Note 2026-12-04
+
+tools/convert was removed (T082); where this record names it, read the mention as history. The topic list now lives in tools/_lib.py, dev/card-spec.md and README.md.

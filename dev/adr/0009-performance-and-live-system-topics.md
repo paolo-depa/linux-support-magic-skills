@@ -26,3 +26,7 @@ The topic list is fixed by ADR 0005 and extended by ADR 0007. A new topic needs 
 - The `artifacts` field has no value for live counters. The new cards use the nearest existing value, `kernel-log`, as E5 did for the hung-task and NFS cards. A new `artifacts` value would need its own ADR and is not decided here.
 - The two topics start with no eval questions of their own. The per-topic recall check applies to them only after the E10 questions are added.
 - No card id, tag, section or skill changes, so nothing is deprecated.
+
+## Note 2026-12-04
+
+tools/convert was removed (T082); where this record names it, read the mention as history. The topic list now lives in tools/_lib.py, dev/card-spec.md and README.md. The survey dev/e10-fact-survey.md named above was retired the same day; its evidence is in git history and in dev/logs/E10-S0.md.

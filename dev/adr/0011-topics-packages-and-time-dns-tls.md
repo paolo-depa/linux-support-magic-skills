@@ -32,3 +32,7 @@ The topic list is fixed by ADR 0005 and extended by ADR 0007 and 0009. A new top
 
 - Nine card files move; per-topic recall changes and is gated by the eval baseline, with the tolerance of decision 7 on `live-system`.
 - No card ID, tag, section or skill changes, so nothing is deprecated.
+
+## Note 2026-12-04
+
+tools/convert was removed (T082); where this record names it, read the mention as history. The topic list now lives in tools/_lib.py, dev/card-spec.md and README.md.

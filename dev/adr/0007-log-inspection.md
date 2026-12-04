@@ -26,3 +26,7 @@ Proposed 2026-11-30 after the human observed that most of an L3 engineer's day i
 - One more topic, one more skill, 38 more cards (26% more), and 64 points of work (31 H, 33 M, 2 human).
 - `tools/check-kmsg` adds a second verification tool next to `check-man`, with its own cache and report.
 - If the human rejects the topic, the cards go to `kernel-log` and `support-bundles` and the fixtures and tools stand unchanged.
+
+## Note 2026-12-04
+
+tools/convert was removed (T082); where this record names it, read the mention as history. The topic list now lives in tools/_lib.py, dev/card-spec.md and README.md.

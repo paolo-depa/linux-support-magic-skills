@@ -40,3 +40,7 @@ The game's own terms are not self-explaining to someone who has never played, so
 - Tools T011, T012, T013, T016, T018 and T019 had already been written against the old names. They are updated in the same change and re-run with their own tests; a tool that still expects `corpus/` or `signals` is a bug.
 - `dev/backlog/INDEX.md`, `dev/card-spec.md`, `dev/GLOSSARY.md` and `AGENTS.md` carry the new words. ADR 0004 stays as written and points here.
 - New cards and the `tools/convert` mapping use the new topic names. A topic name change after the card tasks start is an authority item, so this set is fixed now, while only six cards exist.
+
+## Note 2026-12-04
+
+tools/convert was removed (T082); where this record names it, read the mention as history. The topic list now lives in tools/_lib.py, dev/card-spec.md and README.md.
