@@ -1865,3 +1865,47 @@ Rows per lane, one table per card.
 | Rules: "Most of these commands are tagged `unverified` and several cards rest on upstream master text" | "Every command in these cards is tagged `unverified`; two cards rest on upstream master text, kernel cards on cached base tags" | all 46 command rows in the 15 dealt cards are unverified; only nvme-cli-smart-log-critical-warning-and-command-names and ipmi-bmc-in-band-access-and-sel-read-first-pass cite master |
 | description: "NVMe, SMART or BMC trouble" (overlaps storage-latency-analysis) | "NVMe or SMART health or BMC trouble" | dev/skill-map.md entries 6 and 19; storage-latency-analysis description |
 | Step 5 named no human-only step for the BMC card | "SEL clear or clock set is the human's" | ipmi-bmc-in-band-access-and-sel-read-first-pass, Pitfalls |
+
+## T075c review of the E13 third-wave hardware cards
+
+Rows per lane, one table per card.
+
+### Lane REV-NVM
+
+## nvme-cli-smart-log-critical-warning-and-command-names
+
+| Old claim | New claim | Source |
+| - | - | - |
+| the sixth critical-warning bit has no header name (true of the kernel header only) | libnvme names a sixth bit, `NVME_SMART_CRIT_PMR_RO` (bit 5, shift `NVME_SMART_CW_PMRRO_SHIFT = 5`); the kernel `nvme.h` still has bit names 0 to 4 only | dev/cache/e13-sources/R/libnvme-types.h line 3808 (enum nvme_smart_crit), line 3796 (shift 5); dev/cache/e13-sources/P/nvme.h lines 843-847 |
+| bit 2 is `NVME_SMART_CRIT_RELIABILITY` | `NVME_SMART_CRIT_RELIABILITY` is the kernel header's name; libnvme calls bit 2 `NVME_SMART_CRIT_DEGRADED` | R/libnvme-types.h line 3805; P/nvme.h line 846 |
+| Related: no link to the companion card | Related line to nvme-smart-log-critical-warning-bit-and-field-texts added | card pair, brief3 |
+
+## nvme-smart-log-critical-warning-bit-and-field-texts
+
+| Old claim | New claim | Source |
+| - | - | - |
+| bit 2: reliability degraded by media-related or internal error | reliability degraded by significant media-related errors or an internal error (the word significant restored) | R/libnvme-types.h doc of NVME_SMART_CRIT_DEGRADED, lines 3776-3778 |
+| percent_used: 100 means endurance consumed, not a failure | 100 means the estimated endurance is consumed, which may not indicate a failure (header says may not) | R/libnvme-types.h lines 3577-3582 (field doc percent_used) |
+| The nvme binary has available_spare and percentage_used (no version, no host) | The nvme 3.2 binary on one host holds them (strings of that binary only) | runner log row: strings /usr/sbin/nvme, nvme 3.2 |
+| The header states no action or threshold per value | The header text gives no advice on what to do when a bit is set (old wording was wrong: the header does mention thresholds for spare and temperature) | R/libnvme-types.h lines 3555-3590, 3760-3790 |
+
+### Lane REV-BMI
+
+## ipmi-bmc-in-band-access-and-sel-read-first-pass
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Entry times show the man-page string `Pre-Init Time-stamp` (the card text was `Pre-Init Time-stamp`) | The text `ipmitool` prints is `Pre-Init`; the man page (clock needs setting) is cited as the man page's statement | dev/cache/e13-sources/R/ipmitool-ipmi_sel.c line 1801 (`printf(" Pre-Init ");`); P/ipmitool.1.in line 2985 |
+| `Pre-Init` in entry times = SEL clock needs setting (converse of the man page, stated as fact) | man page: entry times show `Pre-Init` when the SEL clock needs setting | P/ipmitool.1.in lines 2984-2985 (man gives only the direction clock-needs-setting -> Pre-Init); code prints it for timestamp below 0x20000000 |
+| Related: no link to the record-layout card | Related line to ipmi-sel-record-fields-and-event-type-classes added | companion card of this lane (brief3) |
+
+## ipmi-sel-record-fields-and-event-type-classes
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Timestamp below 0x20000000 prints `Pre-Init` (stated without a mode, while the only command row used `-v`) | Only the default list prints `Pre-Init`; `-v` prints a date | R/ipmitool-ipmi_sel.c lines 1798-1801 (default entry) vs 2043-2050 (verbose entry prints ipmi_timestamp_date) |
+| OEM manufacturer ID 7-9 "low first" | printed byte 9 first (code reverses record bytes 9,8,7 into manf_id[0..2] and prints them in that order) | R/ipmitool-ipmi_sel.c lines 1720-1722, 1830 |
+| Event type 0x6F = `Sensor-specific` | printed word is `Sensor-specific Discrete` | R/ipmitool-ipmi_sel.c lines 235-236 |
+| `verbose labels both` (unclear) | `-v` labels the two OEM classes `(OEM timestamped)` and `(OEM non-timestamped)` | R/ipmitool-ipmi_sel.c lines 2035-2039 |
+| `<COUNT>` = newest SEL entries | `<COUNT>` = a number of newest SEL entries (man: last <count> most-recent entries) | P/ipmitool.1.in lines 3024-3025 |
+| Commands: only `-v sel list last <COUNT>` | default `sel list last <COUNT>` row added (default list is where `Pre-Init` shows), tag unverified | P/ipmitool.1.in lines 3007-3025 |
