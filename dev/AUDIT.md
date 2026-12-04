@@ -1909,3 +1909,107 @@ Rows per lane, one table per card.
 | `verbose labels both` (unclear) | `-v` labels the two OEM classes `(OEM timestamped)` and `(OEM non-timestamped)` | R/ipmitool-ipmi_sel.c lines 2035-2039 |
 | `<COUNT>` = newest SEL entries | `<COUNT>` = a number of newest SEL entries (man: last <count> most-recent entries) | P/ipmitool.1.in lines 3024-3025 |
 | Commands: only `-v sel list last <COUNT>` | default `sel list last <COUNT>` row added (default list is where `Pre-Init` shows), tag unverified | P/ipmitool.1.in lines 3007-3025 |
+
+## N1-P1 to N1-P3 pass-2 review of the 13 E4 cards
+
+Rows per lane, one table per card.
+
+### Lane P1
+
+## kernel-debug-info-dwarf-btf-options-and-what-btf-carries
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Upstream: v4.18 (rhel8 base) has no DWARF5, toolchain default or BTF | Upstream: v4.18 has no DWARF5, toolchain default or BTF (the "rhel8 base" packaging fact had no source in the review evidence and is dropped) | N1-X1 runner row B22 (kernel.org lib/Kconfig.debug at tag v4.18 and v5.14) |
+| DEBUG_INFO choice: symbols in kernel and modules, larger image | Choice "Debug information" (members select DEBUG_INFO): symbols in kernel and modules, larger image | https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/lib/Kconfig.debug?h=v7.3.6 (DEBUG_INFO is a hidden bool; the choice prompt is "Debug information") |
+
+## kernel-kallsyms-and-unwinder-choice-decide-trace-quality
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Source: an address shows with CAP_SYSLOG at kptr_restrict 0 or 1, at 0 also if perf_event_paranoid <= 1; at 2 never. | Same rule, now scoped: kallsyms_show_value() in tree 7.3.6, other trees not checked | https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/ksyms_common.c?h=v7.3.6 (tools/kgrep has no cached kernel/kallsyms.c, so no boundary is provable) |
+| KALLSYMS_ALL help: about 300KiB | KALLSYMS_ALL help: maybe 300KiB, depends on config | https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/init/Kconfig?h=v7.3.6 (help text: "depending on the kernel configuration, it may be 300KiB or something like this") |
+
+### Lane P2
+
+## kernel-flavor-suffix-and-debuginfo-package-names-per-family
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Debian package is `linux-image-<KVER>-<flavour>-dbg` (`<KVER>` is the whole release, so the flavour was doubled) | Debian package is `linux-image-<KVER>-dbg`; `<KVER>` already ends in the flavour (stays unverified; agrees with the debian row of kernel-debuginfo-package-contents-vmlinux-and-module-files) | the card's own definition of `<KVER>`; packages.debian.org meta-package page for linux-image-amd64-dbg (read, not stored, tag unverified) |
+| Debian flavor is the word after the four numbers of `uname -r` | Debian flavor is the text after the version numbers of `uname -r` and may hold a dash | packages.debian.org page for linux-image-amd64-dbg lists `linux-image-6.1-rt-amd64-dbg` and `linux-image-6.1-cloud-amd64-dbg` (read, not stored, tag unverified) |
+| Base `kernel-debuginfo` does not describe a `+debug`, `-debug` or `-rt` build | rhel: base `kernel-debuginfo` does not describe a `+debug` or `+rt` build; `kernel-debuginfo-common-<arch>` must match its version and release | the card's own rhel rows (F1, F5, F7): rhel variants are `+<variant>`; the base package name is a rhel name, not a sles one |
+| `uname -r` row read as the crashed kernel's release | note added: `uname -r` is the running kernel; for a dump take `<KVER>` from the vmcore | uname(1) on the host: prints the running kernel release (runner row F15) |
+
+## debug-kernel-flavor-is-not-the-debuginfo-package
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `kernel-debug` is the debug kernel and `kernel-debuginfo` its symbols | rhel: `kernel-debug` is the debug kernel; its symbols are `kernel-debug-debuginfo`, not `kernel-debuginfo` | the card's own Details row (rhel9: `kernel-debug` owns `kernel-debug-debuginfo`); the old line contradicted it |
+| `uname -r` row read as the crashed kernel's release | note added: `uname -r` is the running kernel; for a dump take `<KVER>` from the vmcore | uname(1) on the host (runner row P10) |
+
+## kernel-debuginfo-package-contents-vmlinux-and-module-files
+
+| Old claim | New claim | Source |
+| - | - | - |
+| rhel: `kernel-debuginfo` installs `/usr/lib/debug/lib/modules/<KVER>/vmlinux` (rhel8, 9, 10) | rhel9 only; rhel8 and rhel10 not checked | runner row K1 names rhel9 only |
+| variant packages need `kernel-debuginfo-common-<arch>` same version | same version and release | runner row K2 and the flavor card |
+| sles: `kernel-default-debuginfo` comes from `*-Debuginfo-Updates` (all sles) | sles15sp6 only | runner row K4 names sles15sp6 only |
+
+## kernel-module-identity-vermagic-modinfo-and-module-symvers
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Loader rules stated for the module loader without a scope (read from the 7.3.5 source only) | added: the loader rules are read from the 7.3.5 source; RHEL, SLES and Debian kernels not checked | `/usr/src/linux-7.3.5-1/kernel/module/version.c`, `main.c`, `scripts/mod/modpost.c` (runner rows C3, C5, C8, C10); kgrep has no cached `kernel/module` file |
+| RHEL path note only | rhel path: CentOS Stream spec, upstream of RHEL; sles and debian paths not checked | the card's own rows C15 to C17 (no stored source) |
+
+### Lane P3
+
+## userland-compiler-flags-for-debug-info-optimization-and-frame-pointers
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `-fomit-frame-pointer` drops it; `-fno-omit-frame-pointer` may omit leaf frames | `-fomit-frame-pointer` drops it where not needed, on by default from `-O1` up; `-fno-omit-frame-pointer` may still omit it in leaf functions on some targets | gcc(1) man page on this host (gcc 16.2.1): "Omit the frame pointer in functions that don't need one", "Enabled by default at -O1 and higher", "-fno-omit-frame-pointer doesn't guarantee the frame pointer is used in all functions. Several targets always omit the frame pointer in leaf functions" |
+| Summary: Debug info and frame pointers are compile-time. Defaults rule. | Summary: Debug info and frame pointers are fixed when a program is compiled. The default flags of the build system decide what a given binary has. | wording only (stand-alone summary, card-spec); no new fact |
+| `-gdwarf-<N>` variants (`<N>` undefined) | `-gdwarf-<N>` (`<N>` the DWARF version) variants | gcc(1) man page: `-gdwarf-version` |
+| CentOS Stream redhat-rpm-config (RHEL 8-10 proxy) | CentOS Stream redhat-rpm-config (a stand-in for rhel 8-10, not RHEL itself) | https://gitlab.com/redhat/centos-stream/rpms/redhat-rpm-config/-/raw/c10s/macros (also c9s, c8s): `_general_options`/`__global_compiler_flags` with `-O2 -g ... -grecord-gcc-switches`; c10s `%_include_frame_pointers %{undefined rhel} || 0%{?rhel} >= 11`; page not stored, claim stays unverified |
+| No `-g` link can still show `.debug_info` from C start files; check `DW_AT_name` | ... read the `DW_AT_producer` next to the `DW_AT_name` of `<SRC>` | N1-P3 local run on this host: `gcc -O1 -g -fno-omit-frame-pointer`, `readelf --debug-dump=info`: the CU `loop.c` shows `-g -O1 -fno-omit-frame-pointer`; start-file CUs show `-g -O2` (resolves runner row C7 DISAGREE for the runner being wrong) |
+
+## rpmbuild-debuginfo-debugsource-subpackages-and-build-id-link-macros
+
+| Old claim | New claim | Source |
+| - | - | - |
+| A `gcc %{optflags}` build made hello, -debuginfo and -debugsource (rpm 4.20.1). | The same, from a spec with `%setup` (rpm 4.20.1, this host); a spec with no `%setup` and no `%debug_package` made no debug packages there. | N1-P3 local rpmbuild runs under /tmp/opencode/N1-P3 (two specs, `-bb`, `_topdir` in scratch): with `%setup` three RPMs, without it one RPM; `rpm -qlp` and `rpm -qp --provides` of the results |
+| find-debuginfo `--strict-build-id`, `-m`, `-i`, `-n`, `--run-dwz`. | ... (script `find-debuginfo.sh` in rpm 4.14.3, `find-debuginfo` in 4.20.1). | https://raw.githubusercontent.com/rpm-software-management/rpm/rpm-4.14.3-release/macros.in (`%{_rpmconfigdir}/find-debuginfo.sh`) and scripts/find-debuginfo.sh at the same tag (flags present); local `/usr/lib/rpm/macros`: `/usr/lib/rpm/find-debuginfo`; page not stored |
+| `<NN>` two build-id hex digits; `debuginfo(build-id) = <ID>` with `<REST>` and `<ID>` undefined | `<NN>` the first two build-id hex digits, `<REST>` the others; `<ID>` the build-id | local rpm build output: `/usr/lib/debug/.build-id/ff/9dfb...debug`, `debuginfo(build-id) = ff9dfb...` equal to `readelf -n` Build ID |
+
+## debuild-dh-strip-dbgsym-packages-and-deb-build-options
+
+| Old claim | New claim | Source |
+| - | - | - |
+| CONFIRM: debuild writes the build tree and packages under the source directory. | CONFIRM: debuild runs the package's `debian/rules` and writes a build log to the parent directory (`../<package>_<version>_<arch>.build`); build only trusted sources. | https://manpages.debian.org/trixie/devscripts/debuild.1.en.html ("a build log to the file ../<package>_<version>_<arch>.build") and https://manpages.debian.org/trixie/dpkg-dev/dpkg-buildpackage.1.en.html ("calls fakeroot debian/rules"); package location not read, so not stated; pages not stored |
+| No build-id: warning `Could not find the BuildID`, file skipped. | ... and the file is skipped for the dbgsym package (debhelper source). | https://raw.githubusercontent.com/Debian/debhelper/debian/13.11.4/dh_strip: `warning("Could not find the BuildID in $file"); return if $use_build_id > 1;` (non-dbgsym extraction falls back to a path under usr/lib/debug); page not stored |
+| `DEB_BUILD_OPTIONS`: `noopt` (`-O0`), `nostrip`, `noautodbgsym`/`noddebs`; policy recommends. | `noopt` and `nostrip` are Debian policy tags; policy recommends supporting the variable. dh_strip also reads `noautodbgsym` and its alias `noddebs`. | https://www.debian.org/doc/debian-policy/ch-source.html section 4.9.1; dh_strip source at debian/13.11.4 (`get_buildoption('noautodbgsym') or get_buildoption('noddebs')`); pages not stored |
+| dbgsym: `foo-dbgsym`; `debian-debug`; `find-dbgsym-packages`. | Debian dbgsym packages are named `<NAME>-dbgsym` (`<NAME>` the package) and live in the `debian-debug` archive; `find-dbgsym-packages` from debian-goodies names those a binary needs. | https://wiki.debian.org/HowToGetABacktrace (debian-debug sources lines, debian-goodies, `find-dbgsym-packages /usr/bin/hello` giving `hello-dbgsym`); page not stored |
+| `<NN>` two build-id digits (`<REST>` undefined) | `<NN>` the first two build-id digits, `<REST>` the others | dh_strip source: `.build-id/$1/$2.debug` with `$1` two hex digits |
+| `file <DEB>` row with no stated purpose | Details line: `file <DEB>` says `Debian binary package` for a package file (file 5.48, this host) | N1-P3 local run: `file t.deb` on a hand-made `ar` archive (debian-binary, control.tar.xz, data.tar.xz) printed `Debian binary package (format 2.0)` |
+
+## perf-data-file-read-on-another-host-build-id-archive-and-symbol-sources
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Summary: a perf.data holds samples and a header with host name, os release and build-ids | ... a header with host name and os release, and build-ids | local perf source tree /usr/src/linux-7.3.6-2/tools/perf/builtin-record.c: `.buildid_mmap = true` default; when set, `rec->no_buildid = true` with comment "Disable build-ID table in the header" and the build-id bit in mmap events; the cache is still updated unless `no_buildid_cache`; man perf-record 7.3.6 `--buildid-mmap`: "now the default" |
+| `--buildid-mmap` absent at v4.18, opt-in from v5.14; ... 7.3.6 pages disagree on it. | Docs read at v4.18 to v6.12: absent at v4.18; from v5.14 it puts build-ids in mmap2 events and disables the cache; 7.3.6 doc: the default; 7.3.6 source: default on, header build-id table off, cache still updated (read, not run). | https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/tools/perf/Documentation/perf-record.txt?h=v5.14 (also v4.18, v6.12, v7.3.6): v5.14 "Record build ids in mmap2 events, disables build id cache (implies --no-buildid)"; v7.3.6 "Legacy ... now the default"; builtin-record.c as above |
+| `buildid-cache -a <FILE>` adds an unstripped copy of that build-id. | adds the file to the cache; use a copy with symbols and the same build-id. | man perf-buildid-cache (perf 7.3.6): "-a, --add= Add specified file to the cache." |
+| if report prints `[.] 0x...` -> no cached copy, no binary. | ... no cached copy and no binary of that build-id; a stripped copy may give no names either (not checked). | no local evidence for the stripped case (no perf.data, no perf record); widened to say so |
+
+## trace-cmd-dat-file-carries-event-formats-and-kallsyms-for-offline-reports
+
+| Old claim | New claim | Source |
+| - | - | - |
+| The file holds host, kernel and command lines: keep it private. | The file holds a `uname()` system string, PID-to-process-name pairs and, with PROCMAPS, mapped library paths: keep it private. | https://git.kernel.org/pub/scm/utils/trace-cmd/trace-cmd.git/plain/Documentation/trace-cmd/trace-cmd.dat.v7.5.txt?h=trace-cmd-v3.3.1 (UNAME "retrieved by the uname() system call"; SAVED COMMAND LINES "mapping a PID to a process name"; PROCMAPS "memory map of each traced filtered process"); page not stored |
+| if events show raw numbers -> a reader plugin is missing. | ... where a decoded line is expected -> a plugin handler may be missing on the reader; compare with `-N`. | https://git.kernel.org/pub/scm/utils/trace-cmd/trace-cmd.git/plain/Documentation/trace-cmd/trace-cmd-report.1.txt?h=trace-cmd-v3.3.1 (`-N` "will not load any plugins"; `-n` "ignore any registered handler (by the plugins) ... The normal event will be printed instead"); page not stored |
+| `-N` loads no plugins, so decoding depends on the reader's plugins. | plugins register handlers that print events and `-N` loads none. | same report man page |
+| `trace-cmd record -o <FILE>` | `trace-cmd record -e sched_switch -o <FILE>`; CONFIRM line adds "with no command it records until Ctrl-C" | https://git.kernel.org/pub/scm/utils/trace-cmd/trace-cmd.git/plain/Documentation/trace-cmd/trace-cmd-record.1.txt?h=trace-cmd-v3.3.1 (record sets up "the specified plugins or events", "until the user hits Ctrl-C", `-e sched_switch` example); page not stored |
+| No user-symbol section in v7; the option that resolves user addresses from PROCMAPS is not checked. | The v7 format page lists no user-symbol section; whether report uses PROCMAPS to resolve user addresses is not checked. | trace-cmd.dat.v7.5.txt at v3.3.1 (a page that lists no such section does not prove none exists) |
+| `--file-version 6` or `7` at tags 3.0 to 3.4 | `--file-version 6` or `7` at every tag 3.0 to 3.4 (record man page) | trace-cmd-record.1.txt read at v3.0, v3.0.1 to v3.0.4, v3.1 to v3.1.7, v3.2, v3.3 to v3.3.4, v3.4: "Supported versions are 6 or 7"; absent at v2.9.5 |
