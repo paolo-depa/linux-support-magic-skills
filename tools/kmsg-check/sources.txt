@@ -238,7 +238,7 @@ Filesystem has been shut down due to log error | fs/xfs/xfs_log.c | XFS log-erro
 
 # ---- TF1: E5 message families (sysrq, RCU, OOM, MCE, APEI GHES, AER, DPC) ----
 # Each match below is a verbatim quote from an E5 card or from the E5 survey
-# (dev/e5-fact-survey.md), grepped as a literal in the mapped file at every tag.
+# (the E5 survey, retired 2026-12-04, kept in git history), grepped as a literal in the mapped file at every tag.
 # The note names the tags where the file contains it; a tag without the cached
 # file is not a statement about that release. Left out on purpose, so such lines
 # stay not-checkable: the journald line "Suppressed %i messages from %s" and
