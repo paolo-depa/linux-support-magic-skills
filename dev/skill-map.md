@@ -55,9 +55,9 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 
 ### 6. `hardware-memory-evidence` (T096)
 - Trigger: Logs show OOM kills, slab or kernel memory growth, MCE, EDAC, PCIe AER, DMAR or NVMe errors.
-- Hand now: 8 cards, 5098 tokens. kernel-log: oom-kill-log-lines-global-versus-cgroup, oom-settings-and-cgroup-memory-counters, kernel-memory-growth-slab-pagetables-kernelstack, mce-and-apei-ghes-hardware-error-lines, edac-memory-ce-and-ue-lines-and-counters, pcie-aer-error-report-lines, iommu-fault-lines-intel-dmar-and-amd-vi, nvme-timeout-and-reset-lines
-- Cards still missing (task): T142 BMC and SEL, SMART and NVMe telemetry, enclosure LEDs
-- Verdict: **partly**. T096 waits for T142. 8 cards exist; start would need T096 to drop T142 from Needs. G5 point 5: the dependency stays, so T096 waits. `kernel-memory-growth-slab-pagetables-kernelstack` is now only here.
+- Hand now: 15 cards, 8875 tokens (built by T096; the ids are in `skills/hardware-memory-evidence/references.txt`).
+- Cards still missing (task): none.
+- Verdict: **built and reviewed** (T096, T076-e13). The LED card `sg-ses-ident-and-fault-led-requests-change-enclosure-state` is deliberately not dealt.
 
 ### 7. `support-archive-reading` (T097)
 - Trigger: A sos or supportconfig archive, or a saved journal or log tree, arrives and must be read.
@@ -151,9 +151,9 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 
 ### 22. `gpu-hpc-fabric` (T141)
 - Trigger: GPU, InfiniBand, RoCE, IOMMU or CXL errors on an HPC node.
-- Hand now: 2 cards, 1285 tokens. kernel-log: iommu-fault-lines-intel-dmar-and-amd-vi, pcie-aer-error-report-lines
-- Cards still missing (task): T140 Xid (paraphrased), DCGM, InfiniBand, RoCE, IOMMU, CXL
-- Verdict: **partly**. T141 waits for T140. 2 cards exist (IOMMU, PCIe AER).
+- Hand now: 10 cards, 5834 tokens (built by T141; the ids are in `skills/gpu-hpc-fabric/references.txt`).
+- Cards still missing (task): none.
+- Verdict: **built and reviewed** (T141, T076-e13).
 
 ### 23. `log-triage` (T168)
 - Trigger: The user pastes log lines or a log file: normalise, route by symptom, build a timeline.

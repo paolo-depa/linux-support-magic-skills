@@ -258,3 +258,21 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - the five kernel-log cards that overlap measure 692 to 698 tokens by the validator measure (the index figure of 636 to 646 counts the body only), so none has room for a back link;
       - the LED card, the two InfiniBand cards, the NVMe card, the back-link batch and the topic of the five held cards are decided at the next gate;
       - the review policy is unchanged: D1 to D4 of entry 29 stay open.
+
+31. E13 completion and open items.
+    - Context: the committed E13 results and the items still open after the pass-2 reviews and the skill review; recorded 2026-12-04.
+    - Result recorded 2026-12-04:
+      - 16 new cards and one trimmed card: topic `hardware` (15 cards, ADR 0013) and `kernel-log` (the Xid card); tasks T140 and T140b 8 cards, T142 and T142b 8 new cards plus the trim of the first-pass `smartctl` card, whose exit-status bits moved to `smartctl-exit-status-bitmask-decode`;
+      - the pass-2 reviews T075 and T075b came back with every one of the 17 reviewed cards `fixed` (runners 0 disagreements);
+      - two skills, `gpu-hpc-fabric` (10 cards) and `hardware-memory-evidence` (15 cards), both `fixed` in T076-e13;
+      - the Xid 62 correction is in `dev/AUDIT.md`; the deck holds 194 cards, 13 topics, 345 questions and 19 skills; nothing is pushed.
+    - Options and status: open for each:
+      - (a) the IPMI specification, the NVMe base specification and other PDF sources: `tools/fetch-sources` stores only UTF-8 text, so a text or HTML address is needed; until then the BMC and NVMe cards stay narrow;
+      - (b) fetch items still NOT APPROVED: the DCGM feature-overview and health monitor pages, the NVIDIA GPU Debug Guidelines, the dynamic page retirement and A100 memory error pages, the Xid archive and RMA pages, per-family package pages and the infiniband-diags state meaning text; the survey draft rows used group Q, which clashes with the manifest row Q1 (a new group is needed);
+      - (c) the man-check cache extension (D4 of entry 29): none of these tools is in the cache, so every new command row is `unverified`;
+      - (d) D1 to D3 of entry 29 are still open; D3 was used once (the first-pass card at 697 tokens was split);
+      - (e) lab runs on a real GPU host, a BMC, a SES enclosure and an InfiniBand host;
+      - (f) no back links were made; the five old kernel-log cards that overlap measure 692 to 698 tokens;
+      - (g) the skill map: entries 6 and 22 were updated, section 0 and the section 2 counts are still stale.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-04; the open items are left open.
