@@ -245,3 +245,16 @@ One list of the open decisions. Each entry gives context, options, a recommendat
       - `tools/fetch-sources` is run only by a human or a network-enabled orchestrator.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-03; the open items are left open.
+
+30. E13 survey gate decisions.
+    - Context: the E13 surveys (`dev/e13a-fact-survey.md`, `dev/e13b-fact-survey.md`) proposed 10 cards writable from local evidence and 5 that wait for sources; the human answered the gate questions on 2026-12-04.
+    - Options: write the cards as surveyed, or settle the open choices first; the choices are recorded below.
+    - Recommendation: none in the inputs.
+    - Status: answered 2026-12-04 with these decisions:
+      - topic `hardware` is added by ADR 0013, for the 10 cards written from local evidence; the five line-decode hardware cards stay in `kernel-log`;
+      - write the 10 cards now; NVIDIA Xid, GPU ECC, DCGM, IOMMU groups and BMC wait for a second survey;
+      - fetch rows P1 to P13 of `dev/fetch/e13.txt` are approved and landed in `dev/cache/e13-sources/P/` (P7 is the GitHub landing page of ipmitool only; P10 to P13 were added from links inside fetched pages); every other fetch item stays NOT APPROVED;
+      - the man-check cache extension (D4) stays open and is not part of this fetch;
+      - the five kernel-log cards that overlap measure 692 to 698 tokens by the validator measure (the index figure of 636 to 646 counts the body only), so none has room for a back link;
+      - the LED card, the two InfiniBand cards, the NVMe card, the back-link batch and the topic of the five held cards are decided at the next gate;
+      - the review policy is unchanged: D1 to D4 of entry 29 stay open.
