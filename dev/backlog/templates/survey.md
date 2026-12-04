@@ -7,6 +7,8 @@ Acceptance: ACCEPTANCE
 
 A survey finds out which facts a later writer can prove locally and which need a source that is not here. It writes no card and fetches nothing.
 
+If the task is the source inventory of a new epic (lane rule 10 of `dev/backlog/EXECUTION.md`), write the inventory first: a section `## Source inventory` with one table per task row (card, local evidence, what a fetch would settle, store-able or not), then the ranked fetch list and, if the prompt names a manifest file, a draft `dev/fetch/<name>.txt` with every row marked `no`, and stop for the human's fetch approval before the claims tables.
+
 Steps:
 1. Read `dev/worker-brief.md`. Show the task rows with `tools/task TASK_ID`.
 2. Per task row, plan the card split: one topic per card, each card expected to stay within 560 tokens (the writer's hard limit).
