@@ -1,0 +1,15 @@
+#! title: GPU, InfiniBand and RoCE fabric errors
+#! description: Use when a GPU, InfiniBand, RoCE, IOMMU or PCIe link reports errors on an HPC or GPU node: find the adapter, read the Xid, AER, IOMMU and fabric-port evidence in order, then name the layer. Resets, diagnostic runs and port or priority-flow changes are the human's.
+#! compatibility: Needs a shell on the node to read the kernel log and run the cards' tools, and a human yes before any GPU reset, diagnostic run or port or priority-flow change.
+#! topics: hardware, kernel-log
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+gpu-cxl-and-infiniband-adapters-find-by-pci-class-with-lspci
+pcie-aer-error-report-lines
+iommu-fault-lines-intel-dmar-and-amd-vi
+iommu-groups-and-vfio-device-isolation-evidence
+nvidia-xid-lines-paraphrased-per-code
+nvidia-gpu-ecc-and-page-retirement-nvidia-smi-evidence
+dcgm-health-checks-dcgmi-health-and-diag-levels
+infiniband-port-state-and-subnet-manager-with-ibstat-and-sminfo
+infiniband-port-counters-with-perfquery-and-ibqueryerrors
+roce-pfc-pause-and-rdma-statistics-with-dcb-ethtool-and-rdma
