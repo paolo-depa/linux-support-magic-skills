@@ -232,5 +232,6 @@ This list is a pointer; the Status line of each entry is the record.
       - (j) the tools/task token estimate (import _lib once a smoke test exists) and the naive fence toggles in _lib, skeleton, hedgelint and taskcommit stay open as later options.
       - (k) dev/skill-map.md section 0 point 7 and the verdict count line at the end of section 1 still describe the 23-skill G5 record; they are left as dated history.
       - second push: the 21 commits from 33d286a to c229f3d (last commit FU-D4) were pushed; origin/main moved from 33d286a to c229f3d.
+      - Phase 0 of the long-term plan ran (tasks L0-V to L0-O, 13 commits after ea4ff6b, details in dev/logs/L0-handoff-1.md): tools/state, tools/room, an ast one-copy guard, the tools/task import with a test, dev/digest.md, the Open now list with dev/decisions-archive.md, and a shorter EXECUTION.md Status section; the fence toggles stay because no file differs (L0-B); the shared test harness, the lane-brief budget and batched fetch rows were not built.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-04; D2 stays open; the harness (C3), the tools/task import and the naive fence toggles are later options.
