@@ -1,0 +1,20 @@
+#! title: Hardware memory evidence
+#! description: Use when logs or tools show OOM kills, memory growth, machine checks, EDAC, PCIe AER, IOMMU, NVMe or SMART health or BMC trouble: read memory, hardware, bus, storage and BMC evidence in order, separating a software cause from a hardware one; a BMC clear, a SMART test or an LED change is the human's.
+#! compatibility: Needs a shell on the host to read kernel logs and run the cards' tools, and a human yes before any BMC log clear, SMART test, SMART enable or disable, or enclosure LED change.
+#! topics: kernel-log, hardware
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+oom-kill-log-lines-global-versus-cgroup
+oom-settings-and-cgroup-memory-counters
+kernel-memory-growth-slab-pagetables-kernelstack
+mce-and-apei-ghes-hardware-error-lines
+edac-memory-ce-and-ue-lines-and-counters
+pcie-aer-error-report-lines
+iommu-fault-lines-intel-dmar-and-amd-vi
+nvme-timeout-and-reset-lines
+nvme-cli-smart-log-critical-warning-and-command-names
+smartctl-first-pass-health-flags-and-exit-status-bits
+smartctl-exit-status-bitmask-decode
+smartctl-ata-attribute-table-columns-pre-fail-and-failing-now
+smartctl-scsi-sas-health-source-and-pending-defects-log
+sg-ses-read-pages-es-ed-and-join-for-enclosure-state
+ipmi-bmc-in-band-access-and-sel-read-first-pass
