@@ -13,7 +13,9 @@ body:
     id: area
     attributes:
       label: Topic
-      options: [collection, platform, boot, kernel, memory, storage, network, hardware, cluster, tracing]
+      options: [vmcore, kernel-log, system-log, process-core, binary-analysis,
+        debug-artifacts, support-bundles, performance, live-system, packages,
+        time-dns-tls, ha-cluster, hardware]
     validations:
       required: true
   - type: textarea

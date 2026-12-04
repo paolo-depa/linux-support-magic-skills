@@ -49,6 +49,5 @@ jobs:
           done
 
 # Not run here yet: tools/check-man and tools/check-kmsg need container images and
-# the network, so they run on a schedule or by hand and their reports are committed
-# under dev/logs/. tools/build.py (skill reference generation) is rewritten in T095;
-# until then the committed skills/*/references are validated as they are.
+# the network, so they run on a schedule or by hand.
+# tools/build.py generates and checks skills/*/references, as the step above does.

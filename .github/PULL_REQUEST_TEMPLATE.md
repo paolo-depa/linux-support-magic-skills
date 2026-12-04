@@ -12,7 +12,7 @@
 - [ ] A quoted log message has a `tools/check-kmsg` report, or the reason it is not checkable
 - [ ] `python3 tools/validate.py` reports 0 errors
 - [ ] `python3 tools/export.py --check` is clean and `deck/index.jsonl` is committed
-- [ ] `python3 tools/test_validate.py` and `tools/test_kmsg.py` pass
+- [ ] all `tools/test_*.py` pass (CI runs each)
 - [ ] No customer data (dumps, cores, sosreports, real logs, hostnames, addresses)
 
 ## Needs maintainer approval (ADR required)
