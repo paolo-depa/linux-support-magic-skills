@@ -1,5 +1,5 @@
 # Fetch manifest for the E13 sources (dev/e13a-fact-survey.md and dev/e13b-fact-survey.md, fetch lists).
-# Human approval 2026-12-04: the nine rows of group P below (addresses proposed by the orchestrator from memory, unverified; P7 is the address the human named).
+# Human approval 2026-12-04: rows P1 to P9 (addresses proposed by the orchestrator from memory, unverified; P7 is the address the human named) and rows P10 to P13 (addresses taken from links in the fetched P1, P3 and P7 pages, approved the same day).
 # No row is fetched without `tools/fetch-sources e13 --group P --fetch` run in a session where the human opened the network.
 # A new fetch needs a new human approval and a new row in this file.
 # A `yes` row stores dev/cache/e13-sources/<path> with its `SOURCE-URL:` first line.
@@ -12,3 +12,7 @@ P | 6 | https://raw.githubusercontent.com/torvalds/linux/master/Documentation/dr
 P | 7 | https://github.com/ipmitool/ipmitool | dev/cache/e13-sources/P/ipmitool-github-repo.html | yes
 P | 8 | https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h | dev/cache/e13-sources/P/nvme.h | yes
 P | 9 | https://raw.githubusercontent.com/linux-rdma/rdma-core/master/infiniband-diags/ibstat.c | dev/cache/e13-sources/P/ibstat.c | yes
+P | 10 | https://docs.nvidia.com/deploy/xid-errors/latest/working-with-xid-errors.html | dev/cache/e13-sources/P/nvidia-xid-working-with.html | yes
+P | 11 | https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html | dev/cache/e13-sources/P/nvidia-xid-catalog.html | yes
+P | 12 | https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html | dev/cache/e13-sources/P/dcgm-diagnostics.html | yes
+P | 13 | https://raw.githubusercontent.com/ipmitool/ipmitool/master/doc/ipmitool.1.in | dev/cache/e13-sources/P/ipmitool.1.in | yes
