@@ -1682,3 +1682,67 @@ Rows per lane, one table per card.
 | Old claim | New claim | Source |
 | - | - | - |
 | `dispatch.md` has no closing line after the worked example (edit 3 undone) and the example's first line differs from the skeleton | The line `This example is the output of ...` follows the example; first line is `Task T000. Lane: vmcore. ...` | `dev/workflow-v4.md` section 8 (dispatch edits 3); section 5 (Output) |
+
+## T075 review of the E13 first-wave hardware cards
+
+Rows per lane, one table per card.
+
+### Lane REV-STO
+
+## smartctl-ata-attribute-table-columns-pre-fail-and-failing-now
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `WHEN_FAILED` and `TYPE`, not a high raw number, tell whether it has failed | `VALUE` against `THRESH`, shown in `WHEN_FAILED`, tells whether a row has failed | man smartctl, -A section |
+| VALUE <= THRESH -> attribute failed (no type split); `TYPE` is `Pre-fail` or `Old age` | adds: pre-failure type = failure pending, old-age type = end of life by wear; pre-failure printed `Pre-fail` | man smartctl, -A section |
+
+## smartctl-first-pass-health-flags-and-exit-status-bits
+
+| Old claim | New claim | Source |
+| - | - | - |
+| -H source: SCSI Informal Exceptions sense code | SCSI ASC and ASCQ from the Informal Exceptions log page or sense data; ATA SMART RETURN STATUS command; NVMe Critical Warning byte | man smartctl, -H |
+| `-a` is fixed per interface, misses 48-bit options | `-a` expands differently per interface; not recommended for ATA, does not enable options needing 48-bit ATA commands | man smartctl, -a |
+| `-n POWERMODE` ... exits 2 unless changed; POWERMODE and TYPE undefined | POWERMODE values never, sleep, standby, idle; TYPE = device type; default exit status 2 in that case | man smartctl, -n |
+| exit bits listed without scope | bits as listed for ATA, some may also apply to SCSI | man smartctl, EXIT STATUS |
+| `-t`, `-s`, `-o`, `-X` change the device (no confirm line) | `CONFIRM WITH HUMAN:` line with the effect of each | man smartctl, -t -s -o -X |
+
+## smartctl-scsi-sas-health-source-and-pending-defects-log
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `-x` adds `-l error` and `-l selftest` among others | `-x` is `-a` plus `-g all`, `-l background`, sasphy, defects, envrep, genstats, ssd, zdevstat | man smartctl, -a and -x |
+| smartctl prints `Elements in grown defect list` | the 7.5 binary holds the label; which option prints it not checked | strings on local smartctl (runner C3.5) |
+| defects are LBAs not read before any program touched them | possibly before any application reads them | man smartctl, -l defects |
+| (absent) | on ATA `-l defects` reads the ATA Pending Defects log | man smartctl, -l defects |
+
+## sg-ses-read-pages-es-ed-and-join-for-enclosure-state
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `ed` holds descriptor names for `--descriptor`, not slot status | `ed` holds the names `--descriptor` matches; support optional, names may be unhelpful | man sg_ses, DESCRIPTOR NAME section |
+
+### Lane REV-FG
+
+## infiniband-port-counters-with-perfquery-and-ibqueryerrors
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `-x` adds the extended counters; data counters are octets divided by 4 | `-x` shows extended counters instead of basic; data components of PortCounters, PortExtendedCounters and SL variants count octets divided by 4 | local perfquery(8) page, options and description |
+| threshold file changed by `--threshold-file` | default file is `/etc/infiniband-diags/error_thresholds`; `--threshold-file` names another | local ibqueryerrors(8) page |
+| exit 1 means a counter is beyond threshold | exit 1 also covers inconsistencies in check mode; 0 means none beyond | local ibqueryerrors(8) EXIT STATUS |
+| evidence "66.0 (2017)" | 66.0 package, page date 2017-08-21; `ibqueryerrors -R` obsolete | rpm -qf of the man file; local ibqueryerrors(8) |
+
+## roce-pfc-pause-and-rdma-statistics-with-dcb-ethtool-and-rdma
+
+| Old claim | New claim | Source |
+| - | - | - |
+| PFC and link-level pause hold RoCE traffic rather than dropping it | PFC marks priorities lossless; role of dcb, ethtool, rdma | local dcb-pfc(8) page; no local source for the RoCE statement |
+| `-S` names differ by vendor | `ethtool -S` prints NIC- and driver-specific statistics, names differ across vendors | local ethtool(8) page, -S |
+| `--get-tunable pfc-prevention-tout` stated without a version | host ethtool 7.2 page; older releases not checked | local ethtool(8) page, rpm -qf |
+
+## gpu-cxl-and-infiniband-adapters-find-by-pci-class-with-lspci
+
+| Old claim | New claim | Source |
+| - | - | - |
+| `<access denied>` means unprivileged user | part of config space is restricted to root on many systems; normal-user `-nn -k` output seen on this host | local lspci(8) page; runner host run |
+| empty `-d ::0502` means no such device here | lspci shows no such device here | reviewer wording, no new fact |
