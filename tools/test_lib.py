@@ -9,6 +9,7 @@ when it imports _lib.
 Usage: PYTHONDONTWRITEBYTECODE=1 python3 tools/test_lib.py [-v]
 """
 
+import ast
 import os
 import shutil
 import subprocess
@@ -24,7 +25,15 @@ sys.path.insert(0, str(HERE))
 import _lib as lib  # noqa: E402
 
 TOOLS = ("claimcheck", "lane-brief", "lanecheck", "ledger", "snapshot",
-         "taskcommit", "mkmanifest")
+         "task", "taskcommit", "mkmanifest")
+
+# Names that only tools/_lib.py may define; a tool may wrap or alias them.
+HELPER_NAMES = ("is_inside", "debug_name", "fence_step", "printable",
+                "cost_numbers")
+CONSTANT_NAMES = ("DEBUG_GLOBS", "COST_NUMBERS", "COST_PREFIX",
+                  "LANE_COST_PREFIX")
+DEBUG_STRINGS = ("vmcore*", "vmlinux*", "core.*", "*.debug")
+LIB_MODULES = ("lib", "_lib")
 
 
 class GlobTest(unittest.TestCase):
@@ -91,22 +100,117 @@ class CostTest(unittest.TestCase):
 
 
 class OneCopyTest(unittest.TestCase):
-    def source(self, name):
-        return (HERE / name).read_text(encoding="utf-8")
+    def modules(self):
+        """Every Python source in tools/ except _lib.py and test_*.py."""
+        for path in sorted(HERE.iterdir()):
+            if not path.is_file() or path.name == "_lib.py":
+                continue
+            if path.name.startswith("test_") and path.name.endswith(".py"):
+                continue
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                first = handle.readline()
+            if path.name.endswith(".py") or (
+                    first.startswith("#!") and "python" in first):
+                yield path
 
-    def test_T_one_copy(self):
-        for name in ("snapshot", "taskcommit", "mkmanifest"):
-            text = self.source(name)
-            with self.subTest(name=name):
-                self.assertNotIn("def is_inside", text)
-                self.assertNotIn("def debug_name", text)
-                self.assertNotIn('"vmcore*"', text)
-        for name in ("claimcheck", "lane-brief", "lanecheck"):
-            with self.subTest(name=name):
-                self.assertNotIn("def fence_step", self.source(name))
-        for name in ("claimcheck", "lanecheck"):
-            with self.subTest(name=name):
-                self.assertNotIn("def printable", self.source(name))
+    def tree(self, path):
+        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
+    def test_T_no_local_helper(self):
+        for path in self.modules():
+            tree = self.tree(path)
+            for node in tree.body:
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                if node.name not in HELPER_NAMES:
+                    continue
+                with self.subTest(tool=path.name, name=node.name):
+                    self.assertTrue(
+                        _uses_lib(node, node.name),
+                        f"{path.name}:{node.lineno} defines {node.name} "
+                        f"without calling lib.{node.name}",
+                    )
+
+    def test_T_no_local_constant(self):
+        for path in self.modules():
+            tree = self.tree(path)
+            for node in tree.body:
+                if isinstance(node, ast.Assign):
+                    targets, value = node.targets, node.value
+                elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                    targets, value = [node.target], node.value
+                else:
+                    continue
+                for target in targets:
+                    for name in _target_names(target):
+                        if name not in CONSTANT_NAMES:
+                            continue
+                        with self.subTest(tool=path.name, name=name):
+                            self.assertTrue(
+                                _uses_lib(value, name),
+                                f"{path.name}:{node.lineno} assigns {name} "
+                                f"a literal instead of lib.{name}",
+                            )
+
+    def test_T_no_debug_string(self):
+        for path in self.modules():
+            tree = self.tree(path)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Constant):
+                    continue
+                with self.subTest(tool=path.name, value=node.value):
+                    self.assertNotIn(
+                        node.value, DEBUG_STRINGS,
+                        f"{path.name}:{node.lineno} holds a debug glob",
+                    )
+
+    def test_T_task_has_no_tokens_copy(self):
+        """tools/task must call lib.tokens, never define its own."""
+        tree = self.tree(HERE / "task")
+        names = [node.name for node in tree.body
+                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        self.assertNotIn("tokens", names,
+                         "tools/task defines a local tokens(); use lib.tokens")
+
+
+def _uses_lib(node, name):
+    """True when the subtree reads lib.NAME: a wrapper, an alias or a derived
+    value such as re.compile(lib.NAME) is not a second copy."""
+    return any(isinstance(child, ast.Attribute)
+               and isinstance(child.value, ast.Name)
+               and child.value.id in LIB_MODULES
+               and child.attr == name
+               for child in ast.walk(node))
+
+
+def _target_names(target):
+    if isinstance(target, ast.Name):
+        yield target.id
+    elif isinstance(target, (ast.Tuple, ast.List)):
+        for element in target.elts:
+            yield from _target_names(element)
+
+
+class GuardShapeTest(unittest.TestCase):
+    """The predicate behind the constant and helper guards, on small sources."""
+
+    def uses(self, source, name):
+        return _uses_lib(ast.parse(source), name)
+
+    def test_T_wrapper_alias_and_derived_value_are_allowed(self):
+        self.assertTrue(self.uses("COST_PREFIX = lib.COST_PREFIX", "COST_PREFIX"))
+        self.assertTrue(self.uses(
+            "COST_NUMBERS = re.compile(lib.COST_NUMBERS)", "COST_NUMBERS"))
+        self.assertTrue(self.uses(
+            "def is_inside(b, p):\n    return lib.is_inside(b, p)", "is_inside"))
+        self.assertTrue(self.uses("COST_PREFIX = _lib.COST_PREFIX", "COST_PREFIX"))
+
+    def test_T_literal_or_other_name_is_a_copy(self):
+        self.assertFalse(self.uses("COST_PREFIX = 'cost: '", "COST_PREFIX"))
+        self.assertFalse(self.uses(
+            "LANE_COST_PREFIX = lib.COST_PREFIX", "LANE_COST_PREFIX"))
+        self.assertFalse(self.uses(
+            "def is_inside(b, p):\n    return b == p", "is_inside"))
 
 
 class NoBytecodeTest(unittest.TestCase):
