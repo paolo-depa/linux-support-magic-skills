@@ -2013,3 +2013,19 @@ Rows per lane, one table per card.
 | `trace-cmd record -o <FILE>` | `trace-cmd record -e sched_switch -o <FILE>`; CONFIRM line adds "with no command it records until Ctrl-C" | https://git.kernel.org/pub/scm/utils/trace-cmd/trace-cmd.git/plain/Documentation/trace-cmd/trace-cmd-record.1.txt?h=trace-cmd-v3.3.1 (record sets up "the specified plugins or events", "until the user hits Ctrl-C", `-e sched_switch` example); page not stored |
 | No user-symbol section in v7; the option that resolves user addresses from PROCMAPS is not checked. | The v7 format page lists no user-symbol section; whether report uses PROCMAPS to resolve user addresses is not checked. | trace-cmd.dat.v7.5.txt at v3.3.1 (a page that lists no such section does not prove none exists) |
 | `--file-version 6` or `7` at tags 3.0 to 3.4 | `--file-version 6` or `7` at every tag 3.0 to 3.4 (record man page) | trace-cmd-record.1.txt read at v3.0, v3.0.1 to v3.0.4, v3.1 to v3.1.7, v3.2, v3.3 to v3.3.4, v3.4: "Supported versions are 6 or 7"; absent at v2.9.5 |
+
+## N2-P pass-2 reviews of 14 E4 cards (detectors card, Related links); verdicts and audit
+
+Rows per lane, one table per card.
+
+### Lane P
+
+## kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost
+
+| Old claim | New claim | Source |
+| - | - | - |
+| if `INFO: lockdep is turned off.` -> the first locking bug was reported; later ones are not | lockdep turned itself off earlier: first reported locking bug (later ones are not reported) or a full table (`BUG: MAX_LOCKDEP_KEYS too low!`); other causes: not checked | /usr/src/linux-7.3.6-2/kernel/locking/lockdep.c lines 522-529, 1370-1375 (`debug_locks_off_graph_unlock`, `print_lockdep_off`), 6855-6870; lib/debug_locks.c comment lines 18-24 |
+| about 50% more for dynamic allocations | an overhead of about 50% for dynamic allocations | /usr/src/linux-7.3.6-2/lib/Kconfig.kasan lines 98-100: "adds an overhead of ~50% for dynamic allocations." |
+| This host's `/proc/config.gz` has none of the three (kernel not named) | This host (kernel 7.3.6-2-default): `/proc/config.gz` has none of the three | `uname -r` 7.3.6-2-default; runner row C23 (zgrep of /proc/config.gz) in dev/logs/N2-X.md; lane rule of E4-KDET |
+| tree 7.3.6 | 7.3.6-2 source tree on this host | runner row C24 (`ls -d /usr/src/linux-7.3.6-2`) |
+| (no statement on other releases) | Pitfall: Figures are for the 7.3.6-2 tree; other releases, backports: not checked | lane rule 5 of E4A shared rules; KD-16 not read, not stored |
