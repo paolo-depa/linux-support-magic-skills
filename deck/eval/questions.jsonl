@@ -373,3 +373,5 @@
 {"q": "perf archive buildid-dir unpack build-id cache", "expect": ["perf-data-file-read-on-another-host-build-id-archive-and-symbol-sources"], "k": 3, "topic": "performance"}
 {"q": "trace.dat from a different host prints events as raw numbers in report", "expect": ["trace-cmd-dat-file-carries-event-formats-and-kallsyms-for-offline-reports"], "k": 3, "topic": "performance"}
 {"q": "trace-cmd dump kallsyms event formats file version 7", "expect": ["trace-cmd-dat-file-carries-event-formats-and-kallsyms-for-offline-reports"], "k": 3, "topic": "performance"}
+{"q": "how much slower and how much more memory does a KASAN generic kernel use compared with a normal one", "expect": ["kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost"], "k": 3, "topic": "debug-artifacts"}
+{"q": "INFO: lockdep is turned off.", "expect": ["kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost"], "k": 3, "topic": "debug-artifacts", "class": "log"}
