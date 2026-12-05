@@ -33,7 +33,7 @@ TOOL_RE = re.compile(r"^[a-z0-9][a-z0-9._+-]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SEP_CELL_RE = re.compile(r"^-+$")
 ROW_FAMILIES = {"all", "rhel", "sles", "debian", "ubuntu"} | set(lib.RELEASES)
-TOKEN_MIN, TOKEN_WARN, TOKEN_ERROR = 120, 600, 700
+TOKEN_MIN, TOKEN_ERROR = 120, 700
 TITLE_MAX = 80
 SKILL_BODY_WARN, SKILL_BODY_ERROR = 1000, 1500
 DESC_WARN = 300
@@ -385,8 +385,6 @@ def check_card(rep, card, card_ids):
     tokens = lib.tokens(card.text)
     if tokens > TOKEN_ERROR:
         rep.error(where, f"~{tokens} tokens exceeds the hard limit {TOKEN_ERROR}")
-    elif tokens > TOKEN_WARN:
-        rep.warn(where, f"~{tokens} tokens is over the {TOKEN_WARN} budget; split the card")
     if tokens < TOKEN_MIN:
         rep.error(where, f"~{tokens} tokens is under the minimum {TOKEN_MIN}")
 

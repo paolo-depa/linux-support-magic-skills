@@ -56,7 +56,7 @@ H1 equal to the title, then these H2 sections in this order. `Summary` and `Deta
 
 ## Rules
 
-- Size: 120 to 700 tokens (about 420 to 2,450 characters), measured on the whole file including front matter, so a long `sources` list counts. Over 600 is a warning, over 700 an error. Split instead of trimming meaning.
+- Size: 120 to 700 tokens (about 420 to 2,450 characters), measured on the whole file including front matter, so a long `sources` list counts. Over 700 is an error; there is no size warning. Split instead of trimming meaning.
 - Self-contained: no "above", "below" or "as before". Define each `<PLACEHOLDER>` where first used. State the release or family wherever it matters.
 - No pipe character inside a table cell; use several rows. No ASCII art. Plain Markdown.
 - Original wording; vendor catalogs paraphrased, never copied as tables.
@@ -80,7 +80,7 @@ Log excerpts are normalised before scoring: timestamps, monotonic stamps, syslog
 ## Validator rules (T011)
 
 Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; Related id that does not exist; duplicate ids.
-Warnings: over 600 tokens; no `symptoms`; a family row repeats the command of an `all` row; a placeholder used in `Commands` before it is defined; a row tagged `man` that names a path or a session; a state-changing command with no `CONFIRM WITH HUMAN:` line above it.
+Warnings: no `symptoms`; a family row repeats the command of an `all` row; a placeholder used in `Commands` before it is defined; a row tagged `man` that names a path or a session; a state-changing command with no `CONFIRM WITH HUMAN:` line above it.
 
 ## Seeded defects for the T011 test (each must fail)
 

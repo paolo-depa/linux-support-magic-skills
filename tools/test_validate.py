@@ -65,6 +65,28 @@ class ValidatorTest(unittest.TestCase):
                     "\n## Commands", f"\n{filler}\n\n## Commands")
         self.assert_fails_with("exceeds the hard limit 700")
 
+    def pad_to_tokens(self, rel, target):
+        # Insert a filler bullet before `## Commands` so the whole file is
+        # exactly `target` tokens (characters / 3.5, rounded up).
+        path = self.root / "deck" / "cards" / rel
+        text = path.read_text(encoding="utf-8")
+        need = int(target * 3.5) - len(text) - len("\n- \n")
+        self.assertGreater(need, 0, f"fixture drift: {rel} already too long")
+        filler = "- " + ("padding " * (need // 8 + 1))[:need]
+        path.write_text(text.replace("\n## Commands", f"\n{filler}\n\n## Commands", 1),
+                        encoding="utf-8")
+
+    def test_tokens_between_600_and_700_is_quiet(self):
+        self.pad_to_tokens("vmcore/task-struct-state-field-rename.md", 650)
+        result = self.run_validator()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("task-struct-state-field-rename.md: ~", result.stdout)
+        self.assertNotIn("budget", result.stdout)
+
+    def test_tokens_over_700_still_errors(self):
+        self.pad_to_tokens("vmcore/task-struct-state-field-rename.md", 701)
+        self.assert_fails_with("~701 tokens exceeds the hard limit 700")
+
     def test_defect_pipe_inside_cell(self):
         # Seed the defect in the first Commands data row whatever tag it
         # carries, so the test does not depend on a card's tag value.

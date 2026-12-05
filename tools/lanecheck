@@ -16,7 +16,7 @@ base copy.  It never judges meaning, tags or sources.
 Size limit: the default of 560 tokens is the WRITER limit (dev/worker-brief.md,
 section 5), for the check run after a writer lane.  A reviewer's fixes add text:
 a card that was 560 or less can end at 600 to 700 after review and is still
-valid, because the validator's hard limit is 700 (it warns above 600).  After a
+valid, because the validator's hard limit is 700.  After a
 review lane, or on any card that already went through review, run with
 `--limit 700`; a `FAIL size ... limit 560` on such a card is not a defect.
 
