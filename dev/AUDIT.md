@@ -2029,3 +2029,21 @@ Rows per lane, one table per card.
 | This host's `/proc/config.gz` has none of the three (kernel not named) | This host (kernel 7.3.6-2-default): `/proc/config.gz` has none of the three | `uname -r` 7.3.6-2-default; runner row C23 (zgrep of /proc/config.gz) in dev/logs/N2-X.md; lane rule of E4-KDET |
 | tree 7.3.6 | 7.3.6-2 source tree on this host | runner row C24 (`ls -d /usr/src/linux-7.3.6-2`) |
 | (no statement on other releases) | Pitfall: Figures are for the 7.3.6-2 tree; other releases, backports: not checked | lane rule 5 of E4A shared rules; KD-16 not read, not stored |
+
+## N3-P2 pass-2 verdicts: lockdep/kmemleak card fixed, skill log-triage fixed; audit
+
+Rows per lane, one table per card.
+
+### Lane N3-P2
+
+## kernel-lockdep-and-kmemleak-report-strings-and-table-limits
+
+| Old claim | New claim | Source |
+| - | - | - |
+| Header: `inconsistent {%s} -> {%s} usage.` | Header `WARNING: inconsistent lock state`, followed by the line `inconsistent {%s} -> {%s} usage.`; `%s` is a state name filled in at run time | /usr/src/linux-7.3.6-2/kernel/locking/lockdep.c lines 4060-4066 (pr_warn calls) |
+| lockdep: its source comment says the first bug is reported and later ones are not; lockdep.c prints `INFO: lockdep is turned off.` | The comment is in lib/debug_locks.c; lockdep.c prints the INFO line when it dumps held locks while lockdep is already off | lib/debug_locks.c lines 18-24; lockdep.c lines 6865-6866 (`debug_show_all_locks`) and 6893-6894 (`debug_show_held_locks`) |
+| Lockdep reports the first locking bug of a boot | Lockdep reports the first locking bug it detects (the source comment says nothing about a boot) | lib/debug_locks.c lines 18-24 |
+| `MAX_LOCKDEP_KEYS` is currently 8191 | `MAX_LOCKDEP_KEYS` is by default currently 8191 (the document's words; build value not checked) | Documentation/locking/lockdep-design.rst line 344: "By default, MAX_LOCKDEP_KEYS is currently set to 8191" |
+| Full tables: `BUG: MAX_LOCKDEP_KEYS too low!` | Table limits (the KEYS message is printed when no free lock class is left) | lockdep.c lines 1366-1375 |
+| if the kmemleak list is long -> one early orphan may make later ones look orphaned; start at the first entry | if the kmemleak file lists several objects -> the document says allocation order and the first may cause later ones reported as orphan; read the first entry first (marked inference: the document gives no advice and no length condition) | Documentation/dev-tools/kmemleak.rst lines 37-39 |
+| Strings are the text of the 7.3.6 tree | Strings are from the 7.3.6-2 source tree on this host | /usr/src/linux-7.3.6-2 (runner N3-X2 header) |
