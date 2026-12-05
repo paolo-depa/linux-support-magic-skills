@@ -4,7 +4,7 @@
 
 ## Evidence
 
-- Use local sources only: the brief, the cards, the runner log, local man pages and help, `tools/kgrep`, stored fetched files.
+- Use these sources: the brief, the cards, the runner log, local man pages and help, `tools/kgrep`, stored fetched files, and public pages read by HTTPS GET or web search under the network rule of `dev/worker-brief.md` section 1; a fact that comes only from an unstored page is only `unverified`, with Quote `none`.
 - A fetched file proves only what that file says, on the branch or version it names, never a distro package or kernel.
 - A quote that wraps a line in a stored file is faithful once the lines are joined, and must match after joining.
 

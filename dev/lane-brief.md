@@ -36,7 +36,7 @@ Markers are HTML comments, each alone on its line, so a rendered survey shows no
 
 - `lane: shared` opens a shared block: printed for every lane.
 - `lane: NAME` opens a lane block; a comma list opens a block for each named lane. A lane may own any number of blocks, anywhere in the file. A block may not contain another marker (no nesting) and must be closed by `<!-- /lane -->` before the next open marker.
-- Text outside blocks is the survey's own prose (inputs, decisions, the fetch list); it is never printed.
+- Text outside blocks is the survey's own prose (inputs, decisions, open items); it is never printed.
 - A marker line is trimmed of outer spaces; the tokens are exact (lowercase, one space after the colon is optional). Any line that starts `<!-- lane` or `<!-- /lane` but does not parse is an error, so a typo cannot hide a block.
 - Inside a block the author writes headings at H3 or deeper, because the tool supplies the H1 and H2 lines. Write a blank line after the open marker and before the close marker.
 
@@ -148,7 +148,7 @@ The standard header, the same in task logs and surveys:
 ```
 
 - `Claim`: starts with an id such as `C3.` or `S101-4.`; without one the row is named `r<N>` (its number in the table). One claim per row; a claim that needs two quotes takes two rows.
-- `Source`: a local page, file or tool, or `none`. The tool does not read it.
+- `Source`: a local page, file or tool, a public page read under the network rule of `dev/worker-brief.md` section 1, or `none`. The tool does not read it.
 - `Provable locally?`: `yes`, `partly` or `no`. Not read.
 - `Quote`: one token (a pair of backticks around the whole cell is stripped), or `none`, or empty.
 - `Command and result`, `Tag`: for people and for the reviewer; not read. A kernel claim keeps its `tools/kgrep` command and per-tag result here and has `Quote` `none`.
