@@ -15,7 +15,9 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
 - entry 29, D4: the man-check cache extension; approved in principle, the tool list is set in a session with network access, nothing is fetched yet.
 - entry 35 (j): the tools/task import and the naive fence toggles stay later options.
-- entries holding open items inside: 26, 28, 29, 31, 32, 36, 37
+- entry 38 (b): the runner step is optional from N4, only for cards with many runnable rows that read host state.
+- entry 38 (c): the validator size warning moves from 600 to 700 tokens in N4; the edit under tools/ is approved for N4 and not made yet.
+- entries holding open items inside: 26, 28, 29, 31, 32, 36, 37, 38
 
 This list is a pointer; the Status line of each entry is the record.
 
@@ -262,3 +264,17 @@ This list is a pointer; the Status line of each entry is the record.
       - (j) the scope of run N3; answered 2026-12-05 with options A and B: D4 (the orchestrator proposes the exact tool list for the human to approve, then a session with network access reads the pages; nothing is fetched before that) and the planned skill debug-artifact-building (scope in dev/skill-set.md: kernel debug config, distro debug flavors, userland debuginfo builds, module symbols, build environment; it deals the debug-artifacts E4 cards; it needs a skill writer and a skill reviewer and no ADR); not chosen for N3: the survey of the postponed cards, the other three planned skills (kernel-oops-triage, user-core-analysis, log-triage) and the human lab runs, which stay open.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-05; (a), (b), (c), (d), (e), (g), (h), (i) and (j) answered; (f) partly answered, its lab runs, the other three planned skills and the postponed cards stay open.
+
+38. Run N3 completion and open items.
+    - Context: the human approved plan N3 on 2026-12-05 (shell answer: helpers only). The run passed the N3-V preflight at 117ee32; added the lane block E4-KDRP to `dev/e4a-fact-survey.md` (28 lines; rows KD-3, KD-4, KD-5, KD-14); wrote the card `kernel-lockdep-and-kmemleak-report-strings-and-table-limits` (558 tokens first, all rows unverified); checked it (N3-X2 12 claims: 12 AGREE, 0 DISAGREE; N3-P2 fixed with 7 fixes, 595 tokens, among them that the header is `WARNING: inconsistent lock state`); appended 2 questions (379 lines); wrote the skill log-triage (N3-SW 17 cards dealt; N3-SR fixed with 7 fixes, removed an unsupported claim and added routes: 18 cards dealt, body 995 tokens, three cards dropped for size, 5 cards in the Not dealt list); wrote `dev/lab-sheet.md` (13 cards: 4 vmcore, 6 kernel-log, 3 process-core after a fix, because the first ranking by skills count picked none from process-core) and `dev/spot-check-T068.md` (seed 68, 10 cards of 211); regenerated `deck/index.jsonl` (211 records); validate 0 errors and 185 warnings. The M model helmcode/deepseek-v4-flash ran out of its monthly allowance during N3-S with no file changed; the human set the medium tier in the plugin config to google-vertex/claude-opus-5-5@default and N3-S was re-dispatched as M (not an escalation). HEAD before the batch 117ee32; the batch commits are listed by git log; nothing pushed.
+    - Options and status: open for each:
+      - (a) a freeze of new cards; answered 2026-12-05: no freeze;
+      - (b) the runner step; answered 2026-12-05: optional from N4, only for cards with many runnable rows that read host state; N3-X2 still ran;
+      - (c) the validator size warning; answered 2026-12-05: align it from 600 to 700 tokens in N4; the edit under tools/ needs the human's approval, now given for N4;
+      - (d) a release tag and the Level C eval; answered 2026-12-05: neither yet;
+      - (e) proposal D2 (an M reviewer for link-only batches, an H spot-check), explained to the human with data (H review 438k input tokens, 2 wrong labels in 14 cards); not answered;
+      - (f) N3-1, the D4 retag, was not done because the human has not filled the cache (no new .man files in `dev/cache/man-check`);
+      - (g) the lab runs on `dev/lab-sheet.md` and the T068 spot-check on `dev/spot-check-T068.md` are the human's;
+      - (h) the row KD-4 in `dev/e4a-fact-survey.md` still names a string that is not a header (the header is `WARNING: inconsistent lock state`); the card is fixed, the survey row keeps the old claim.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-05; (a), (b), (c) and (d) answered, (b) and (c) apply from N4; (e), (f), (g) and (h) stay open.
