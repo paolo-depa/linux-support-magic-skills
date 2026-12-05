@@ -41,3 +41,96 @@ sh        *:none
 cat       *:coreutils
 # cat is in coreutils; the cards use it only on /proc paths, which are
 # not-checkable before any package is installed.
+
+uname       rhel:coreutils sles:coreutils debian:coreutils
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/uname in coreutils.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=coreutils
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/uname.
+
+zgrep       rhel:gzip sles:gzip debian:gzip
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/zgrep in gzip.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=gzip
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, gzip and zutils both list /usr/bin/zgrep; gzip is the standard provider.
+
+zcat        rhel:gzip sles:gzip debian:gzip
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/zcat in gzip.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=gzip
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, gzip and zutils both list /usr/bin/zcat; gzip is the standard provider.
+
+less        rhel:less sles:less debian:less
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/less in less.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=less
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/less.
+
+file        rhel:file sles:file debian:file
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/file in file.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=file
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/file.
+
+modinfo     rhel:kmod sles:kmod debian:kmod
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/modinfo in kmod.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=kmod
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/modinfo.
+
+modprobe    rhel:kmod sles:kmod debian:kmod
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/modprobe in kmod.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=kmod
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/modprobe.
+
+pahole      rhel:dwarves sles:dwarves debian:pahole
+# rhel: AlmaLinux 10 AppStream primary metadata, /usr/bin/pahole in dwarves.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=dwarves lists dwarves; https://packagehub.suse.com/packages/dwarves/ says the dwarves suite includes pahole.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/pahole in pahole.
+
+make        rhel:make sles:make debian:make
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/make in make.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=make
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/make in make.
+
+gcc         rhel:gcc sles:gcc debian:gcc
+# rhel: AlmaLinux 10 AppStream primary metadata, /usr/bin/gcc in gcc.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=gcc
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/gcc.
+
+rpmbuild    rhel:rpm-build sles:rpm-build debian:rpm
+# rhel: AlmaLinux 10 AppStream primary metadata, /usr/bin/rpmbuild in rpm-build.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=rpm-build
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/rpmbuild in rpm.
+
+debugedit   rhel:debugedit debian:debugedit
+# rhel: AlmaLinux 10 AppStream primary metadata, /usr/bin/debugedit in debugedit.
+# sles: not checked: https://scc.suse.com/api/package_search/packages?product_id=2609&query=debugedit returns no debugedit package, and no page read shows which SLE 15.6 package carries the binary.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/debugedit in debugedit.
+
+find-debuginfo *:none
+# not checked as a package on any family: find-debuginfo is rpm's helper script under the rpm library directory (find-debuginfo.sh in rpm 4.14.3), not a command the image's package manager installs on PATH; the D4 card names that script.
+
+dnf         rhel:dnf debian:dnf
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/dnf in dnf.
+# sles: not checked: https://scc.suse.com/api/package_search/packages?product_id=2609&query=dnf lists dnf only under Package Hub 15.6, not a SLES 15.6 module.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-all.gz, /usr/bin/dnf in dnf.
+
+debuild     debian:devscripts
+# rhel: not checked: no debuild package name on an AlmaLinux 10 page.
+# sles: not checked: https://scc.suse.com/api/package_search/packages?product_id=2609&query=debuild returns no package.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-all.gz, /usr/bin/debuild in devscripts.
+
+dh_strip    debian:debhelper
+# rhel: not checked: no dh_strip package name on an AlmaLinux 10 page.
+# sles: not checked: https://scc.suse.com/api/package_search/packages?product_id=2609&query=dh_strip returns no package.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-all.gz, /usr/bin/dh_strip in debhelper.
+
+dpkg-buildflags debian:dpkg-dev
+# rhel: not checked: no dpkg-buildflags package name on an AlmaLinux 10 page.
+# sles: not checked: https://scc.suse.com/api/package_search/packages?product_id=2609&query=dpkg-buildflags returns no package.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-all.gz, /usr/bin/dpkg-buildflags in dpkg-dev.
+
+perf        rhel:perf sles:perf debian:linux-perf
+# rhel: AlmaLinux 10 AppStream primary metadata, /usr/bin/perf in perf.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=perf
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/perf in linux-perf.
+
+trace-cmd   rhel:trace-cmd sles:trace-cmd debian:trace-cmd
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/trace-cmd in trace-cmd.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=trace-cmd
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/trace-cmd.
