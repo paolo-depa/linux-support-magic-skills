@@ -181,6 +181,34 @@ Writer rules (in addition to `AGENTS.md`, `dev/card-spec.md`, `dev/worker-brief.
 
 <!-- /lane -->
 
+<!-- lane: E4-KDRP -->
+
+### Rules specific to E4-KDRP
+
+- Write ONE card only: `kernel-lockdep-and-kmemleak-report-strings-and-table-limits`, `topic: debug-artifacts`, from rows KD-3, KD-4, KD-5, KD-14. Aim at 450 tokens, hard limit 560; the shared rules and `dev/card-spec.md` apply unchanged.
+- The card complements `kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost` and must not repeat its cost rows (KD-2, KD-6, KD-7, KD-8, KD-9, KD-11, KD-12); name that card only in `Related`.
+- The host kernel is 7.3.6-2 and has no PROVE_LOCKING and no kmemleak: say "this host", never claim anything about enterprise kernels. Write `n/a: not checked` once for the stock kernel settings of each family (row KD-15).
+- Quote every string as found in the 7.3.6 tree; older wording is `not checked`.
+- Log every cut row id and its reason under a heading `Cut rows`. If the four rows do not fit 560, write BLOCKED_TOO_COMPLEX; do not cut sourced content to fit.
+- All rows stay tagged `unverified`; no `lab` tag.
+
+### Card split (E4-KDRP)
+
+| Card id | Type | Tokens | Claims | Compared with | Scope | Related (existing ids) |
+| - | - | - | - | - | - | - |
+| `kernel-lockdep-and-kmemleak-report-strings-and-table-limits` | reference | 450 to 560 | KD-3, KD-4, KD-5, KD-14 | `kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost` (options and run-time cost; this card is the report strings), `kernel-taint-flags-decode` (taint letters, no overlap) | lockdep first-report-then-off and `INFO: lockdep is turned off.`, lockdep report headers, `MAX_LOCKDEP_*` too low and `/proc/lockdep_stats`, the kmemleak suspected-leaks line and orphan chains | `kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost`, `kernel-taint-flags-decode` |
+
+### Claims (E4-KDRP)
+
+| Claim | Source | Provable locally? | Quote | Command and result | Tag |
+| - | - | - | - | - | - |
+| KD-3. After the first reported locking bug all lock debugging is turned off for the boot, later bugs are not reported | SRC-HOST lib/debug_locks.c | yes | file: /usr/src/linux-7.3.6-2/lib/debug_locks.c :: "that would just muddy the log. So we report the first one and" | `sed -n 18,26p`; `kernel/locking/lockdep.c` prints `INFO: lockdep is turned off.` (lines 6866, 6894) | unverified |
+| KD-4. Lockdep headers: `WARNING: possible circular locking dependency detected`, `WARNING: possible recursive locking detected`, `inconsistent {%s} -> {%s} usage.` | SRC-HOST kernel/locking/lockdep.c | yes | file: /usr/src/linux-7.3.6-2/kernel/locking/lockdep.c :: "WARNING: possible circular locking dependency detected" | `grep -n -e "possible circular" -e "possible recursive" -e "inconsistent {"` of the file: 2006, 3066, 4065; older wording: not checked | unverified |
+| KD-5. Lockdep stops with `BUG: MAX_LOCKDEP_KEYS too low!` (also ENTRIES, CHAINS) when its tables are full; the document says `grep lock-classes /proc/lockdep_stats` gives in use and maximum, 8191 keys by default | SRC-HOST lockdep.c, lockdep-design.rst | yes | file: /usr/src/linux-7.3.6-2/Documentation/locking/lockdep-design.rst :: "By default, MAX_LOCKDEP_KEYS is currently set to 8191, and typical" | `grep -n "too low"` of lockdep.c: KEYS 1375, ENTRIES 1455, CHAINS 3796; 8191 is the 7.3.6 document text | unverified |
+| KD-14. kmemleak logs `%d new suspected memory leaks (see /sys/kernel/debug/kmemleak)`; one orphan object early in the list can make later ones look orphaned | SRC-HOST mm/kmemleak.c | yes | file: /usr/src/linux-7.3.6-2/mm/kmemleak.c :: "new suspected memory leaks (see /sys/kernel/debug/kmemleak)" | `grep -n "new suspected memory leaks"`: line 2125 | unverified |
+
+<!-- /lane -->
+
 ## Open items (outside the blocks)
 
 Ranked, advice only.
