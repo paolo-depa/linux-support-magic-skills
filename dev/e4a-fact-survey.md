@@ -141,6 +141,46 @@ Writer rules (in addition to `AGENTS.md`, `dev/card-spec.md`, `dev/worker-brief.
 
 <!-- /lane -->
 
+<!-- lane: E4-KDET -->
+
+### Rules specific to E4-KDET
+
+- Write ONE card only: `kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost`, from rows KD-1 to KD-16. Aim at 500 tokens, hard limit 560; the shared rules and `dev/card-spec.md` apply unchanged.
+- The E4-KDBG bullet on the host config applies: this host has no KASAN, no kmemleak and no PROVE_LOCKING (CF-4); say "this host" and name the kernel, never "enterprise kernels do not have it". The shared rule on no distro setting applies: write `n/a: not checked` for KD-15, once.
+- Never cut a cost row: KD-2, KD-6, KD-7, KD-8, KD-9, KD-11, KD-12. Write no run-time percentage for lockdep or kmemleak; a number appears only where a claim row prints one, named "Kconfig help" or "kernel documentation" (KD-8, KD-9).
+- If the card is over 560, cut in this order: the report header strings (KD-4, KD-14); the PROVE_LOCKING select list in KD-1; KD-16; KD-5; then the detail of KD-13 and KD-10, keeping the warning that writes to the kmemleak file change state and that `off` is irreversible.
+- Log every cut row id and its reason under a heading `Cut rows`. If the cost rows alone do not fit 560, write BLOCKED_TOO_COMPLEX; do not cut sourced content to fit.
+
+### Card split (E4-KDET)
+
+| Card id | Type | Tokens | Claims | Compared with | Scope | Related (existing ids) |
+| - | - | - | - | - | - | - |
+| `kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost` | reference | 500 to 560 | KD-1 to KD-16 | `ebpf-tracing-overhead-and-measure-before-use` (eBPF cost, not kernel detectors), `kernel-taint-flags-decode` (KASAN taint letter) | PROVE_LOCKING, first-report-then-off, KASAN generic on x86_64 and its cost words, kmemleak scan cost and debugfs file, report header strings | `kernel-taint-flags-decode`, `ebpf-tracing-overhead-and-measure-before-use` |
+
+### Claims (E4-KDET)
+
+| Claim | Source | Provable locally? | Quote | Command and result | Tag |
+| - | - | - | - | - | - |
+| CF-4. This host kernel: DEBUG_INFO, DWARF5, no compression, BTF, BTF for modules, KALLSYMS, KALLSYMS_ALL, UNWINDER_ORC on; KASAN, kmemleak, PROVE_LOCKING not set | CONF-HOST | yes | none | `zcat /proc/config.gz` filtered by grep for CONFIG_DEBUG_INFO, CONFIG_KALLSYMS, CONFIG_UNWINDER: DEBUG_INFO=y, DEBUG_INFO_DWARF5=y, DEBUG_INFO_COMPRESSED_NONE=y, DEBUG_INFO_BTF=y, DEBUG_INFO_BTF_MODULES=y, KALLSYMS=y, KALLSYMS_ALL=y, UNWINDER_ORC=y; `# CONFIG_DEBUG_KMEMLEAK is not set`, `# CONFIG_KASAN is not set`, `# CONFIG_PROVE_LOCKING is not set` | unverified |
+| KD-1. PROVE_LOCKING makes the kernel report a possible locking deadlock before it happens; needs DEBUG_KERNEL; selects LOCKDEP, DEBUG_SPINLOCK, DEBUG_MUTEXES, DEBUG_LOCK_ALLOC, TRACE_IRQFLAGS; default n | SRC-HOST lib/Kconfig.debug | yes | file: /usr/src/linux-7.3.6-2/lib/Kconfig.debug :: "related deadlocks before they actually occur." | `sed -n 1406,1419p` | unverified |
+| KD-2. Lockdep design note: checking every lock event naively would make the system practically unusably slow; it checks each unique lock sequence only once | SRC-HOST lockdep-design.rst | yes | file: /usr/src/linux-7.3.6-2/Documentation/locking/lockdep-design.rst :: "render the system practically unusably slow." | `sed -n 318,335p`; no percentage | unverified |
+| KD-3. After the first reported locking bug all lock debugging is turned off for the boot, later bugs are not reported | SRC-HOST lib/debug_locks.c | yes | file: /usr/src/linux-7.3.6-2/lib/debug_locks.c :: "that would just muddy the log. So we report the first one and" | `sed -n 18,26p`; `kernel/locking/lockdep.c` prints `INFO: lockdep is turned off.` (lines 6866, 6894) | unverified |
+| KD-4. Lockdep headers: `WARNING: possible circular locking dependency detected`, `WARNING: possible recursive locking detected`, `inconsistent {%s} -> {%s} usage.` | SRC-HOST kernel/locking/lockdep.c | yes | file: /usr/src/linux-7.3.6-2/kernel/locking/lockdep.c :: "WARNING: possible circular locking dependency detected" | `grep -n -e "possible circular" -e "possible recursive" -e "inconsistent {"` of the file: 2006, 3066, 4065; older wording: not checked | unverified |
+| KD-5. Lockdep stops with `BUG: MAX_LOCKDEP_KEYS too low!` (also ENTRIES, CHAINS) when its tables are full; the document says `grep lock-classes /proc/lockdep_stats` gives in use and maximum, 8191 keys by default | SRC-HOST lockdep.c, lockdep-design.rst | yes | file: /usr/src/linux-7.3.6-2/Documentation/locking/lockdep-design.rst :: "By default, MAX_LOCKDEP_KEYS is currently set to 8191, and typical" | `grep -n "too low"` of lockdep.c: KEYS 1375, ENTRIES 1455, CHAINS 3796; 8191 is the 7.3.6 document text | unverified |
+| KD-6. A percentage or time cost of lockdep or PROVE_LOCKING at run time | none | no | none | not checked: no local file gives one; write no number | unverified |
+| KD-7. Generic KASAN finds out-of-bounds and use-after-free bugs, is supported on x86_64, has significant performance and memory overheads; the other two modes are arm64 only | SRC-HOST kasan.rst | yes | file: /usr/src/linux-7.3.6-2/Documentation/dev-tools/kasan.rst :: "Generic KASAN is supported on x86_64, arm, arm64, powerpc, riscv, s390, xtensa," | `sed -n 18,22p` and `sed -n 47,48p`; line 21 `architectures, but it has significant performance and memory overheads.` | unverified |
+| KD-8. Kconfig help for generic KASAN: about 1/8th of available memory taken at start, about 50 percent more for dynamic allocations, slowdown about x3; GCC 8.3.0 or newer, or Clang | SRC-HOST lib/Kconfig.kasan | yes | file: /usr/src/linux-7.3.6-2/lib/Kconfig.kasan :: "Consumes about 1/8th of available memory at kernel start and adds an" | `sed -n 89,102p`: `overhead of ~50% for dynamic allocations.`, `The performance slowdown is ~x3.`; author's words | unverified |
+| KD-9. KASAN inline is faster than outline (about x2 for some workloads) and makes the text much larger; stack traces in reports need CONFIG_STACKTRACE | SRC-HOST lib/Kconfig.kasan, kasan.rst | yes | file: /usr/src/linux-7.3.6-2/lib/Kconfig.kasan :: "Faster than KASAN_OUTLINE (gives ~x2 boost for" | `sed -n 141,160p`; kasan.rst lines 93, 94 | unverified |
+| KD-10. KASAN reports only the first bad access by default, every one with `kasan_multi_shot`; `panic_on_warn` makes it panic; header `BUG: KASAN: %s in %pS`; a report adds taint TAINT_BAD_PAGE | SRC-HOST kasan.rst, mm/kasan/report.c | yes | file: /usr/src/linux-7.3.6-2/Documentation/dev-tools/kasan.rst :: "By default, KASAN prints a bug report only for the first invalid memory access." | `grep -n -e "BUG: KASAN" -e add_taint mm/kasan/report.c`: 247, 240; taint letter: card `kernel-taint-flags-decode` | unverified |
+| KD-11. kmemleak scans every 10 minutes by default in a kernel thread; period changeable at run time (600 default); leak list is the debugfs file `/sys/kernel/debug/kmemleak`, debugfs must be mounted | SRC-HOST kmemleak.rst | yes | file: /usr/src/linux-7.3.6-2/Documentation/dev-tools/kmemleak.rst :: "thread scans the memory every 10 minutes (by default) and prints the" | `sed -n 14,18p` and `sed -n 52,56p` | unverified |
+| KD-12. kmemleak adds overhead to memory allocations (no figure); its scan may be CPU intensive and stall user tasks at times | SRC-HOST mm/Kconfig.debug | yes | file: /usr/src/linux-7.3.6-2/mm/Kconfig.debug :: "stall user tasks at times." | line 255 `feature will introduce an overhead to memory`; no number: write none | unverified |
+| KD-13. Writes to the kmemleak file change state: `off` is irreversible, `clear` and `scan` act at once; `kmemleak=off` at boot disables it; built default off, `kmemleak=on` enables it; as uid 1000 `ls /sys/kernel/debug` is denied | SRC-HOST kmemleak.rst, RUN-HOST | yes | file: /usr/src/linux-7.3.6-2/Documentation/dev-tools/kmemleak.rst :: "disable kmemleak (irreversible)" | `grep -n "kmemleak=" kmemleak.rst`: 66, 74; `ls /sys/kernel/debug`: Permission denied | unverified |
+| KD-14. kmemleak logs `%d new suspected memory leaks (see /sys/kernel/debug/kmemleak)`; one orphan object early in the list can make later ones look orphaned | SRC-HOST mm/kmemleak.c | yes | file: /usr/src/linux-7.3.6-2/mm/kmemleak.c :: "new suspected memory leaks (see /sys/kernel/debug/kmemleak)" | `grep -n "new suspected memory leaks"`: line 2125 | unverified |
+| KD-15. Which of these options the stock RHEL, SLES, Debian, Ubuntu kernels have, and the name and content of each family's debug-flavor kernel package | none | no | none | not checked: no distro config or package list cached; this host has none of the three options (CF-4) | unverified |
+| KD-16. Per-release rows (WEB-KORG): kmemleak is in `lib/Kconfig.debug` at v4.18, v5.14, v5.15, v6.1 and in `mm/Kconfig.debug` at v6.4 (as in the host tree); PROVE_LOCKING is in `lib/Kconfig.debug` at all 7 tags; KASAN_GENERIC absent at v4.18, present at v5.14 (other tags not read) | https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/mm/Kconfig.debug?h=v6.4 | no | none | read once, not stored; the move is between v6.1 and v6.4 | unverified |
+
+<!-- /lane -->
+
 ## Open items (outside the blocks)
 
 Ranked, advice only.
