@@ -15,9 +15,9 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
 - entry 29, D4: the man-check cache extension; approved in principle, the tool list is set in a session with network access, nothing is fetched yet.
 - entry 35 (j): the tools/task import and the naive fence toggles stay later options.
-- entry 38 (b): the runner step is optional from N4, only for cards with many runnable rows that read host state.
-- entry 38 (c): the validator size warning moves from 600 to 700 tokens in N4; the edit under tools/ is approved for N4 and not made yet.
-- entries holding open items inside: 26, 28, 29, 31, 32, 36, 37, 38
+- entry 38 (b): the runner step is optional from N4, only for cards with many runnable rows that read host state; answered, in force from N4.
+- entry 38 (c): the validator size warning moves from 600 to 700 tokens in N4; done in N4 (N4-T, entry 39): the 600 warning is removed, the 700 error stays.
+- entries holding open items inside: 26, 28, 29, 31, 32, 36, 37, 38, 39
 
 This list is a pointer; the Status line of each entry is the record.
 
@@ -278,3 +278,16 @@ This list is a pointer; the Status line of each entry is the record.
       - (h) the row KD-4 in `dev/e4a-fact-survey.md` still names a string that is not a header (the header is `WARNING: inconsistent lock state`); the card is fixed, the survey row keeps the old claim.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-05; (a), (b), (c) and (d) answered, (b) and (c) apply from N4; (e), (f), (g) and (h) stay open.
+39. Run N4 completion and open items.
+    - Context: the human approved plan N4 on 2026-12-05 (option A, with N4-K); helpers only; the medium tier runs on google-vertex/claude-opus-5-5@default. The run passed the N4-V preflight (HEAD 530130b, 14 commits ahead of origin/main, state unchanged, eval identical to N3-G); the D4 cache has no new .man files, so N3-1 (retag of the 14 E4 cards) did not run. N4-T removed the 600-token size warning from `tools/validate.py` (the constant TOKEN_WARN is gone; the 700 error and the 120 minimum stay), added two tests, and updated `dev/card-spec.md` lines 59 and 83 and one docstring line of `tools/lanecheck`; validate went from 185 warnings to 2 (both the heuristic warning about a command that may change state without a CONFIRM WITH HUMAN line); the human approved the tools/ edit; `tools/room` keeps its 560, 600, 700 values. N4-K corrected survey row KD-4 in the three blocks E4-KDBG, E4-KDET and E4-KDRP of `dev/e4a-fact-survey.md` (lines 128, 168, 206; the header is `WARNING: inconsistent lock state` and the line `inconsistent {%s} -> {%s} usage.` follows it); this closes entry 38 (h). N4-G (a separate final check) was dropped; the taskcommit apply runs the checks. N4-K wrote two scratch files directly in /tmp/opencode and deleted them. HEAD before the batch 530130b; the batch commits are listed by git log.
+    - Options and status: open for each:
+      - (a) the D4 cache or tool list (N3-1); not done, waiting for the human;
+      - (b) the lab runs with `dev/lab-sheet.md`; waiting for the human;
+      - (c) the T068 spot-check with `dev/spot-check-T068.md`; waiting for the human;
+      - (d) the push of the batch; waiting for the human;
+      - (e) decision D2; not answered;
+      - (f) a release tag and the Level C eval; waiting for the human;
+      - (g) the stock-kernel settings KD-15; waiting for the human;
+      - (h) the postponed cards survey and the other planned skills; out of scope.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-05; entry 38 (c) done and (h) closed in N4; (a) to (g) stay open; (h) stays out of scope.
