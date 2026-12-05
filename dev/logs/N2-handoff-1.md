@@ -8,7 +8,8 @@
 
 ## Decisions
 - Answered by the human on 2026-12-04 and carried out: 1 one shorter card; 2 three pages; 3 the 14 relabel rows stay in history; 5 links; 6 two relabelled cards stay live. Recorded in entry 37.
-- Still open for the human: entry 36 (d) two relabelled cards on file rows of unstated origin stay live; entry 36 (f) lab runs, the man-check cache extension D4, the four planned skills and the held E10 to E13 cards; entry 36 (g) a push of the 39 plus 2 commits.
+- Answered by the human on 2026-12-05: (d) the two relabelled cards stay live (confirms decision 6); (f) D4 and the planned skill debug-artifact-building go to run N3, the rest stays open, with the correction that E10 to E13 were run and only a few postponed cards (D18, D21, SSSD content and some NFS and cluster cards) wait; (g) the human pushes the commits after the N2-R commit and the orchestrator never pushes.
+- Still open for the human: lab runs, the survey of the postponed cards and the other three planned skills (kernel-oops-triage, user-core-analysis, log-triage).
 
 ## In flight
 - None. Batch B3 adds N2-Z and N2-F.
@@ -21,4 +22,4 @@
 - One provider ECONNREFUSED stopped a helper before it wrote anything and a fresh retry worked; two prompt acceptance lines were rebuilt because they could not pass while other lanes' uncommitted files were in the tree; one helper wrote scratch files to /tmp itself and deleted them.
 
 ## Next
-Next run: N3-0 - tier H - the human has read this note, decided the new open items and, if wanted, pushed the commits.
+Next run: N3-0 - tier H - the human has pushed the commits and approved the exact D4 tool list; N3 holds the second detectors card, D4 and the skill debug-artifact-building.
