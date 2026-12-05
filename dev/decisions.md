@@ -15,10 +15,7 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
 - entry 29, D4: the man-check cache extension; approved in principle, the tool list is set in a session with network access, nothing is fetched yet.
 - entry 35 (j): the tools/task import and the naive fence toggles stay later options.
-- entry 36 (a): a fourth kernel debug card (lockdep, KASAN, kmemleak) against the T040 cap of 4 cards.
-- entry 36 (b): old-rule wording in dev/backlog/review-core.md, dev/skeleton.md line 42 and dev/lane-brief.md.
-- entry 36 (c): the 14 low-confidence relabel rows that live only in git history.
-- entries holding open items inside: 26, 28, 29, 31, 32, 36
+- entries holding open items inside: 26, 28, 29, 31, 32, 36, 37
 
 This list is a pointer; the Status line of each entry is the record.
 
@@ -248,4 +245,17 @@ This list is a pointer; the Status line of each entry is the record.
       - (f) lab runs, the man-check cache extension (D4), the four planned skills and the held E10 to E13 cards were not started;
       - (g) a push of the 27 plus 2 commits is the human's call.
     - Recommendation: none in the inputs.
-    - Status: recorded 2026-12-04; the open items are left open.
+    - Status: recorded 2026-12-04; items (a), (b), (c) and (e) are taken up in entry 37; (d), (f) and (g) stay open.
+
+37. Run N2 completion and open items.
+    - Context: the human approved plan N2 on 2026-12-05 (shell answer: helpers only). The run passed the N2-V preflight; added the lane block E4-KDET to `dev/e4a-fact-survey.md` (40 lines; rows KD-1 to KD-16 and CF-4); reworded four lines to point at the network rule in `dev/worker-brief.md` section 1; wrote the card `kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost` (554 tokens first, no Commands section so verified none); checked it (N2-X 27 claims: 24 AGREE, 0 DISAGREE, 3 SKIPPED; N2-P fixed with 4 fixes; N2-RL 12 approved, 2 fixed); added 29 Related links among the 14 E4 cards and trimmed filler in `debuild-dh-strip-dbgsym-packages-and-deb-build-options` (713 to 699 tokens); appended 2 questions (377 lines); regenerated `deck/index.jsonl` (210 records); validate 0 errors and 185 warnings. Batch N2-A is 10 commits (f116945 to abec710); HEAD abec710; 39 commits ahead of origin/main; nothing pushed; batch B3 adds N2-Z and N2-F.
+    - Options and status: the six decisions taken by the human on 2026-12-04 were carried out in N2; open for each:
+      - (a) the fourth kernel debug card (lockdep, KASAN and kmemleak detectors and their run-time cost) was dropped by the N1 writer at 766 tokens against the 560 limit; answered 2026-12-04 as one shorter card, carried out 2026-12-05 as the single card above with all seven cost rows kept;
+      - (b) old-rule wording in `dev/backlog/review-core.md` (the Evidence line says local sources only), `dev/skeleton.md` line 42 and `dev/lane-brief.md`; answered 2026-12-04, carried out 2026-12-05: four lines now point at the network rule;
+      - (c) the 14 low-confidence relabel rows are only in git history; answered 2026-12-04: they stay in history;
+      - (d) two relabelled cards rest on file rows of unstated origin (openssl x509 -in a PEM file; systemd-analyze verify a unit file), counted as live; open for the human;
+      - (e) the 13 new cards linked only to existing ids; answered 2026-12-04, carried out 2026-12-05: 29 Related links were added among the 14 E4 cards;
+      - (f) lab runs, the man-check cache extension (D4), the four planned skills and the held E10 to E13 cards were not started; open for the human;
+      - (g) a push of the 39 plus 2 commits is the human's call; open for the human.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-05; (a), (b), (c) and (e) answered; (d), (f) and (g) stay open.
