@@ -40,3 +40,5 @@ A flavor is a kernel build variant named in the package. RHEL adds `+<variant>`,
 ## Related
 - debuginfo-package-per-family: base packages
 - symbols-must-match-the-dump: release match
+- debug-kernel-flavor-is-not-the-debuginfo-package: debug kernel vs symbols
+- kernel-debuginfo-package-contents-vmlinux-and-module-files: what the package installs

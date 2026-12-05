@@ -41,3 +41,5 @@ CONFIRM WITH HUMAN: `perf archive` and `buildid-cache -a` write files with host 
 ## Related
 - build-id-links-binary-core-and-debug-file: the concept
 - perf-c2c-record-and-report-shared-cache-lines: c2c sampling
+- trace-cmd-dat-file-carries-event-formats-and-kallsyms-for-offline-reports: offline file from another host
+- kernel-kallsyms-and-unwinder-choice-decide-trace-quality: --kallsyms names

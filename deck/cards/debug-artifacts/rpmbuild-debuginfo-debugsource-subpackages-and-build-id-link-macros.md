@@ -48,3 +48,6 @@ CONFIRM WITH HUMAN: rpmbuild writes under `<TOPDIR>` and may run package scripts
 - debuginfo-package-per-family: install
 - build-id-links-binary-core-and-debug-file: concept
 - dwarf-sections-and-split-debug-files: split
+- debuild-dh-strip-dbgsym-packages-and-deb-build-options: the Debian builder
+- userland-compiler-flags-for-debug-info-optimization-and-frame-pointers: optflags
+- kernel-debuginfo-package-contents-vmlinux-and-module-files: what the package installs

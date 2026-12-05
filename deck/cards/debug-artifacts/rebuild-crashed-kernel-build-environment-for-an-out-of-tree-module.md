@@ -42,3 +42,5 @@ CONFIRM WITH HUMAN: make runs the module's Makefile with your rights.
 ## Related
 - symbols-must-match-the-dump: vmlinux
 - debuginfo-package-per-family: debuginfo
+- kernel-module-identity-vermagic-modinfo-and-module-symvers: srcversion and symvers
+- kernel-flavor-suffix-and-debuginfo-package-names-per-family: release and flavor

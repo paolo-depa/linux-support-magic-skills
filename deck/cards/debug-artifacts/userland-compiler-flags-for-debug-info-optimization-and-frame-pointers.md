@@ -47,3 +47,5 @@ CONFIRM WITH HUMAN: the gcc row writes `<BIN>`; run it in a scratch directory.
 - dwarf-sections-and-split-debug-files: split
 - build-id-links-binary-core-and-debug-file: build-id
 - stripped-binary-crash-without-symbols: frames
+- rpmbuild-debuginfo-debugsource-subpackages-and-build-id-link-macros: optflags
+- debuild-dh-strip-dbgsym-packages-and-deb-build-options: dpkg-buildflags

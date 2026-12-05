@@ -43,3 +43,5 @@ A debug kernel is a separate build with debugging options; a debuginfo or dbg pa
 - debuginfo-package-per-family: base packages
 - symbols-must-match-the-dump: release match
 - read-kernel-release-from-vmcore: read the release
+- kernel-flavor-suffix-and-debuginfo-package-names-per-family: flavor and package names
+- kernel-debuginfo-package-contents-vmlinux-and-module-files: what the debuginfo holds

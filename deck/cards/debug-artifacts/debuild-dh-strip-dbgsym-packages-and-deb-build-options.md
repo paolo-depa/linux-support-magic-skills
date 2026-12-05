@@ -24,11 +24,11 @@ debuild builds a package; dh_strip splits debug data into `-dbgsym`.
 - `debuild -us -uc -b`: unsigned binary build (`-b` from dpkg-buildpackage).
 - debuild keeps TERM, HOME, LOGNAME, locale, DEB_* and FLAGS; resets PATH.
 - dh_strip makes `-dbgsym`; `nostrip` stops both; `noautodbgsym` stops only dbgsym, keeps links.
-- dbgsym: `usr/lib/debug/.build-id/<NN>/<REST>.debug` via `objcopy --only-keep-debug`; `<NN>` the first two build-id digits, `<REST>` the others.
+- dbgsym: `usr/lib/debug/.build-id/<NN>/<REST>.debug` via `objcopy --only-keep-debug`; `<NN>` first two build-id digits, `<REST>` rest.
 - No build-id: warning `Could not find the BuildID`, and the file is skipped for the dbgsym package (debhelper source).
-- `DEB_BUILD_OPTIONS`: `noopt` (`-O0`) and `nostrip` are Debian policy tags; policy recommends supporting the variable. dh_strip also reads `noautodbgsym` and its alias `noddebs`.
+- `DEB_BUILD_OPTIONS`: `noopt` (`-O0`) and `nostrip` are Debian policy tags; policy recommends it. dh_strip reads `noautodbgsym`, alias `noddebs`.
 - `dpkg -c <DEB>` lists contents; `file <DEB>` says `Debian binary package` for a package file (file 5.48, this host); `dpkg-buildflags --get CFLAGS`.
-- Debian dbgsym packages are named `<NAME>-dbgsym` (`<NAME>` the package) and live in the `debian-debug` archive; `find-dbgsym-packages` from debian-goodies names those a binary needs.
+- dbgsym packages are named `<NAME>-dbgsym` (`<NAME>` the package) and live in the `debian-debug` archive; `find-dbgsym-packages` from debian-goodies names those a binary needs.
 
 CONFIRM WITH HUMAN: debuild runs the package's `debian/rules` and writes a build log to the parent directory (`../<package>_<version>_<arch>.build`); build only trusted sources.
 
@@ -51,3 +51,4 @@ CONFIRM WITH HUMAN: debuild runs the package's `debian/rules` and writes a build
 - debuginfo-package-per-family: install side
 - build-id-links-binary-core-and-debug-file: build-id
 - dwarf-sections-and-split-debug-files: split
+- rpmbuild-debuginfo-debugsource-subpackages-and-build-id-link-macros: the RPM builder

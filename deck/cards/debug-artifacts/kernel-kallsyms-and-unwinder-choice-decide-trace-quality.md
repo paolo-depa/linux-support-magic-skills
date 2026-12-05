@@ -43,3 +43,6 @@ KALLSYMS names symbols in traces; the x86 unwinder decides how a trace is built.
 ## Related
 - oops-address-to-source-line: address to line
 - sysrq-dump-blocked-tasks-and-cpu-backtraces: traces
+- kernel-config-debug-options-read-from-running-kernel-or-vmcore: the KALLSYMS options
+- kernel-debug-info-dwarf-btf-options-and-what-btf-carries: ORC tables in a module
+- kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost: lockdep and kmemleak costs

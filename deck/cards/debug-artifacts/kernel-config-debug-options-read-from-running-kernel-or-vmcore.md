@@ -45,3 +45,6 @@ A kernel built with IKCONFIG keeps its build configuration inside. Read it live,
 - symbols-must-match-the-dump: symbols, not config
 - debuginfo-package-per-family: packages, not config
 - crash-bootstrap-and-symbol-check: crash start
+- kernel-debug-info-dwarf-btf-options-and-what-btf-carries: DEBUG_INFO and BTF options
+- kernel-kallsyms-and-unwinder-choice-decide-trace-quality: KALLSYMS and unwinder options
+- kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost: KASAN, kmemleak, lockdep options

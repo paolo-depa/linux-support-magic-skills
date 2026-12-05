@@ -44,3 +44,5 @@ CONFIRM WITH HUMAN: `record` starts tracing and writes a file; with no command i
 ## Related
 - blktrace-blkparse-btt-queue-versus-device-latency: another tracer
 - bpftrace-privileges-list-probes-and-dry-run: live probes
+- perf-data-file-read-on-another-host-build-id-archive-and-symbol-sources: offline file from another host
+- kernel-kallsyms-and-unwinder-choice-decide-trace-quality: the stored kallsyms

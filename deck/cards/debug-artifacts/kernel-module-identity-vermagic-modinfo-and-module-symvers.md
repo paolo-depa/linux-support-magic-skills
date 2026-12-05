@@ -47,3 +47,4 @@ A module build is identified by its `.modinfo` fields (`vermagic`, `srcversion`)
 - symbols-must-match-the-dump: vmlinux match
 - build-id-links-binary-core-and-debug-file: build-id of binaries
 - kernel-taint-flags-decode: taint
+- rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module: building the module

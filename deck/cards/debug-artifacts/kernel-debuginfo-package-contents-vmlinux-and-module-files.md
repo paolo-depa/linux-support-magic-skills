@@ -41,3 +41,5 @@ A kernel debuginfo package installs a vmlinux with DWARF, and per family module 
 - symbols-must-match-the-dump: vmlinux matching
 - debuginfo-package-per-family: packages
 - dwarf-sections-and-split-debug-files: split debug
+- kernel-flavor-suffix-and-debuginfo-package-names-per-family: package names
+- debug-kernel-flavor-is-not-the-debuginfo-package: debug kernel vs symbols

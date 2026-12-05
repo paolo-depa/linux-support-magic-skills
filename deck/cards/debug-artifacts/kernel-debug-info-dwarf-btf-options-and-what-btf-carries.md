@@ -43,3 +43,5 @@ Kconfig sets whether a kernel carries debug info, its DWARF version and BTF. Num
 ## Related
 - dwarf-sections-and-split-debug-files: user space
 - debuginfo-package-per-family: packages
+- kernel-config-debug-options-read-from-running-kernel-or-vmcore: where the options are read
+- kernel-kallsyms-and-unwinder-choice-decide-trace-quality: ORC tables in a module
