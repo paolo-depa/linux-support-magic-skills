@@ -1,0 +1,23 @@
+#! title: Log triage
+#! description: Use when pasted log lines or a log file arrive and the cause is unknown: normalise the lines, fix the clock and boot, judge noise against faults, route kernel and service symptoms to the right card or skill, and build a timeline.
+#! compatibility: Needs a shell on the analysis host, or the pasted lines alone.
+#! topics: system-log, kernel-log
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+log-sources-journald-and-rsyslog
+log-journalctl-filter-flags
+log-rotated-and-compressed-text-logs
+log-text-file-filtering-grep-awk
+log-boot-ids-and-merging-timelines
+log-clock-jumps-and-time-source
+log-gaps-from-rate-limits-and-ring-wrap
+log-counting-and-deduplicating-messages
+log-line-triage-by-context
+log-alarming-wording-but-informational
+log-routine-looking-lines-that-are-faults
+log-lines-over-reading-pitfalls
+kernel-bug-at-line-and-report-fields
+kernel-taint-flags-decode
+oops-address-to-source-line
+segfault-line-fields-and-visibility
+x86-page-fault-error-code-decode
+log-first-error-versus-cascade
