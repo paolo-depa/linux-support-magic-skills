@@ -850,7 +850,8 @@ def backstop_hits(command):
 
 def classify(step, card, command=None):
     """None when the step may run, else (class, reason). `command` is the
-    text checked by the lexical backstop (default the step's command)."""
+    rendered command (card text with placeholders filled) checked by the
+    lexical backstop; the default is the step's command."""
     kind = step.get("kind")
     if kind not in KINDS:
         return ("refused", f"kind {kind!r} is not container or vm")
@@ -880,17 +881,22 @@ def preflight(scenario_path, cards_dir=None):
     """Load, match and classify every row and claim before any run.
 
     Returns [(step, card row or None)]. The first refusal raises LabError(1)
-    with its class; nothing runs."""
+    with its class; nothing runs. The lexical backstop sees the rendered
+    command (placeholders filled), the text the tool executes."""
     scenario = load_scenario(scenario_path)
     card = scenario_card(scenario, cards_dir)
     plan = list(match_rows(scenario, card))
     plan += [(claim, None) for claim in scenario["claims"]]
     for index, (step, card_row) in enumerate(plan, 1):
-        command = card_row["command"] if card_row else step["command"]
+        label = f"row {card_row['number']}" if card_row else f"claim {index}"
+        source = card_row if card_row else {"command": step["command"]}
+        try:
+            command = render_command(source, step["placeholders"])
+        except LabError as exc:
+            raise LabError(exc.code, f"{card.id} {label}: {exc.message}", exc.cls)
         verdict = classify(step, card, command)
         if verdict:
             cls, reason = verdict
-            label = f"row {card_row['number']}" if card_row else f"claim {index}"
             raise LabError(1, f"{card.id} {label}: {reason}", cls)
     return scenario, card, plan
 
@@ -5189,13 +5195,13 @@ def _plan(scenario, card):
                  for name in step["targets"]]
         pairs += group
         source = card_row if card_row else {"command": step["command"]}
-        verdict = classify(step, card, source["command"])
-        command, problem = None, None
-        if verdict is None:
-            try:
-                command = render_command(source, step["placeholders"])
-            except LabError as exc:
-                problem = (exc.cls or "scenario bug", exc.message)
+        command, problem, verdict = None, None, None
+        try:
+            command = render_command(source, step["placeholders"])
+        except LabError as exc:
+            problem = (exc.cls or "scenario bug", exc.message)
+        else:
+            verdict = classify(step, card, command)
         for pair in group:
             if verdict:
                 pair.fail(*verdict)

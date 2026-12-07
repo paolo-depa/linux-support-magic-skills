@@ -19,6 +19,8 @@ Design for `tools/lab`, the lab tool of ADR 0014 (`adr/0014-lab-runs-and-lab-tag
 | `container` and the command hits the lexical backstop | words implying state or kernel: `/proc`, `/sys`, `sysctl`, `dmesg`, `journalctl -k`, `systemctl`, `mount`, `ulimit`, `uname`, `lsmod`, `kill`, `rm`, `>`, `tee` (a constant in the tool) |
 | `changes_state = true` on a card with `risk: read-only` | scenario and card disagree (class `card disagreement`) |
 
+The backstop is evaluated on the rendered command, the card text with each `<NAME>` filled from the row's `placeholders`, which is the text the tool executes (section 5, Execution). A raw `<NAME>` token would always hit the `>` entry, and a placeholder value that renders a backstop word is refused like any other.
+
 Containers: `podman run --rm --network=none --read-only --cap-drop=all` with pids and memory limits. The code has exactly two executors, `podman run` and an ssh call into a lab VM; a test checks every recorded argv (section 11).
 
 ## 2. Verbs

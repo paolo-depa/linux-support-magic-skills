@@ -504,7 +504,7 @@ class ClassifierTest(LabCase):
         _scenario, card, plan = lab.preflight(self.scenario(), self.cards)
         self.assertEqual(plan[0][1]["number"], 1)
 
-    def test_backstop_uses_card_text(self):
+    def test_backstop_refuses_card_text_without_placeholders(self):
         self.card()
         text = SCENARIO.format(card="test-card", command="cat /proc/sys/kernel/core_pattern",
                                target="alma9", kind="container", changes="false",
@@ -512,6 +512,54 @@ class ClassifierTest(LabCase):
         text = text.replace('family = "all"\ncommand', 'family = "rhel9"\ncommand')
         err = self.code(lab.preflight, self.scenario(text=text), self.cards)
         self.assertEqual(err.cls, "refused")
+
+    def test_placeholder_row_not_refused_by_closing_bracket(self):
+        # LB3-2x: <FILE> ends in >, so the raw card text hits the backstop;
+        # the rendered command (dpkg -S /bin/sh) does not, and preflight and
+        # _plan both accept the row.
+        self.card()
+        text = SCENARIO.format(card="test-card", command="dpkg -S <FILE>",
+                               target="deb13", kind="container", changes="false",
+                               kernel="false", extra='placeholders = {FILE = "/bin/sh"}',
+                               checks=REGEX_CHECK)
+        text = text.replace('family = "all"\ncommand', 'family = "debian"\ncommand')
+        path = self.scenario(text=text)
+        _scenario, _card, plan = lab.preflight(path, self.cards)
+        self.assertEqual(plan[0][1]["number"], 2)
+        scenario = lab.load_scenario(path)
+        card = lab.scenario_card(scenario, self.cards)
+        pairs = lab._plan(scenario, card)
+        self.assertIsNone(pairs[0].outcome)
+        self.assertEqual(pairs[0].command, "dpkg -S /bin/sh")
+
+    def test_rendered_value_that_hits_the_backstop_is_refused(self):
+        # LB3-2x: values are checked too; FILE = "rm" renders to
+        # `dpkg -S rm`, which the backstop must still refuse.
+        self.card()
+        text = SCENARIO.format(card="test-card", command="dpkg -S <FILE>",
+                               target="deb13", kind="container", changes="false",
+                               kernel="false", extra='placeholders = {FILE = "rm"}',
+                               checks=REGEX_CHECK)
+        text = text.replace('family = "all"\ncommand', 'family = "debian"\ncommand')
+        err = self.code(lab.preflight, self.scenario(text=text), self.cards)
+        self.assertEqual((err.code, err.cls), (1, "refused"))
+        self.assertIn("lexical backstop", err.message)
+        self.assertIn("rm", err.message)
+
+    def test_claim_placeholder_without_value_fails_preflight(self):
+        # LB3-2x: preflight renders, so a claim command with an unfilled
+        # placeholder is a scenario bug before anything runs (previously the
+        # runtime plan caught it).
+        self.card()
+        text = ("schema = 1\ncard = \"test-card\"\n"
+                "[[target]]\nname = \"deb13\"\nfamily = \"debian\"\nrelease = \"debian13\"\n"
+                "image = \"debian13-genericcloud\"\n"
+                "[[claim]]\nstatement = \"x\"\ncommand = \"cat <F>\"\n"
+                "targets = [\"deb13\"]\nkind = \"container\"\nchanges_state = false\n"
+                "kernel_dependent = false\n")
+        err = self.code(lab.preflight, self.scenario(text=text), self.cards)
+        self.assertEqual((err.code, err.cls), (1, "scenario bug"))
+        self.assertIn("placeholder", err.message)
 
 
 class ResultTest(LabCase):
