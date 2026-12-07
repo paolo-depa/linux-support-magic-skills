@@ -34,6 +34,7 @@ Exit codes: 0 done; 1 refusal or failed check; 2 usage or input error;
 import argparse
 import contextlib
 import datetime
+import errno
 import hashlib
 import json
 import os
@@ -66,6 +67,11 @@ CONFIRM = "CONFIRM WITH HUMAN:"
 RESULT_MAX_BYTES = 16 * 1024
 EXCERPT_MAX_BYTES = 512
 STEP_READ_MAX_BYTES = 64 * 1024
+TOOL_READ_MAX_BYTES = 1024 * 1024       # kept of a tool-internal call (qemu-img info, podman)
+RUN_CEILING_BYTES = 64 * 1024 * 1024    # read in all per call; more kills the process group
+RUN_CHUNK_BYTES = 64 * 1024             # one read from a pipe
+KILL_WAIT_S = 10                        # wait for a killed child to be reaped
+OUTPUT_CAP_REASON = "output cap"        # a step killed at the read ceiling
 TIMEOUT_DEFAULT_S = 60
 TIMEOUT_MAX_S = 600
 SECRET_RE = re.compile(r"(?i)(password|token|secret|key)=\S+")
@@ -101,6 +107,7 @@ RESULT_KEYS = (
     "snapshot", "steps", "checks", "guard", "outcome", "class", "tag_eligible",
     "previous_tag",
 )
+RESULT_OPTIONAL_KEYS = ("firmware",)    # absent in results written before LB1b-8
 CLASSES = ("scenario bug", "card disagreement", "environment", "refused")
 STEP_KEYS = ("index", "phase", "exit_code", "duration_s", "stdout_bytes",
              "stdout_sha256", "excerpt", "truncated")
@@ -114,12 +121,163 @@ HEX64_RE = re.compile(r"^[0-9a-f]{64}\Z")
 # --- Seams (dev/lab.md section 11). Tests replace them; in this slice only
 # `fetch` calls RUN (podman pull and image inspect) and OPEN_URL.
 
-def _run(argv, timeout=None, input=None):
+class RunResult:
+    """What the real `_run` returns: returncode, stdout and stderr (bytes,
+    each at most `max_bytes`), `stdout_truncated` / `stderr_truncated` (more
+    was read and dropped), `read_bytes` (all bytes read, kept or dropped)
+    and `killed` (None, or OUTPUT_CAP_REASON when the child's process group
+    was killed at the read ceiling). A stub of RUN may return any object
+    with the first three; callers read the others with getattr."""
+
+    def __init__(self, args, returncode, stdout, stderr, stdout_truncated=False,
+                 stderr_truncated=False, killed=None, read_bytes=0):
+        self.args, self.returncode = args, returncode
+        self.stdout, self.stderr = stdout, stderr
+        self.stdout_truncated, self.stderr_truncated = stdout_truncated, stderr_truncated
+        self.killed, self.read_bytes = killed, read_bytes
+
+    @property
+    def truncated(self):
+        return self.stdout_truncated or self.stderr_truncated
+
+
+def _kill_group(process):
+    """SIGKILL to the whole process group of `process` (started in its own
+    session, so its group id is its pid); never to a pid under 2."""
+    pid = getattr(process, "pid", None)
+    if not isinstance(pid, int) or pid < 2:
+        return
+    try:
+        KILLPG(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except OSError:
+        try:
+            process.kill()
+        except OSError:
+            pass
+
+
+def _reap(process):
     import subprocess
-    # No terminal for the child: an unattended run must never wait on a prompt.
-    return subprocess.run(argv, input=input, capture_output=True, timeout=timeout,
-                          check=False,
-                          stdin=subprocess.DEVNULL if input is None else None)
+    try:
+        return process.wait(timeout=KILL_WAIT_S)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+
+
+def _feed(selector, key, pending):
+    """One non-blocking write of the stdin bytes; the rest, or None when
+    done (or when the child closed its stdin)."""
+    try:
+        sent = os.write(key.fd, pending[:RUN_CHUNK_BYTES])
+    except BlockingIOError:
+        return pending
+    except OSError:
+        sent = len(pending)
+    pending = pending[sent:]
+    if len(pending) == 0:
+        selector.unregister(key.fileobj)
+        try:
+            key.fileobj.close()
+        except OSError:
+            pass
+        return None
+    return pending
+
+
+def _run(argv, timeout=None, input=None, env=None, max_bytes=STEP_READ_MAX_BYTES,
+         ceiling=RUN_CEILING_BYTES):
+    """Run `argv` (no shell, own session, no terminal) and return a RunResult.
+    stdout and stderr are read in chunks of at most 64 KiB; each stream keeps
+    its first `max_bytes` and the rest is counted and dropped. Past `ceiling`
+    bytes read in all, or at `timeout` seconds of wall-clock time since the
+    start, the child's whole process group gets SIGKILL: at the ceiling the
+    result has killed = OUTPUT_CAP_REASON and the partial output, at the
+    timeout subprocess.TimeoutExpired is raised, carrying the partial output.
+    `input` (bytes) is written without blocking, inside the same deadline.
+    The read loop wakes at least every INTERRUPT_POLL_S seconds to reach the
+    safe point check_interrupt: after a stop signal the group is killed and
+    Interrupted propagates.
+    env None: the child inherits os.environ; ssh calls pass ssh_env()."""
+    import selectors
+    import subprocess
+    deadline = None if timeout is None else time.monotonic() + timeout
+    process = POPEN(argv, stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, bufsize=0,
+                    start_new_session=True)
+    kept = {"stdout": bytearray(), "stderr": bytearray()}
+    cut = {"stdout": False, "stderr": False}
+    live, total, state = {"stdout", "stderr"}, 0, None   # state: None, "timeout", "ceiling"
+    selector = selectors.DefaultSelector()
+    pending = memoryview(bytes(input)) if input else None
+    try:
+        for name in ("stdout", "stderr"):
+            stream = getattr(process, name)
+            os.set_blocking(stream.fileno(), False)
+            selector.register(stream, selectors.EVENT_READ, name)
+        if input is not None:
+            if pending is None:
+                process.stdin.close()
+            else:
+                os.set_blocking(process.stdin.fileno(), False)
+                selector.register(process.stdin, selectors.EVENT_WRITE, "stdin")
+        while live and state is None:
+            check_interrupt()       # a stop signal: the except below kills the group
+            wait = None if deadline is None else deadline - time.monotonic()
+            if wait is not None and wait <= 0:
+                state = "timeout"
+                break
+            wait = INTERRUPT_POLL_S if wait is None else min(wait, INTERRUPT_POLL_S)
+            for key, _events in selector.select(wait):
+                if key.data == "stdin":
+                    pending = _feed(selector, key, pending)
+                    continue
+                try:
+                    chunk = os.read(key.fd, RUN_CHUNK_BYTES)
+                except BlockingIOError:
+                    continue
+                except OSError:
+                    chunk = b""
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                    live.discard(key.data)
+                    continue
+                total += len(chunk)
+                room = max(0, max_bytes - len(kept[key.data]))
+                kept[key.data] += chunk[:room]
+                if len(chunk) > room:
+                    cut[key.data] = True
+                if total > ceiling:
+                    state = "ceiling"
+                    break
+        if state is None:
+            try:
+                process.wait(timeout=None if deadline is None
+                             else max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                state = "timeout"
+        if state is not None:
+            _kill_group(process)
+            _reap(process)
+    except BaseException:
+        _kill_group(process)
+        _reap(process)
+        raise
+    finally:
+        selector.close()
+        for name in ("stdin", "stdout", "stderr"):
+            stream = getattr(process, name, None)
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+    out, err = bytes(kept["stdout"]), bytes(kept["stderr"])
+    if state == "timeout":
+        raise subprocess.TimeoutExpired(argv, timeout, output=out, stderr=err)
+    return RunResult(argv, process.returncode, out, err, cut["stdout"], cut["stderr"],
+                     OUTPUT_CAP_REASON if state == "ceiling" else None, total)
 
 
 def url_problem(url):
@@ -213,6 +371,12 @@ def _spawn(argv):
                             stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+def _popen(argv, **kwargs):
+    """The one process creation of `_run` (a test replaces POPEN)."""
+    import subprocess
+    return subprocess.Popen(argv, **kwargs)
+
+
 def _pid_alive(pid):
     return os.path.exists(f"/proc/{int(pid)}")
 
@@ -228,9 +392,12 @@ def _proc_cmdline(pid):
 
 RUN = _run
 SPAWN = _spawn
+POPEN = _popen                # (argv, **Popen keywords); only `_run` calls it
+KILLPG = os.killpg            # (pgid, sig); only `_run`, on the group it started
 PID_ALIVE = _pid_alive
 PROC_CMDLINE = _proc_cmdline
 SIGNAL = os.kill              # (pid, sig); only stop_vm and destroy --stale, after their checks
+SET_SIGNAL = signal.signal    # (signum, handler); only interrupt_handlers (`run` and `up`)
 OPEN_URL = _open_url
 SLEEP = time.sleep
 NOW = _now
@@ -247,6 +414,90 @@ ROOT = lib.ROOT
 KVM_PATH = "/dev/kvm"
 PYTHON_VERSION = tuple(sys.version_info[:3])
 PYTHON_MIN = (3, 11)
+
+
+# --- Interrupts (dev/lab.md section 10). `run` and `up` install handlers for
+# SIGTERM, SIGHUP and SIGINT. A handler does one cheap thing: it records the
+# first signal (later ones are only counted). The main flow reads the record
+# at its safe points (check_interrupt: between steps, between scenarios, in
+# the wait loops, in the read loop of `_run`) and raises Interrupted once; the
+# `finally` cleanups already in the code (stop_vm, console copy, destroy,
+# registered.lock, podman rm) then run as for any other failure. Interrupted
+# is a BaseException (like KeyboardInterrupt) so no `except Exception` or
+# `except LabError` swallows it. After it was raised, or inside cleanup_scope,
+# check_interrupt is quiet: cleanup is never cut short by the same signal.
+
+INTERRUPT_SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+INTERRUPT_VERBS = ("run", "up")
+INTERRUPT_POLL_S = 1            # `_run` looks at the record at least this often
+
+
+class Interrupted(BaseException):
+    """A stop signal was received; `signal_name` is the first one (SIGTERM...)."""
+
+    def __init__(self, signal_name):
+        super().__init__(f"signal {signal_name}")
+        self.signal_name = signal_name
+
+
+# signal: name of the first signal or None; count: signals received; raised:
+# Interrupted was raised already; depth: open cleanup_scope blocks.
+_INT = types.SimpleNamespace(signal=None, count=0, raised=False, depth=0)
+
+
+def interrupt_reset():
+    _INT.signal, _INT.count, _INT.raised, _INT.depth = None, 0, False, 0
+
+
+def request_interrupt(signum, _frame=None):
+    """The signal handler: record, never act. Safe to run again at any point
+    (a second signal only counts), takes no lock, starts no process."""
+    _INT.count += 1
+    if _INT.signal is None:
+        try:
+            _INT.signal = signal.Signals(signum).name
+        except ValueError:
+            _INT.signal = f"signal {signum}"
+
+
+def interrupted():
+    """The name of the first stop signal received, or None."""
+    return _INT.signal
+
+
+def check_interrupt():
+    """A safe point: raise Interrupted once after a stop signal, unless a
+    cleanup is running (cleanup_scope) or it was raised already."""
+    if _INT.signal is not None and not _INT.raised and _INT.depth == 0:
+        _INT.raised = True
+        raise Interrupted(_INT.signal)
+
+
+@contextlib.contextmanager
+def cleanup_scope():
+    """Code that must run to its end although a signal came: check_interrupt
+    does not raise inside."""
+    _INT.depth += 1
+    try:
+        yield
+    finally:
+        _INT.depth -= 1
+
+
+@contextlib.contextmanager
+def interrupt_handlers():
+    """Install request_interrupt for INTERRUPT_SIGNALS (through SET_SIGNAL),
+    start with a clean record, restore the old handlers on exit."""
+    interrupt_reset()
+    saved = []
+    try:
+        for sig in INTERRUPT_SIGNALS:
+            saved.append((sig, SET_SIGNAL(sig, request_interrupt)))
+        yield
+    finally:
+        for sig, old in reversed(saved):
+            SET_SIGNAL(sig, signal.SIG_DFL if old is None else old)
+        interrupt_reset()
 
 
 class LabError(Exception):
@@ -519,6 +770,9 @@ def load_scenario(path):
             "setup": _str_list(path, f"{where}: `setup`", raw.get("setup", [])),
             "collect": _str_list(path, f"{where}: `collect`", raw.get("collect", [])),
         })
+        if network == "setup" and not target["packages"]:
+            _fail(path, f"{where}: network phase is only for packages "
+                        "(`network = \"setup\"` needs `packages`)")
         for guest_path in target["collect"]:
             if not COLLECT_PATH_RE.match(guest_path) or ".." in guest_path:
                 _fail(path, f"{where}: `collect` path {lib.printable(guest_path)!r} must "
@@ -763,9 +1017,10 @@ def make_step(index, phase, exit_code, duration_s, output, truncated=False):
 def build_result(*, card_id, card_row, target, started, finished, steps,
                  evaluation, previous_tag, scenario=None, guest=None,
                  host=None, network="off", fixture="natural", snapshot=None,
-                 cls=None, mode="lab"):
+                 cls=None, mode="lab", firmware=None):
     """A command result dict (section 6). `card_row` is from card_rows();
-    `target` holds the target keys of the result; `evaluation` is evaluate()."""
+    `target` holds the target keys of the result; `evaluation` is evaluate().
+    `firmware` is `bios` or `uefi:<file>` for a VM target, None otherwise."""
     fingerprint = lib.row_fingerprint(card_row["family"], card_row["command"])
     scenario_info = (None if scenario is None else
                      {"path": display(scenario["path"]), "sha256": scenario["sha256"]})
@@ -785,6 +1040,7 @@ def build_result(*, card_id, card_row, target, started, finished, steps,
         "target": target_out,
         "guest": guest or {"kernel": None, "os_release_id": None, "version_id": None},
         "host": host or {"kernel": None, "qemu": None, "tool": TOOL_VERSION},
+        "firmware": firmware,
         "started": iso(started), "finished": iso(finished),
         "duration_s": max(0, int(round((finished - started).total_seconds()))),
         "network": network, "fixture": fixture,
@@ -816,7 +1072,7 @@ def check_result(result):
             missing.append("claim")
     if missing:
         errors.append("missing key(s) " + ", ".join(missing))
-    unknown = set(result) - set(RESULT_KEYS) - {"claim"}
+    unknown = set(result) - set(RESULT_KEYS) - set(RESULT_OPTIONAL_KEYS) - {"claim"}
     if unknown:
         errors.append("unknown key(s) " + ", ".join(sorted(unknown)))
 
@@ -845,6 +1101,13 @@ def check_result(result):
         need(isinstance(target.get("stand_in"), bool), "target.stand_in must be true or false")
         need(target.get("kind") in KINDS or result.get("mode") == "hand",
              "target.kind must be container or vm")
+    if "firmware" in result:                # optional: older results lack it
+        firmware = result["firmware"]
+        need(firmware is None or (isinstance(firmware, str)
+                                  and FIRMWARE_RESULT_RE.fullmatch(firmware) is not None),
+             "firmware must be null, bios or uefi:<file name>")
+        need(firmware is None or not isinstance(target, dict)
+             or target.get("kind") == "vm", "only a vm result names a firmware")
     for key in ("guest", "host"):
         need(isinstance(result.get(key), dict), f"{key} must be an object")
     for key in ("started", "finished"):
@@ -1125,11 +1388,30 @@ def exceeded_cap(*, free_bytes=None, cache_bytes=None, run_s=None,
 
 
 def check_caps(**measures):
-    """Raise the budget stop (exit 3) when a cap is exceeded."""
+    """Raise the stop of the first cap exceeded: OverlayCapStop (a scenario
+    stop) for the overlay cap, BudgetStop (exit 3, a whole-run stop) for a
+    cap of scope run, else LabError 3 `budget:`. None when all is within."""
     cap = exceeded_cap(**measures)
-    if cap is not None:
-        raise LabError(3, f"budget: {cap.message}", "environment")
-    return None
+    if cap is None:
+        return None
+    if cap.name == "overlay":
+        raise OverlayCapStop(f"{OVERLAY_CAP_REASON}: {cap.message}")
+    if cap.scope == "run":
+        raise BudgetStop(f"budget: {cap.message}")
+    raise LabError(3, f"budget: {cap.message}", "environment")
+
+
+OVERLAY_CAP_REASON = "overlay cap"
+
+
+class OverlayCapStop(LabError):
+    """The overlay of the VM holds more than 4 GiB: ends the scenario (exit 1,
+    class environment, reason `overlay cap`); run_scenario stops the VM and
+    cleans up as for any end of a scenario."""
+
+    def __init__(self, message):
+        super().__init__(1, message, "environment")
+        self.reason = OVERLAY_CAP_REASON
 
 
 # --- Source list (dev/lab.md section 4)
@@ -1483,6 +1765,34 @@ def uefi_images(path):
     return [text.strip() for _number, text in _text_lines(path) if not _skip(text)]
 
 
+# UEFI fallback (human decision 2026-12-07): only after a BIOS boot failed for
+# that image, only with a firmware file the host's QEMU package already ships.
+# The combined image (code and variables in one file) is given as `-bios`, so
+# no variables file is copied. guarded_argv accepts exactly these paths.
+UEFI_FIRMWARE_CANDIDATES = ("/usr/share/qemu/ovmf-x86_64-4m.bin",)
+UEFI_NO_FIRMWARE = "no UEFI firmware file found; the human decides"
+UEFI_BOTH_FAILED = "boot failed with BIOS and UEFI"
+UEFI_VM_SUFFIX = "-uefi"                # vm id of the UEFI retry
+BIOS_FLAG = "-bios"
+FIRMWARE_RESULT_RE = re.compile(r"^(bios|uefi:[A-Za-z0-9._-]{1,80})$")
+
+
+def find_uefi_firmware(exists=os.path.exists):
+    """The first candidate firmware file that exists, or None."""
+    for path in UEFI_FIRMWARE_CANDIDATES:
+        if exists(path):
+            return path
+    return None
+
+
+FIND_UEFI_FIRMWARE = find_uefi_firmware     # seam: the tests stub the host lookup
+
+
+def firmware_label(firmware):
+    """The result field `firmware`: `bios`, or `uefi:<file name>`."""
+    return "bios" if firmware is None else f"uefi:{os.path.basename(firmware)}"
+
+
 def doctor(deep=False, root=None):
     """(report lines, number of required items missing). Reads only; never
     installs, never starts a process, never writes."""
@@ -1523,6 +1833,7 @@ def doctor(deep=False, root=None):
     for image in uefi_images(paths.uefi):
         lines.append(f"note    UEFI firmware (edk2-ovmf) is required for image "
                      f"{image}; the human decides")
+    lines.append(f"note    UEFI firmware file: {FIND_UEFI_FIRMWARE() or 'not found'}")
     lines.append("not needed: " + ", ".join(NOT_NEEDED))
     lines.append(f"--- lab doctor: {missing} required item(s) missing")
     return lines, missing
@@ -1755,11 +2066,13 @@ def fetch_https(row, paths, sources):
 def run_checked(argv, timeout):
     import subprocess
     try:
-        result = RUN(argv, timeout=timeout, input=None)
+        result = RUN(argv, timeout=timeout, input=None, max_bytes=TOOL_READ_MAX_BYTES)
     except subprocess.TimeoutExpired:
         raise LabError(1, f"{argv[0]} {argv[1]}: no answer after {timeout} s") from None
     except OSError as exc:
         raise LabError(1, f"{argv[0]} {argv[1]}: cannot start: {exc}") from None
+    if getattr(result, "killed", None) or getattr(result, "stdout_truncated", False):
+        raise LabError(1, f"{argv[0]} {argv[1]}: output over {TOOL_READ_MAX_BYTES} bytes")
     out = result.stdout or b""
     err = result.stderr or b""
     out = out.decode("utf-8", errors="replace") if isinstance(out, bytes) else out
@@ -1911,6 +2224,7 @@ SRC, DST, BACKING, DRIVE = "src", "dst", "backing", "drive"   # path roles
 ROLES = (SRC, DST, BACKING, DRIVE)
 QEMU_IMG = "qemu-img"
 QEMU_SYSTEM = "qemu-system-x86_64"
+QEMU_VERSION_FLAG = "--version"     # the one qemu-system argv without a VM: host.qemu
 Arg = namedtuple("Arg", "role path template")
 
 # Every qemu-img subcommand the manual lists; the tool builds only the BUILT
@@ -2147,15 +2461,15 @@ def _check_qemu_img(resolved, guard):
         _require_target(items[7], reals[7], guard, must_exist=False)
         _overlay_path(reals[7], guard)
     elif sub == "convert":
-        shape = (len(items) == 5 and items[1:3] == ["-O", "qcow2"]
-                 and isinstance(items[3], Arg) and items[3].role == SRC
-                 and isinstance(items[4], Arg) and items[4].role == DST)
-        if not shape or items[3].template != "{}" or items[4].template != "{}":
-            _refuse("qemu-img convert takes exactly -O qcow2 <download> <staging>")
-        if not _inside(guard.paths.downloads, reals[3]):
-            _refuse(f"convert source {display(reals[3])} is not in downloads/")
-        _require_target(items[4], reals[4], guard, must_exist=False)
-        _staging_path(reals[4], guard)
+        shape = (len(items) == 7 and items[1:5] == ["-f", "qcow2", "-O", "qcow2"]
+                 and isinstance(items[5], Arg) and items[5].role == SRC
+                 and isinstance(items[6], Arg) and items[6].role == DST)
+        if not shape or items[5].template != "{}" or items[6].template != "{}":
+            _refuse("qemu-img convert takes exactly -f qcow2 -O qcow2 <download> <staging>")
+        if not _inside(guard.paths.downloads, reals[5]):
+            _refuse(f"convert source {display(reals[5])} is not in downloads/")
+        _require_target(items[6], reals[6], guard, must_exist=False)
+        _staging_path(reals[6], guard)
     elif sub == "resize":
         shape = (len(items) == 3 and isinstance(items[1], Arg) and items[1].role == DST
                  and items[1].template == "{}" and isinstance(items[2], str)
@@ -2182,6 +2496,12 @@ def _check_qemu_system(resolved, guard):
             raise ProtectedStop(entry["abs"], label,
                                 "a protected file is never given to qemu; boot an "
                                 "overlay (its backing file is opened read-only)")
+    # `qemu-system-x86_64 --version` (host.qemu) is a form of its own: alone.
+    if any(item == QEMU_VERSION_FLAG for item, _real, _entry in resolved):
+        if len(resolved) != 1:
+            _refuse(f"{QEMU_SYSTEM} {QEMU_VERSION_FLAG} takes no other argument")
+        return
+    _check_firmware(resolved, guard)
     for item, real, _entry in resolved:
         if not isinstance(item, Arg):
             continue
@@ -2195,6 +2515,27 @@ def _check_qemu_system(resolved, guard):
                 _refuse(f"qemu write target {display(real)} is outside vms/")
         elif not _inside(guard.paths.cache, real):
             _refuse(f"qemu source {display(real)} is outside dev/cache/lab/")
+
+
+def _check_firmware(resolved, guard):
+    """`-bios <path>` at most once, a plain string path that equals one of
+    UEFI_FIRMWARE_CANDIDATES and resolves outside the lab cache and the
+    repository; any other firmware path is refused."""
+    items = [item for item, _real, _entry in resolved]
+    flags = [i for i, item in enumerate(items) if isinstance(item, str) and item == BIOS_FLAG]
+    if not flags:
+        return
+    if len(flags) != 1 or flags[0] + 1 >= len(items):
+        _refuse(f"{BIOS_FLAG} is given once, with one firmware path")
+    value = items[flags[0] + 1]
+    if not isinstance(value, str) or value not in UEFI_FIRMWARE_CANDIDATES:
+        shown = value if isinstance(value, str) else os.fspath(value.path)
+        _refuse(f"firmware {lib.printable(shown)!r} is not one of the QEMU package's "
+                "firmware files " + ", ".join(UEFI_FIRMWARE_CANDIDATES))
+    real = os.path.realpath(value)
+    for folder in (guard.paths.cache, guard.paths.root, ROOT):
+        if real == os.path.realpath(folder) or _inside(folder, real):
+            _refuse(f"firmware {lib.printable(value)!r} resolves into {display(folder)}")
 
 
 def guarded_argv(tool, items, guard):
@@ -2391,6 +2732,24 @@ def is_registered_row(row):
     return row["family"] == "sles" and row["locator"].startswith("manual:")
 
 
+def _check_download_image(download, guard):
+    """`qemu-img info --output=json <download>` before any convert: a file
+    that is not qcow2 or that names a backing file is refused (finding 4 of
+    dev/lab/assessment/LB1.md: an untrusted image must not pull in another file)."""
+    out = run_checked(guarded_argv(QEMU_IMG, ["info", "--output=json", src(download)],
+                                   guard), QEMU_IMG_TIMEOUT_S)
+    try:
+        info = json.loads(out)
+    except ValueError:
+        info = None
+    if not isinstance(info, dict):
+        raise LabError(1, f"qemu-img info {display(download)}: output is not a JSON object")
+    if "backing-filename" in info or "full-backing-filename" in info:
+        _refuse("image has a backing file")
+    if info.get("format") != "qcow2":
+        _refuse(f"image format is {lib.printable(str(info.get('format')))!r}, not 'qcow2'")
+
+
 def make_base(name, image, size=None, root=None):
     """`base NAME --image SRC [--size 10G]`: convert an approved image row's
     file from downloads/ to a qcow2 base. Never touches the network. Returns
@@ -2420,12 +2779,14 @@ def make_base(name, image, size=None, root=None):
     if problem:
         raise LabError(1, f"{item}: {problem}")
     check_budget(paths)
+    _check_download_image(download, guard)
     paths.bases.mkdir(parents=True, exist_ok=True)
     try:
         # Each argv is built just before it runs: resize needs the staging file
-        # that convert makes.
-        run_checked(guarded_argv(QEMU_IMG, ["convert", "-O", "qcow2", src(download),
-                                            dst(names.staging)], guard), CONVERT_TIMEOUT_S)
+        # that convert makes. `-f qcow2`: the downloaded file is never probed.
+        run_checked(guarded_argv(QEMU_IMG, ["convert", "-f", "qcow2", "-O", "qcow2",
+                                            src(download), dst(names.staging)], guard),
+                    CONVERT_TIMEOUT_S)
         if size is not None:
             run_checked(guarded_argv(QEMU_IMG, ["resize", dst(names.staging), size], guard),
                         QEMU_IMG_TIMEOUT_S)
@@ -2616,9 +2977,21 @@ VM_FILES = {"overlay": OVERLAY_NAME, "seed": "seed.iso", "key": "key",
             "user_data": "user-data", "meta_data": "meta-data", "keep": "keep"}
 VM_USER = "lab"
 SSH_HOST = "127.0.0.1"
+# `-F /dev/null` goes first (no user or system ssh config is read); no agent,
+# no forwarding, no shared master connection, no password or GSSAPI prompt,
+# and only errors on stderr (a host key notice would pollute stderr checks).
+SSH_CONFIG = ("-F", "/dev/null")
 SSH_OPTIONS = ("-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
                "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-               "-o", "ConnectTimeout=5")
+               "-o", "ConnectTimeout=5",
+               "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
+               "-o", "IdentityAgent=none", "-o", "ControlMaster=no",
+               "-o", "ControlPath=none", "-o", "LogLevel=ERROR",
+               "-o", "GSSAPIAuthentication=no", "-o", "PasswordAuthentication=no",
+               "-o", "PubkeyAuthentication=yes", "-o", "ServerAliveInterval=15",
+               "-o", "ServerAliveCountMax=4")
+# Removed from the environment of every ssh child: no agent reaches a guest.
+SSH_ENV_DROP = ("SSH_AUTH_SOCK", "SSH_AGENT_PID", "SSH_ASKPASS")
 GUEST_SCRIPT = "/tmp/lab-step.sh"
 # Fixed remote commands: card, setup and fixture text never reaches an ssh
 # command line; it travels as the stdin of REMOTE_UPLOAD and runs by REMOTE_RUN.
@@ -2769,12 +3142,13 @@ def seed_argv(vm_dir):
             str(vp.user_data), str(vp.meta_data)]
 
 
-def qemu_argv(vm_dir, port, restrict, guard=None):
+def qemu_argv(vm_dir, port, restrict, guard=None, firmware=None):
     """The boot argv of section 8, built by guarded_argv: the overlay as a
     virtio disk (role drive), seed.iso as a read-only CD (role src, never a
     base), one user-mode netdev with the one loopback ssh forward, and
     `restrict=on` only when `restrict` is true (phase 2). No other forward,
-    netdev, share or host device; no card text can reach it."""
+    netdev, share or host device; no card text can reach it. `firmware`
+    (UEFI fallback) adds `-bios <path>`; None (BIOS) leaves the argv as is."""
     vp = vm_dir_paths(vm_dir)
     check_port(port)
     if not isinstance(restrict, bool):
@@ -2784,18 +3158,20 @@ def qemu_argv(vm_dir, port, restrict, guard=None):
         netdev += ",restrict=on"
     guard = guard or open_guard(lab_paths())
     items = ["-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "2", "-m", "2048",
-             "-display", "none", "-no-reboot",
-             "-serial", arg(DST, vp.console, "file:{}"),
-             "-pidfile", dst(vp.pid),
-             "-drive", drive(vp.overlay, "file={},if=virtio,format=qcow2"),
-             "-drive", arg(SRC, vp.seed, "file={},media=cdrom,readonly=on,format=raw"),
-             "-netdev", netdev,
-             "-device", "virtio-net-pci,netdev=n0"]
+             "-display", "none", "-no-reboot"]
+    if firmware is not None:
+        items += [BIOS_FLAG, firmware]
+    items += ["-serial", arg(DST, vp.console, "file:{}"),
+              "-pidfile", dst(vp.pid),
+              "-drive", drive(vp.overlay, "file={},if=virtio,format=qcow2"),
+              "-drive", arg(SRC, vp.seed, "file={},media=cdrom,readonly=on,format=raw"),
+              "-netdev", netdev,
+              "-device", "virtio-net-pci,netdev=n0"]
     return guarded_argv(QEMU_SYSTEM, items, guard)
 
 
 def ssh_argv(vm_dir, port, remote_args):
-    """`ssh -i <key> -p <port> <options> lab@127.0.0.1 <remote>`. The remote
+    """`ssh -F /dev/null -i <key> -p <port> <options> lab@127.0.0.1 <remote>`. The remote
     command must be one of REMOTE_COMMANDS: a fixed string, never card text."""
     vp = vm_dir_paths(vm_dir)
     check_port(port)
@@ -2805,8 +3181,18 @@ def ssh_argv(vm_dir, port, remote_args):
     if " ".join(remote) not in REMOTE_COMMANDS:
         raise LabError(2, "ssh takes only a fixed remote command (REMOTE_COMMANDS); "
                           "command text goes through upload_argv and run_script_argv")
-    return ["ssh", "-i", str(vp.key), "-p", str(port), *SSH_OPTIONS,
-            f"{VM_USER}@{SSH_HOST}", *remote]
+    return [*_ssh_head(vp, port), *remote]
+
+
+def _ssh_head(vp, port):
+    """`ssh -F /dev/null -i <key> -p <port> <SSH_OPTIONS> lab@127.0.0.1`."""
+    return ["ssh", *SSH_CONFIG, "-i", str(vp.key), "-p", str(port), *SSH_OPTIONS,
+            f"{VM_USER}@{SSH_HOST}"]
+
+
+def ssh_env():
+    """os.environ without SSH_ENV_DROP: the environment of every ssh child."""
+    return {k: v for k, v in os.environ.items() if k not in SSH_ENV_DROP}
 
 
 def upload_argv(vm_dir, port):
@@ -3051,6 +3437,19 @@ def release_registered_lock(root, vm_id):
     return True
 
 
+def release_own_lock(root):
+    """Remove registered.lock when its owner pid is this process (whatever vm
+    it names); True when removed. Used when a stop signal ends `up` or `run`."""
+    paths = lab_paths(root)
+    try:
+        held = _read_lock(paths)
+    except LabError:
+        return False
+    if held is None or held[1] != os.getpid():
+        return False
+    return release_registered_lock(root, held[0])
+
+
 def free_port():
     for port in range(VM_PORT_FIRST, VM_PORT_LAST + 1):
         if PORT_FREE(port):
@@ -3086,11 +3485,118 @@ def _with_vm_id(exc, vm_id):
     return new
 
 
-def start_vm(root, vm_id, base_name, target, phase, restrict, scenario=None):
-    """Make vms/<vm>/ (key pair, seed ISO, overlay on `base_name`), write
-    owner.pid and meta.json, and start QEMU through SPAWN. One VM at a time.
-    Returns a handle (vm_id, vm_dir, port, process, base_name, phase). A
-    failure after the vm dir exists names the vm and removes nothing."""
+# Ownership before visibility (finding LB1-9). `destroy --stale` lists only
+# names that match VM_ID_RE or CT_DIR_RE. A new vm or ct dir is therefore made
+# under a name no scan lists, `.new-<pid>-<final name>`, gets its owner.pid
+# (exclusive create, no link followed) inside, and is renamed to its final
+# name last: the final name never exists without an owner.pid in it.
+# A crash in between leaves a `.new-` dir, which destroy_stale removes once
+# the pid in its name is dead (stale_new_dirs).
+NEW_DIR_PREFIX = ".new-"
+NEW_DIR_RE = re.compile(r"^\.new-([1-9][0-9]{0,9})-(ct-[0-9a-f]{8}|[a-z0-9][a-z0-9-]{0,62})\Z")
+_DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def _new_dir_name(final):
+    return f"{NEW_DIR_PREFIX}{os.getpid()}-{final}"
+
+
+def _remove_new_dir(vfd, name):
+    """Best effort: unlink the plain entries of vms/<name> (no link followed,
+    no subdirectory entered) and remove the dir."""
+    try:
+        dfd = os.open(name, _DIR_FLAGS, dir_fd=vfd)
+    except OSError:
+        return
+    try:
+        for entry in os.listdir(dfd):
+            with contextlib.suppress(OSError):
+                os.unlink(entry, dir_fd=dfd)
+    finally:
+        os.close(dfd)
+    with contextlib.suppress(OSError):
+        os.rmdir(name, dir_fd=vfd)
+
+
+def _make_owned_dir(vfd, vms, final, fill=None):
+    """Create vms/<final> (0700; `vfd` is the open vms/ dir, `vms` its path)
+    so that it never exists without owner.pid (this process) in it: make
+    `.new-<pid>-<final>`, write owner.pid, call `fill(dfd)` (more files, dir
+    descriptor), then rename it to `final`. Raises FileExistsError when
+    `final` exists (also when it appears meanwhile as a non-empty dir, as
+    every dir of this tool does); a failure removes the temporary dir."""
+    temp = _new_dir_name(final)
+    try:
+        os.mkdir(temp, 0o700, dir_fd=vfd)
+    except FileExistsError:
+        _refuse(f"{display(vms / temp)} exists; it is never reused")
+    try:
+        dfd = os.open(temp, _DIR_FLAGS, dir_fd=vfd)
+        try:
+            os.fchmod(dfd, 0o700)
+            fd = os.open(VM_FILES["owner_pid"], os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                         | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+            try:
+                _write_all(fd, f"{os.getpid()}\n".encode("ascii"))
+            finally:
+                os.close(fd)
+            if fill is not None:
+                fill(dfd)
+        finally:
+            os.close(dfd)
+        try:
+            os.lstat(final, dir_fd=vfd)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError(errno.EEXIST, "exists", final)
+        try:
+            os.rename(temp, final, src_dir_fd=vfd, dst_dir_fd=vfd)
+        except OSError as exc:
+            if exc.errno in (errno.EEXIST, errno.ENOTEMPTY, errno.ENOTDIR, errno.EISDIR):
+                raise FileExistsError(errno.EEXIST, "exists", final) from None
+            raise
+    except BaseException:
+        _remove_new_dir(vfd, temp)
+        raise
+
+
+def _new_dir_owner(name):
+    """The pid in the name of a `.new-<pid>-<final>` dir, else None."""
+    found = NEW_DIR_RE.match(name)
+    return int(found.group(1)) if found else None
+
+
+def stale_new_dirs(root=None):
+    """Names of `.new-<pid>-<final>` dirs under vms/ whose pid is dead (a
+    tool process that ended between mkdir and rename)."""
+    paths = lab_paths(root)
+    try:
+        names = sorted(os.listdir(paths.vms))
+    except FileNotFoundError:
+        return []
+    out = []
+    for name in names:
+        owner = _new_dir_owner(name)
+        if owner is None or PID_ALIVE(owner):
+            continue
+        try:
+            info = os.lstat(paths.vms / name)
+        except OSError:
+            continue
+        if stat.S_ISDIR(info.st_mode):
+            out.append(name)
+    return out
+
+
+def start_vm(root, vm_id, base_name, target, phase, restrict, scenario=None, firmware=None):
+    """Make vms/<vm>/ (born with its owner.pid: _make_owned_dir), then key
+    pair, seed ISO, overlay on `base_name` and meta.json, and start QEMU
+    through SPAWN. One VM at a time.
+    Returns a handle (vm_id, vm_dir, port, process, base_name, phase,
+    firmware). `firmware` None boots BIOS; a UEFI_FIRMWARE_CANDIDATES path
+    boots UEFI (every later boot of the handle uses it too). A failure
+    after the vm dir exists names the vm and removes nothing."""
     paths = lab_paths(root)
     guard = open_guard(paths)                       # 1. registry check first
     names = base_paths(paths, base_name)
@@ -3108,13 +3614,18 @@ def start_vm(root, vm_id, base_name, target, phase, restrict, scenario=None):
     registered = entry["kind"] == "registered"
     if registered:                                  # one overlay of a registered base
         acquire_registered_lock(paths.root, vm_id)
-    paths.vms.mkdir(parents=True, exist_ok=True)
-    try:
-        os.mkdir(vp.dir, 0o700)
-    except FileExistsError:
+    try:                                            # dir and owner.pid, then visible
+        _vms, vfd = _open_vms(paths.root)
+        try:
+            _make_owned_dir(vfd, paths.vms, vm_id)
+        finally:
+            os.close(vfd)
+    except BaseException as exc:
         if registered:
             release_registered_lock(paths.root, vm_id)
-        raise LabError(1, f"{display(vp.dir)} exists; a vm dir is never reused") from None
+        if isinstance(exc, FileExistsError):
+            raise LabError(1, f"{display(vp.dir)} exists; a vm dir is never reused") from None
+        raise
     try:
         run_checked(keypair_argv(vp.dir), KEYGEN_TIMEOUT_S)          # 4.
         secure_key_modes(vp.dir)
@@ -3128,14 +3639,9 @@ def start_vm(root, vm_id, base_name, target, phase, restrict, scenario=None):
         create_overlay(vm_id, base_name, root=paths.root, guard=guard)  # 6.
         _touch_used(names.used)
         port = free_port()                                           # 7.
-        _vp, dfd = _open_vm_dir(vp.dir)                              # 8.
-        try:
-            _write_new(dfd, VM_FILES["owner_pid"], f"{os.getpid()}\n", vp.owner_pid)
-        finally:
-            os.close(dfd)
         write_meta(vp.dir, meta_json(vm_id, target, base_name, phase, port, NOW(),
                                      scenario))
-        argv = qemu_argv(vp.dir, port, restrict, guard)              # 9.
+        argv = qemu_argv(vp.dir, port, restrict, guard, firmware)    # 9.
         try:
             process = SPAWN(argv)
         except OSError as exc:
@@ -3145,7 +3651,7 @@ def start_vm(root, vm_id, base_name, target, phase, restrict, scenario=None):
     except Exception as exc:
         raise _with_vm_id(exc, vm_id) from exc
     handle = types.SimpleNamespace(vm_id=vm_id, vm_dir=vp.dir, port=port, process=process,
-                                   base_name=base_name, phase=phase)
+                                   base_name=base_name, phase=phase, firmware=firmware)
     _track(handle)
     return handle
 
@@ -3199,25 +3705,36 @@ def _not_ready(handle, reason):
     return exc
 
 
+def _boot_failure(exc):
+    """Mark a readiness failure that may come from the firmware (QEMU gone,
+    or ssh never answered): only these start the UEFI fallback."""
+    exc.boot_failed = True
+    return exc
+
+
 def _qemu_gone(handle, code):
     tail = console_reason(handle.vm_dir)
-    return _not_ready(handle, f"qemu exited (code {code}) before the guest was ready; "
-                              f"console tail: {tail or '(empty)'}")
+    return _boot_failure(_not_ready(
+        handle, f"qemu exited (code {code}) before the guest was ready; "
+                f"console tail: {tail or '(empty)'}"))
 
 
 def wait_ready(handle):
     """Poll `ssh ... true` every 3 s for up to 180 s, then run `cloud-init
-    status --wait` for up to 120 s (exit 127: no cloud-init, go on). Any
+    status --wait` for up to 120 s (exit 2: recoverable errors, exit 127: no
+    cloud-init, go on). Any
     failure ends the scenario with class environment (LabError 1)."""
     import subprocess
     ready_argv = ssh_argv(handle.vm_dir, handle.port, [REMOTE_READY])
     start = NOW()
     while True:
+        check_interrupt()
         code = handle.process.poll()
         if code is not None:
             raise _qemu_gone(handle, code)
         try:
-            result = RUN(ready_argv, timeout=READY_SSH_TIMEOUT_S, input=None)
+            result = RUN(ready_argv, timeout=READY_SSH_TIMEOUT_S, input=None,
+                         env=ssh_env())
         except subprocess.TimeoutExpired:
             result = None
         except OSError as exc:
@@ -3225,19 +3742,22 @@ def wait_ready(handle):
         if result is not None and result.returncode == 0:
             break
         if (NOW() - start).total_seconds() >= READY_MAX_S:
-            raise _not_ready(handle, f"ssh did not answer within {READY_MAX_S} s")
+            raise _boot_failure(_not_ready(handle, f"ssh did not answer within "
+                                                   f"{READY_MAX_S} s"))
         SLEEP(READY_POLL_S)
     code = handle.process.poll()
     if code is not None:
         raise _qemu_gone(handle, code)
     try:
         result = RUN(ssh_argv(handle.vm_dir, handle.port, [REMOTE_CLOUD_INIT]),
-                     timeout=CLOUD_INIT_MAX_S, input=None)
+                     timeout=CLOUD_INIT_MAX_S, input=None, env=ssh_env())
     except subprocess.TimeoutExpired:
         raise _not_ready(handle, f"cloud-init wait: no end within {CLOUD_INIT_MAX_S} s") from None
     except OSError as exc:
         raise _not_ready(handle, f"ssh cannot start: {exc.strerror or exc}") from None
-    if result.returncode not in (0, 127):
+    # 0: done; 2: done with recoverable errors (recent cloud-init, the guest
+    # is up); 127: no cloud-init in the image. Any other code is a failure.
+    if result.returncode not in (0, 2, 127):
         err = result.stderr or b""
         err = err.decode("utf-8", errors="replace") if isinstance(err, bytes) else err
         raise _not_ready(handle, f"cloud-init wait: exit {result.returncode}: "
@@ -3273,6 +3793,17 @@ def _cut(data):
     return data, False
 
 
+def _cut_result(done):
+    """(stdout cut to 64 KiB, truncated): truncated also when the reader of
+    `_run` dropped bytes beyond its own cap."""
+    output, truncated = _cut(done.stdout)
+    return output, truncated or bool(getattr(done, "stdout_truncated", False))
+
+
+def _output_capped(done):
+    return getattr(done, "killed", None) == OUTPUT_CAP_REASON
+
+
 def _seconds(start):
     return max(0, int(round((NOW() - start).total_seconds())))
 
@@ -3283,14 +3814,16 @@ def run_step(handle, command_text, timeout_s, phase, index):
     the scenario (LabError 1, environment, `console cap`), but only when the
     step itself ran to its end; after a failed step (an environment outcome
     or an exception) the step's own outcome is reported and the next call
-    raises the cap."""
+    raises the cap. Then, whatever the outcome, check_step_caps: free disk
+    under the floor raises BudgetStop, an overlay over 4 GiB OverlayCapStop
+    (both replace the step's own outcome)."""
     if phase not in STEP_PHASES:
         raise LabError(2, f"phase must be one of {', '.join(STEP_PHASES)}")
     script = script_text(command_text).encode("utf-8")
+    check_interrupt()                   # a safe point: between steps
     outcome = None
     try:
         outcome = _step_calls(handle, script, clamp_timeout(timeout_s), phase, index)
-        return outcome
     finally:
         if outcome is not None and outcome.cls is None:
             check_console_cap(handle.vm_dir)
@@ -3299,6 +3832,8 @@ def run_step(handle, command_text, timeout_s, phase, index):
                 check_console_cap(handle.vm_dir)
             except LabError:
                 pass                    # the step's own failure is reported first
+    check_step_caps(handle.vm_dir)      # also after a failed step: a cap stop comes first
+    return outcome
 
 
 def _step_calls(handle, script, timeout, phase, index):
@@ -3313,21 +3848,23 @@ def _step_calls(handle, script, timeout, phase, index):
         return StepOutcome(step, "environment", reason, stderr)
 
     try:
-        done = RUN(upload, timeout=UPLOAD_TIMEOUT_S, input=script)
+        done = RUN(upload, timeout=UPLOAD_TIMEOUT_S, input=script, env=ssh_env())
     except (subprocess.TimeoutExpired, OSError):
         return env("upload failed", None)
     if done.returncode != 0:
         return env("upload failed", done.returncode, stderr=_cut(done.stderr)[0])
     try:
-        done = RUN(run, timeout=timeout, input=None)
-    except subprocess.TimeoutExpired as exc:   # subprocess.run killed the ssh call
+        done = RUN(run, timeout=timeout, input=None, env=ssh_env())
+    except subprocess.TimeoutExpired as exc:   # _run killed the ssh call's process group
         output, truncated = _cut(exc.output if isinstance(exc.output, bytes) else b"")
         return env("step timeout", None, output, truncated,
                    _cut(exc.stderr if isinstance(exc.stderr, bytes) else b"")[0])
     except OSError:
         return env("ssh failed", None)
-    output, truncated = _cut(done.stdout)
+    output, truncated = _cut_result(done)
     stderr = _cut(done.stderr)[0]
+    if _output_capped(done):        # the ssh client was killed at the read ceiling
+        return env(OUTPUT_CAP_REASON, None, output, True, stderr)
     if done.returncode == SSH_FAILED_CODE:
         return env("ssh failed", done.returncode, output, truncated, stderr)
     step = make_step(index, phase, done.returncode, _seconds(start), output, truncated)
@@ -3380,6 +3917,36 @@ def check_console_cap(vm_dir):
         exc.reason = CONSOLE_CAP_REASON
         raise exc
     return size
+
+
+def overlay_bytes(vm_dir):
+    """Allocated bytes of the vm dir's overlay.qcow2 (`st_blocks * 512`, not
+    the apparent size); 0 when it is missing; a link or a non-regular file
+    is refused. No link is followed."""
+    vp, dfd = _open_vm_dir(vm_dir)
+    try:
+        try:
+            info = os.lstat(OVERLAY_NAME, dir_fd=dfd)
+        except FileNotFoundError:
+            return 0
+    finally:
+        os.close(dfd)
+    if not stat.S_ISREG(info.st_mode):
+        _refuse(f"{display(vp.overlay)} is not a regular file")
+    return info.st_blocks * 512
+
+
+def check_step_caps(vm_dir):
+    """After a VM step: the free-disk floor (BudgetStop, whole run) and the
+    overlay cap (OverlayCapStop, this scenario), through check_caps; the
+    whole-run cap comes first."""
+    check_caps(free_bytes=FREE_BYTES(_existing(vm_dir)), overlay_bytes=overlay_bytes(vm_dir))
+
+
+def check_free_disk(where):
+    """After a container step: the free-disk floor of the file system of
+    `where` (BudgetStop)."""
+    check_caps(free_bytes=FREE_BYTES(_existing(where)))
 
 
 def collect_console(handle, run_id):
@@ -3474,21 +4041,20 @@ def _setup_failure(what, outcome):
     return exc
 
 
-def prepare_guest(handle, target, packages, setup_commands, scenario, root=None,
-                  sources=None, approvals=None):
-    """Phase 1 of a VM target: check every package against sources.txt and
-    approvals.txt before anything runs (require_item: an unapproved one stops
-    the scenario, exit 4), run the install script (600 s), read the package
-    manager log (best effort), then each setup command, all as phase `setup`
-    steps. A non-zero exit is a scenario bug. Returns the step records (never
-    tagged; the log step is kept for the session log)."""
+def prepare_guest(handle, target, packages, scenario, root=None, sources=None,
+                  approvals=None):
+    """Phase 1 of a VM target, only for packages (human decision 2026-12-07):
+    check every package against sources.txt and approvals.txt before
+    anything runs (require_item: an unapproved one stops the scenario, exit
+    4), run the install script (600 s), then read the package manager log
+    (best effort), both as phase `setup` steps. Setup commands never run
+    here; run_setup_commands runs them in phase 2. A non-zero exit is a
+    scenario bug. Returns the step records (never tagged; the log step is
+    kept for the session log)."""
     if getattr(handle, "phase", None) != "setup":
-        raise LabError(2, "packages and setup commands run only in phase setup")
+        raise LabError(2, "packages are installed only in phase setup")
     family = target.get("family") if isinstance(target, dict) else None
     packages = list(packages or [])
-    setup_commands = list(setup_commands or [])
-    if not all(isinstance(text, str) for text in setup_commands):
-        raise LabError(2, "setup is a list of command strings")
     script = install_script(family, packages)
     for name in packages:
         require_item(f"package:{family}:{name}", scenario, root=root,
@@ -3502,12 +4068,134 @@ def prepare_guest(handle, target, packages, setup_commands, scenario, root=None,
         log = run_step(handle, PACKAGE_LOG_COMMANDS[family], None, "setup", 1)
         if log.cls is None:
             steps.append(log.step)       # best effort: a failed read is left out
-    first = 2 if script is not None else 0   # the log step keeps index 1 either way
-    for number, text in enumerate(setup_commands, 1):
+    return steps
+
+
+def run_setup_commands(handle, commands, first=0):
+    """The target's setup commands, offline: only in phase 2 (restrict=on,
+    after enter_steps_phase), each as a phase `setup` step with index
+    `first`, `first` + 1, ... A non-zero exit is a scenario bug. Returns the
+    step records (never tagged)."""
+    if getattr(handle, "phase", None) != "steps":
+        raise LabError(2, "setup commands run only in phase steps (offline)")
+    commands = list(commands or [])
+    if not all(isinstance(text, str) for text in commands):
+        raise LabError(2, "setup is a list of command strings")
+    steps = []
+    for number, text in enumerate(commands, 1):
         outcome = run_step(handle, text, None, "setup", first + number - 1)
         steps.append(outcome.step)
         if outcome.cls is not None or outcome.step["exit_code"] != 0:
             raise _setup_failure(f"setup command {number}", outcome)
+    return steps
+
+
+def image_firmware(paths, image):
+    """The firmware file for `image`: None (BIOS) unless uefi-needed.txt
+    lists it; a listed image without a firmware file is environment."""
+    if image not in uefi_images(paths.uefi):
+        return None
+    firmware = FIND_UEFI_FIRMWARE()
+    if firmware is None:
+        exc = LabError(1, f"image {image}: {UEFI_NO_FIRMWARE}", "environment")
+        exc.reason = UEFI_NO_FIRMWARE
+        raise exc
+    return firmware
+
+
+def _boot_stop(vm_id, reason, cause):
+    exc = LabError(1, f"vm {vm_id}: {reason}; last failure: {cause.message}", "environment")
+    exc.vm_id, exc.reason = vm_id, reason
+    return exc
+
+
+def _stop_quietly(handle):
+    try:
+        with cleanup_scope():
+            stop_vm(handle)
+    except Exception:               # the first failure is the one reported
+        pass
+
+
+def retire_vm(handle, root=None):
+    """Remove a VM whose BIOS boot failed: stop_vm, drop this process's
+    owner.pid, destroy_vm (which also releases registered.lock)."""
+    stop_vm(handle)
+    _drop_owner_pid(handle.vm_dir)
+    destroy_vm(handle.vm_id, root)
+    _LIVE.pop(os.path.realpath(handle.vm_dir), None)
+
+
+def start_ready_vm(root, vm_id, target, phase, restrict, scenario=None, on_start=None):
+    """start_vm then wait_ready, with the UEFI fallback (human decision
+    2026-12-07). An image listed in uefi-needed.txt boots UEFI directly.
+    Otherwise BIOS first; when that boot fails because QEMU exited or ssh
+    never answered (and only then), the VM is stopped and destroyed and the
+    same base is booted ONCE more, as `<vm_id>-uefi` on a new overlay, with
+    the QEMU package's firmware file (none: environment, the human
+    decides). A UEFI success adds the image to uefi-needed.txt; a second
+    boot failure is `boot failed with BIOS and UEFI`. `on_start(vm_id)`
+    runs before each start_vm, so the caller cleans up the right vm dir.
+    On a failure the guest is stopped before the error is raised. Returns
+    the ready handle (`handle.firmware`: None or the firmware path)."""
+    paths = lab_paths(root)
+    image = target["image"]
+    firmware = image_firmware(paths, image)
+    handle = _start_and_wait(root, vm_id, target, phase, restrict, scenario, firmware,
+                             on_start, retry_allowed=firmware is None)
+    if not isinstance(handle, LabError):
+        return handle
+    bios_error = handle
+    retire_vm(bios_error.handle, paths.root)
+    firmware = FIND_UEFI_FIRMWARE()
+    if firmware is None:
+        raise _boot_stop(vm_id, UEFI_NO_FIRMWARE, bios_error)
+    uefi_id = vm_id + UEFI_VM_SUFFIX
+    handle = _start_and_wait(root, uefi_id, target, phase, restrict, scenario, firmware,
+                             on_start, retry_allowed=True)
+    if isinstance(handle, LabError):
+        raise _boot_stop(uefi_id, UEFI_BOTH_FAILED, handle)
+    if image not in uefi_images(paths.uefi):
+        append_line(paths.uefi, image)
+    return handle
+
+
+def _start_and_wait(root, vm_id, target, phase, restrict, scenario, firmware, on_start,
+                    retry_allowed):
+    """One boot of start_ready_vm: the ready handle, or (when
+    `retry_allowed`) the LabError of a boot failure (QEMU gone, ssh never
+    answered; the guest is stopped). Every other failure is raised, the
+    guest stopped first."""
+    if on_start is not None:
+        on_start(vm_id)
+    handle = start_vm(root, vm_id, target["image"], target["name"], phase, restrict,
+                      scenario=scenario, firmware=firmware)
+    try:
+        return wait_ready(handle)
+    except BaseException as exc:
+        _stop_quietly(handle)
+        if retry_allowed and isinstance(exc, LabError) and getattr(exc, "boot_failed", False):
+            exc.handle = handle
+            return exc
+        raise
+
+
+def bring_up_vm(handle, target, scenario, root=None, after_ready=None, ready=False):
+    """From a started VM to phase steps with the setup done: wait_ready
+    (skipped when `ready`: start_ready_vm waited already); with packages
+    (phase 1) prepare_guest; enter_steps_phase (restrict=on); `after_ready(handle)`
+    when given (the guest probe of the phase 2 boot); then
+    run_setup_commands offline. Returns the setup step records."""
+    if not ready:
+        wait_ready(handle)
+    steps = []
+    if needs_network_phase(target):
+        steps += prepare_guest(handle, target, target["packages"], scenario, root=root)
+    enter_steps_phase(handle)
+    if after_ready is not None:
+        after_ready(handle)
+    first = 2 if needs_network_phase(target) else 0   # the log step keeps index 1
+    steps += run_setup_commands(handle, target["setup"], first)
     return steps
 
 
@@ -3658,42 +4346,31 @@ def _remove_script_dir(root, dir_name):
 
 
 def _make_script_dir(root, script):
-    """A fresh vms/ct-<hex>/ (0700) holding step.sh (0400, exclusive create,
-    no symbolic link followed). Returns (hex, path of step.sh)."""
+    """A fresh vms/ct-<hex>/ (0700) holding owner.pid and step.sh (0400,
+    exclusive create, no symbolic link followed); owner.pid first, and the
+    dir gets its final name last (_make_owned_dir), so a concurrent
+    `destroy --stale` never sees it without its owner. Returns (hex, path of
+    step.sh)."""
     token = TOKEN()
     if not isinstance(token, str) or not CT_TOKEN_RE.match(token):
         raise LabError(2, "container token must be 8 hex digits")
     dir_name = f"ct-{token}"
     vms, vfd = _open_vms(root)
+
+    def fill(dfd):
+        fd = os.open(CT_SCRIPT_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                     | os.O_NOFOLLOW | os.O_CLOEXEC, 0o400, dir_fd=dfd)
+        try:
+            os.fchmod(fd, 0o400)
+            _write_all(fd, script)
+        finally:
+            os.close(fd)
+
     try:
         try:
-            os.mkdir(dir_name, 0o700, dir_fd=vfd)
+            _make_owned_dir(vfd, vms, dir_name, fill)
         except FileExistsError:
             _refuse(f"{display(vms / dir_name)} exists; it is never reused")
-        try:
-            dfd = os.open(dir_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-                          | os.O_CLOEXEC, dir_fd=vfd)
-            try:
-                os.fchmod(dfd, 0o700)
-                fd = os.open(CT_SCRIPT_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                             | os.O_NOFOLLOW | os.O_CLOEXEC, 0o400, dir_fd=dfd)
-                try:
-                    os.fchmod(fd, 0o400)
-                    _write_all(fd, script)
-                finally:
-                    os.close(fd)
-                # The owner: a ct dir of a live tool process is never stale.
-                fd = os.open(VM_FILES["owner_pid"], os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                             | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
-                try:
-                    _write_all(fd, f"{os.getpid()}\n".encode("ascii"))
-                finally:
-                    os.close(fd)
-            finally:
-                os.close(dfd)
-        except BaseException:
-            _remove_script_dir(root, dir_name)
-            raise
     finally:
         os.close(vfd)
     return token, vms / dir_name / CT_SCRIPT_NAME
@@ -3733,11 +4410,13 @@ def _ct_outcome(done, index, phase, start):
     could not start the container process; otherwise, and for any other
     exit code, the code passes through as the script's own (bash exits 127
     for a command it cannot find)."""
-    output, truncated = _cut(done.stdout)
+    output, truncated = _cut_result(done)
     stderr = _cut(done.stderr)[0]
     code = done.returncode
     reason = ""
-    if code == PODMAN_FAILED_CODE:
+    if _output_capped(done):        # the podman client was killed at the read ceiling
+        reason, code, truncated = OUTPUT_CAP_REASON, None, True
+    elif code == PODMAN_FAILED_CODE:
         reason = "podman failed"
     elif code in NOT_RUNNABLE_CODES and runtime_start_failed(stderr):
         low = stderr.lower()
@@ -3762,14 +4441,16 @@ def run_container_step(image_ref, command_text, timeout_s, phase, index, work_ro
     from `image_ref` (the step timeout clamped to 1..600 s, default 60). The
     script dir is removed afterwards, also after a failure. Returns a
     StepOutcome (class environment: podman failed, command not runnable, no
-    bash in image, step timeout; after a timeout the container is killed and
-    removed)."""
+    bash in image, step timeout, output cap; after a timeout or an output cap
+    the container is killed and removed). After the step the free-disk floor
+    is checked (BudgetStop)."""
     import subprocess
     if phase not in STEP_PHASES:
         raise LabError(2, f"phase must be one of {', '.join(STEP_PHASES)}")
     check_image_ref(image_ref)
     script = script_text(command_text).encode("utf-8")
     timeout = clamp_timeout(timeout_s)
+    check_interrupt()                   # a safe point: between steps
     token, script_path = _make_script_dir(work_root, script)
     name = f"lab-ct-{token}"
     try:
@@ -3780,13 +4461,22 @@ def run_container_step(image_ref, command_text, timeout_s, phase, index, work_ro
             done = RUN(argv, timeout=timeout, input=None)
         except subprocess.TimeoutExpired as exc:   # the client is killed, not the container
             _ct_stop(name)
-            return _ct_timeout(exc, index, phase, start)
+            outcome = _ct_timeout(exc, index, phase, start)
+        except Interrupted:             # the client is killed; the container is too
+            with cleanup_scope():
+                _ct_stop(name)
+            raise
         except OSError:
             step = make_step(index, phase, None, _seconds(start), b"")
-            return StepOutcome(step, "environment", "podman failed", b"")
-        return _ct_outcome(done, index, phase, start)
+            outcome = StepOutcome(step, "environment", "podman failed", b"")
+        else:
+            outcome = _ct_outcome(done, index, phase, start)
+            if outcome.reason == OUTPUT_CAP_REASON:     # the container still runs
+                _ct_stop(name)
     finally:
         _remove_script_dir(work_root, script_path.parent.name)
+    check_free_disk(lab_paths(work_root).cache)
+    return outcome
 
 
 class ImageMissingStop(ApprovalStop):
@@ -3870,11 +4560,15 @@ def prepare_container_image(family, image_ref, packages, scenario, root=None,
     except subprocess.TimeoutExpired as exc:
         _ct_stop(name)
         raise _setup_failure("package install", _ct_timeout(exc, 0, "setup", start)) from None
+    except Interrupted:
+        with cleanup_scope():
+            _quiet_podman(podman_argv("rm", name=name, force=True))
+        raise
     except OSError:
         raise _ct_env("podman failed") from None
     outcome = _ct_outcome(done, 0, "setup", start)
     if outcome.cls is not None or outcome.step["exit_code"] != 0:
-        _quiet_podman(podman_argv("rm", name=name, force=True))
+        _quiet_podman(podman_argv("rm", name=name, force=True))   # also kills a running one
         raise _setup_failure("package install", outcome)
     local = prep_image_ref(name)
     if not _quiet_podman(podman_argv("commit", name=name), COMMIT_TIMEOUT_S):
@@ -3894,8 +4588,8 @@ def prepare_container_image(family, image_ref, packages, scenario, root=None,
 # --- Shutdown, boot again, phase change, row snapshots (dev/lab.md
 # sections 5 Snapshot policy, 8; ADR 0014 decisions 6 and 9). Task LB1-4a3.
 # A signal goes only to the pid of the handle's process object, and only when
-# /proc/<pid>/cmdline names the vm dir: a pid reused by another program is
-# never signalled.
+# the `pid` file holds it and /proc/<pid>/cmdline is a qemu-system-x86_64 on the
+# vm dir (_is_lab_qemu): a pid reused by another program is never signalled.
 
 POWEROFF_SSH_TIMEOUT_S = 30     # the `systemctl poweroff` call; its failure is normal
 STOP_CLEAN_S = 60               # wait for QEMU to exit after the poweroff
@@ -3990,20 +4684,20 @@ def _wait_exit(process, seconds):
 
 def _signal_vm(handle, sig):
     """Send `sig` to the handle's QEMU, only when the pid is the one of the
-    handle's process object, the `pid` file (if any) agrees, and
-    /proc/<pid>/cmdline holds the vm dir. Otherwise nothing is sent and the
-    stop fails (class environment)."""
+    handle's process object, the `pid` file holds that same pid, and the
+    identity test _is_lab_qemu passes (argv[0] `qemu-system-x86_64`, the vm
+    dir in an argument). Otherwise nothing is sent and the stop fails (class
+    environment)."""
     pid = getattr(handle.process, "pid", None)
     vp = vm_dir_paths(handle.vm_dir)
     if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
         raise _not_ready(handle, f"no usable pid ({lib.printable(repr(pid))}); not signalled")
     recorded = _pid_file(vp)
-    if recorded is not None and recorded != pid:
+    if recorded != pid:
         raise _not_ready(handle, f"pid file says {recorded}, the process is {pid}; "
                                  "not signalled")
-    needle = os.fsencode(os.path.realpath(vp.dir)) + b"/"
-    if needle not in (PROC_CMDLINE(pid) or b""):
-        raise _not_ready(handle, f"pid {pid} does not run on {display(vp.dir)}; "
+    if not _is_lab_qemu(vp.dir, pid):
+        raise _not_ready(handle, f"pid {pid} is not a {QEMU_SYSTEM} on {display(vp.dir)}; "
                                  "not signalled (a reused pid is never signalled)")
     try:
         SIGNAL(pid, sig)
@@ -4039,7 +4733,7 @@ def stop_vm(handle):
         return "clean"
     try:
         RUN(ssh_argv(vp.dir, handle.port, [REMOTE_POWEROFF]),
-            timeout=POWEROFF_SSH_TIMEOUT_S, input=None)
+            timeout=POWEROFF_SSH_TIMEOUT_S, input=None, env=ssh_env())
     except (subprocess.TimeoutExpired, OSError):
         pass
     how = "clean"
@@ -4059,7 +4753,9 @@ def stop_vm(handle):
 def boot_existing(handle_or_meta, restrict):
     """Boot the SAME overlay again (never recreated): qemu_argv, SPAWN, the
     `pid` file, wait_ready. A handle is updated in place (new process); a
-    meta.json dict gives a new handle. Returns the handle."""
+    meta.json dict gives a new handle. The firmware is the handle's (a
+    handle rebuilt from meta.json: UEFI when uefi-needed.txt lists its
+    base). Returns the handle."""
     if isinstance(handle_or_meta, dict):
         meta = handle_or_meta
         vp = vm_paths(None, meta.get("vm"))
@@ -4071,6 +4767,9 @@ def boot_existing(handle_or_meta, restrict):
         vp = vm_dir_paths(handle.vm_dir)
     if handle.process is not None and handle.process.poll() is None:
         raise LabError(1, f"vm {handle.vm_id} is still running; stop it first", "environment")
+    firmware = getattr(handle, "firmware", _UNSET)
+    if firmware is _UNSET:              # a handle not made by start_vm: uefi-needed.txt decides
+        firmware = handle.firmware = image_firmware(lab_paths(), handle.base_name)
     try:
         info = os.lstat(vp.overlay)
     except FileNotFoundError:
@@ -4085,7 +4784,7 @@ def boot_existing(handle_or_meta, restrict):
     if other is not None:
         raise LabError(1, f"vm {other[0]} is running (owner pid {other[1]}); "
                           "one VM at a time", "environment")
-    argv = qemu_argv(vp.dir, handle.port, restrict, open_guard(paths))
+    argv = qemu_argv(vp.dir, handle.port, restrict, open_guard(paths), firmware)
     try:
         process = SPAWN(argv)
     except OSError as exc:
@@ -4150,17 +4849,25 @@ def revert_pre_row(handle, row_index):
 @contextlib.contextmanager
 def row_snapshot(handle, row_index, changes_state):
     """Around one row: for `changes_state` take `pre-<n>` before and revert
-    to it after, always, also when the body raises (Snapshot policy)."""
+    to it after, always, also when the body raises (Snapshot policy), except
+    for a cap stop (OverlayCapStop, BudgetStop): the scenario or run ends and
+    the VM is destroyed, so no revert boots it again; the same for a stop
+    signal (Interrupted)."""
     if not changes_state:
         yield handle
         return
     if handle.phase != "steps":
         raise LabError(2, "a state-changing row runs only in phase steps")
     snapshot_pre_row(handle, row_index)
+    capped = False
     try:
         yield handle
+    except (OverlayCapStop, BudgetStop, Interrupted):
+        capped = True                   # the VM is stopped and destroyed: no revert
+        raise
     finally:
-        revert_pre_row(handle, row_index)
+        if not capped:
+            revert_pre_row(handle, row_index)
 
 
 # --- `up` and `collect` (dev/lab.md section 2)
@@ -4180,8 +4887,7 @@ def collect_argv(vm_dir, port, guest_path):
         raise LabError(2, f"collect path {lib.printable(repr(guest_path))} must match "
                           f"{COLLECT_PATH_RE.pattern} without `..`")
     remote = f"sudo -n head -c {COLLECT_MAX_BYTES + 1} -- {guest_path}"
-    return ["ssh", "-i", str(vp.key), "-p", str(port), *SSH_OPTIONS,
-            f"{VM_USER}@{SSH_HOST}", remote]
+    return [*_ssh_head(vp, port), remote]
 
 
 def collect_name(guest_path):
@@ -4226,12 +4932,15 @@ def collect_files(handle, guest_paths, run_id):
         for guest_path in guest_paths:
             try:
                 done = RUN(collect_argv(handle.vm_dir, handle.port, guest_path),
-                           timeout=COLLECT_TIMEOUT_S, input=None)
+                           timeout=COLLECT_TIMEOUT_S, input=None, env=ssh_env(),
+                           max_bytes=COLLECT_MAX_BYTES + 1)
             except (subprocess.TimeoutExpired, OSError):
                 out.append((guest_path, None, "ssh failed"))
                 continue
             data = done.stdout or b""
-            if done.returncode != 0:
+            if getattr(done, "killed", None):
+                out.append((guest_path, None, f"over {COLLECT_MAX_BYTES} bytes; not copied"))
+            elif done.returncode != 0:
                 out.append((guest_path, None, f"exit {done.returncode}"))
             elif len(data) > COLLECT_MAX_BYTES:
                 out.append((guest_path, None, f"over {COLLECT_MAX_BYTES} bytes; not copied"))
@@ -4260,9 +4969,10 @@ def pick_target(scenario, name=None):
     return targets[name]
 
 
-def needs_setup(target):
-    return (target.get("network") == "setup" or bool(target.get("packages"))
-            or bool(target.get("setup")))
+def needs_network_phase(target):
+    """Phase 1 (network, no restrict) only for packages (human decision
+    2026-12-07); setup commands run offline in phase 2."""
+    return bool(target.get("packages"))
 
 
 def make_vm_id(scenario, target):
@@ -4273,8 +4983,8 @@ def make_vm_id(scenario, target):
 
 def up(scenario_path, target_name=None, keep=False, root=None):
     """Boot one VM target of a scenario and bring it to phase steps: image
-    approval, protected base, start_vm, phase 1 (packages and setup) when the
-    target needs it, enter_steps_phase. On a failure after the boot the guest
+    approval, protected base, start_vm, phase 1 only for packages,
+    enter_steps_phase, then the setup commands offline. On a failure after the boot the guest
     is stopped (the vm dir stays for the log). Returns the handle."""
     paths = lab_paths(root)
     scenario = load_scenario(scenario_path)
@@ -4290,29 +5000,29 @@ def up(scenario_path, target_name=None, keep=False, root=None):
         raise LabError(1, f"{display(base.final)} is missing; run `lab base "
                           f"{target['image']} --image {target['image']}` first", "environment")
     label = _scenario_label(scenario["path"], paths.root)
-    setup = needs_setup(target)
+    setup = needs_network_phase(target)
     for line in destroy_stale(paths.root).lines:      # section 10: stale dirs first
         print(lib.printable(f"lab: stale: {line}"), file=sys.stderr)
+    check_interrupt()
     vm_id = make_vm_id(scenario, target)
-    handle = start_vm(paths.root, vm_id, target["image"], target["name"],
-                      "setup" if setup else "steps", not setup, scenario=label)
+    handle = start_ready_vm(paths.root, vm_id, target, "setup" if setup else "steps",
+                            not setup, scenario=label)
     try:
-        wait_ready(handle)
-        if setup:
-            prepare_guest(handle, target, target["packages"], target["setup"],
-                          scenario["path"], root=paths.root)
-        enter_steps_phase(handle)
+        bring_up_vm(handle, target, scenario["path"], root=paths.root, ready=True)
         if keep:
             _vp, dfd = _open_vm_dir(handle.vm_dir)
             try:
                 _write_new(dfd, VM_FILES["keep"], "keep\n", handle.vm_dir / VM_FILES["keep"])
             finally:
                 os.close(dfd)
-    except BaseException:
-        try:
-            stop_vm(handle)
-        except Exception:               # the first failure is the one reported
-            pass
+    except BaseException as exc:
+        with cleanup_scope():
+            try:
+                stop_vm(handle)
+            except Exception:           # the first failure is the one reported
+                pass
+            if isinstance(exc, Interrupted):
+                release_own_lock(paths.root)
         raise
     return handle
 
@@ -4418,13 +5128,15 @@ class ScenarioOutcome:
     """What run_scenario learned: the pairs, the result run ids written, a
     stop (None or one of SCENARIO_STOPS with `stop_item` / `stop_reason`)
     and the elapsed seconds. `time_cap` is True when the 30-minute cap ended
-    the scenario (exit 3 for the loop)."""
+    the scenario (exit 3 for the loop); `overlay_cap` when the 4 GiB overlay
+    cap did."""
 
     def __init__(self, path, card_id, pairs, started):
         self.path, self.card, self.pairs, self.started = Path(path), card_id, pairs, started
         self.stop = self.stop_item = None
         self.stop_reason = ""
         self.time_cap = False
+        self.overlay_cap = False
         self.elapsed_s = 0
 
     @property
@@ -4521,10 +5233,25 @@ def _result_target(target, kind, image_row, guard, paths):
     else:
         pinned = str(image_row.get("digest", ""))
         digest = pinned if pinned.startswith("sha256:") else None
-    stand_in = bool(image_row.get("stand_in"))
+    stand_in = image_row.get("stand_in") is True        # from the image row, not the scenario
     return {"name": target["name"], "kind": kind, "family": target["family"],
             "release": target["release"], "image": target["image"], "image_digest": digest,
-            "stand_in": stand_in, "stand_in_for": target["release"] if stand_in else None}
+            "stand_in": stand_in,
+            "stand_in_for": image_row.get("release") if stand_in else None}
+
+
+def check_declared(targets, image_rows):
+    """Every target's `family` and `release` must equal those of the image row
+    it names (a stand-in row names the release it stands for); else exit 2,
+    class scenario bug, before anything starts."""
+    for target in targets:
+        row = image_rows[target["name"]]
+        declared = (target["family"], target["release"])
+        claimed = (row.get("family"), row.get("release"))
+        if declared != claimed:
+            raise LabError(2, f"target {target['name']} declares family {declared[0]} "
+                              f"release {declared[1]}, but image row {row.get('name')} is "
+                              f"family {claimed[0]} release {claimed[1]}", "scenario bug")
 
 
 def _is_spawn_failure(exc):
@@ -4558,7 +5285,7 @@ def _failed_checks(evaluation, exit_code):
 
 
 def _build(pair, card, scenario, scenario_path, rtarget, started, steps, evaluation, cls,
-           network, snapshot):
+           network, snapshot, guest=None, qemu=None, firmware=None):
     """The result dict of a pair: a command result, or a claim result
     (goal claim, claim = {statement, sha256}, never tag eligible)."""
     evaluation = dict(evaluation)
@@ -4574,9 +5301,11 @@ def _build(pair, card, scenario, scenario_path, rtarget, started, steps, evaluat
     result = build_result(card_id=card.id, card_row=card_row, target=rtarget,
                           started=started, finished=NOW(), steps=steps,
                           evaluation=evaluation, previous_tag=previous, scenario=scenario,
-                          host={"kernel": os.uname().release, "qemu": None,
+                          guest=guest,
+                          host={"kernel": os.uname().release, "qemu": qemu,
                                 "tool": TOOL_VERSION},
-                          network=network, fixture=fixture, snapshot=snapshot, cls=cls)
+                          network=network, fixture=fixture, snapshot=snapshot, cls=cls,
+                          firmware=firmware)
     result["scenario"]["path"] = scenario_path      # relative to the lab root
     if pair.goal == "claim":
         statement = pair.step["statement"].strip()
@@ -4594,6 +5323,7 @@ def _run_pair(ctx, pair, runner, handle=None):
     asks for one. A failed step decides the pair; an exception from the
     runner or the snapshot ends the target (the caller handles it)."""
     out = ctx.outcome
+    check_interrupt()                   # a safe point: between rows
     _check_time(out)
     started = NOW()
     steps = [dict(step, index=i) for i, step in enumerate(ctx.setup_steps)]
@@ -4630,7 +5360,8 @@ def _run_pair(ctx, pair, runner, handle=None):
         cls, why = _check_failure_class(pair, done)
         pair.fail(cls, why or _failed_checks(evaluation, done.step["exit_code"]))
     result = _build(pair, ctx.card, ctx.scenario, ctx.label, ctx.rtarget, started, steps,
-                    evaluation, cls, ctx.network, snapshot)
+                    evaluation, cls, ctx.network, snapshot, guest=ctx.guest, qemu=ctx.qemu,
+                    firmware=getattr(ctx, "firmware", None))
     pair.run_id = result["run_id"]
     pair.tag_eligible = result["tag_eligible"]
     if ctx.console_run_id is None:
@@ -4640,6 +5371,154 @@ def _run_pair(ctx, pair, runner, handle=None):
             pair.written = write_result(result, ctx.results_dir)
         except LabError as exc:         # the run happened; its evidence could not be kept
             pair.fail(exc.cls or "environment", f"result not written: {exc.message}")
+
+
+# --- Guest and host identity of a result (task LB1b-6; section 6 `guest`, `host`).
+# One fixed tool-made probe per target, through the step machinery (never a
+# step record); its output is data, parsed by strict patterns only.
+
+PROBE_TIMEOUT_S = 30
+PROBE_OS_RELEASE = '. /etc/os-release; echo "$ID"; echo "$VERSION_ID"'
+PROBE_VM_SCRIPT = "uname -r\n" + PROBE_OS_RELEASE     # kernel, id, version: one per line
+PROBE_CT_SCRIPT = PROBE_OS_RELEASE                    # a container shares the host kernel
+GUEST_KERNEL_RE = re.compile(r"^[0-9A-Za-z._+~-]{1,100}\Z")
+GUEST_ID_RE = re.compile(r"^[a-z0-9._-]{1,40}\Z")
+GUEST_VERSION_RE = re.compile(r"^[0-9A-Za-z._-]{1,20}\Z")
+GUEST_UNKNOWN = {"kernel": None, "os_release_id": None, "version_id": None}
+GUEST_PROBE_FAILED = "guest probe failed"
+IMAGE_MISMATCH = "image does not match declared release"
+FAMILY_OS_IDS = {
+    "debian": ("debian", "ubuntu"),
+    "rhel": ("almalinux", "rocky", "rhel", "centos", "ol"),
+    "sles": ("sles", "sled", "opensuse-leap"),
+}
+# (release pattern, rule): `major` the part of version_id before the first
+# dot equals group 1; `exact` version_id equals the template filled with the groups.
+RELEASE_VERSION_RULES = (
+    (re.compile(r"^debian([0-9]+)\Z"), "major", None),
+    (re.compile(r"^ubuntu([0-9]{2})([0-9]{2})\Z"), "exact", "{0}.{1}"),
+    (re.compile(r"^rhel([0-9]+)\Z"), "major", None),
+    (re.compile(r"^sles15sp([0-9]+)\Z"), "exact", "15.{0}"),
+    (re.compile(r"^sles([0-9]+)\Z"), "major", None),
+)
+QEMU_VERSION_RE = re.compile(r"^QEMU emulator version ([0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4})"
+                             r"(?: \([ -~]{0,200}\))?\Z")
+QEMU_VERSION_TIMEOUT_S = 30
+_UNSET = object()
+_QEMU_VERSION = _UNSET          # host.qemu, asked once per process (tests reset it)
+
+
+def _probe_values(stdout, patterns):
+    """One value per line of the probe output, each kept only when it
+    matches its pattern, else None."""
+    lines = _text(stdout).split("\n")
+    return [lines[i] if i < len(lines) and pattern.match(lines[i]) else None
+            for i, pattern in enumerate(patterns)]
+
+
+def _probe_failed(detail):
+    exc = LabError(1, f"{GUEST_PROBE_FAILED}: {detail}", "environment")
+    exc.reason = GUEST_PROBE_FAILED
+    return exc
+
+
+def probe_vm_guest(handle):
+    """`uname -r` and os-release of the phase 2 guest through upload and
+    run (run_step). Returns {kernel, os_release_id, version_id}, a value
+    None when it does not match its pattern. ssh failing is LabError 1,
+    class environment, `guest probe failed`."""
+    done = run_step(handle, PROBE_VM_SCRIPT, PROBE_TIMEOUT_S, "command", 0)
+    if done.cls is not None:
+        raise _probe_failed(done.reason)
+    kernel, os_id, version = _probe_values(
+        done.stdout, (GUEST_KERNEL_RE, GUEST_ID_RE, GUEST_VERSION_RE))
+    return {"kernel": kernel, "os_release_id": os_id, "version_id": version}
+
+
+def probe_container_guest(image_ref, root=None):
+    """os-release of a container image through one step-like container run
+    (run_container_step: the same isolation and script mount). `kernel` is
+    always None: a container shares the workstation kernel."""
+    done = run_container_step(image_ref, PROBE_CT_SCRIPT, PROBE_TIMEOUT_S, "command", 0,
+                              root)
+    if done.cls is not None:
+        raise _probe_failed(done.reason)
+    os_id, version = _probe_values(done.stdout, (GUEST_ID_RE, GUEST_VERSION_RE))
+    return {"kernel": None, "os_release_id": os_id, "version_id": version}
+
+
+def identity_problem(release, os_id, version):
+    """None when os-release id and version are plausible for `release`
+    (a release of lib.RELEASES), else the reason. A None value is not
+    checked (the caller notes it)."""
+    family = lib.RELEASES.get(release)
+    mismatch = f"{IMAGE_MISMATCH}: {release} vs {os_id} {version}"
+    if os_id is None:
+        return None                 # nothing to compare: the version alone proves nothing
+    if os_id not in FAMILY_OS_IDS.get(family, ()):
+        return mismatch
+    if version is None:
+        return None
+    for pattern, rule, template in RELEASE_VERSION_RULES:
+        found = pattern.match(release)
+        if not found:
+            continue
+        if rule == "exact":
+            ok = version == template.format(*found.groups())
+        else:
+            major = version.split(".", 1)[0]
+            ok = major.isdigit() and int(major) == int(found.group(1))
+        return None if ok else mismatch
+    return mismatch                 # a release without a rule is never accepted
+
+
+def _record_guest(ctx, target, guest):
+    """Keep the probed guest for every result of the target; end the target
+    (class environment) when the image does not fit the declared release."""
+    ctx.guest = dict(guest)
+    os_id, version = guest["os_release_id"], guest["version_id"]
+    if os_id is None or version is None:
+        ctx.notes.append(f"guest probe of {target['name']}: os-release id or version "
+                         "unreadable (null); identity cross-check "
+                         + ("skipped" if os_id is None else "of the version skipped"))
+    if ctx.rtarget["kind"] == "vm" and guest["kernel"] is None:
+        ctx.notes.append(f"guest probe of {target['name']}: kernel unreadable (null)")
+    if os_id is None:
+        return
+    problem = identity_problem(target["release"], os_id, version)
+    if problem:
+        exc = LabError(1, problem, "environment")
+        exc.reason = problem
+        raise exc
+
+
+def qemu_version_argv(guard):
+    """`qemu-system-x86_64 --version`, built by guarded_argv."""
+    return guarded_argv(QEMU_SYSTEM, [QEMU_VERSION_FLAG], guard)
+
+
+def parse_qemu_version(stdout):
+    """x.y.z of the first line `QEMU emulator version x.y.z [(...)]`, else None."""
+    first = _text(stdout).split("\n", 1)[0]
+    found = QEMU_VERSION_RE.match(first)
+    return found.group(1) if found else None
+
+
+def host_qemu_version(guard):
+    """host.qemu: asked once per process through RUN, then cached (None
+    when the call fails or the output does not match)."""
+    global _QEMU_VERSION
+    import subprocess
+    if _QEMU_VERSION is _UNSET:
+        version = None
+        try:
+            done = RUN(qemu_version_argv(guard), timeout=QEMU_VERSION_TIMEOUT_S, input=None)
+            if done.returncode == 0:
+                version = parse_qemu_version(done.stdout)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+        _QEMU_VERSION = version
+    return _QEMU_VERSION
 
 
 def _drop_owner_pid(vm_dir):
@@ -4662,6 +5541,11 @@ def _end_vm(ctx, vm_id, handle, keep_dir):
     the console tail to logs/<run id or session id>/, then (unless
     `keep_dir`) destroy the vm dir and release registered.lock. Returns the
     notes of parts that failed."""
+    with cleanup_scope():
+        return _end_vm_parts(ctx, vm_id, handle, keep_dir)
+
+
+def _end_vm_parts(ctx, vm_id, handle, keep_dir):
     notes = []
     paths = ctx.paths
     vdir = paths.vms / vm_id
@@ -4692,20 +5576,19 @@ def _end_vm(ctx, vm_id, handle, keep_dir):
 
 
 def _run_vm_target(ctx, target, group):
-    setup = needs_setup(target)
+    setup = needs_network_phase(target)
     joined = "\n".join([ctx.scenario["sha256"], target["name"], ctx.session_id,
                         iso(NOW())])
-    vm_id = "run-" + sha256_hex(joined.encode("utf-8"))[:8]
+    current = ["run-" + sha256_hex(joined.encode("utf-8"))[:8]]   # the UEFI retry renames it
     handle, protected = None, False
     try:
-        handle = start_vm(ctx.paths.root, vm_id, target["image"], target["name"],
-                          "setup" if setup else "steps", not setup, scenario=ctx.label)
-        wait_ready(handle)
-        if setup:
-            ctx.setup_steps = prepare_guest(handle, target, target["packages"],
-                                            target["setup"], ctx.scenario["path"],
-                                            root=ctx.paths.root)
-        enter_steps_phase(handle)
+        handle = start_ready_vm(ctx.paths.root, current[0], target,
+                                "setup" if setup else "steps", not setup, scenario=ctx.label,
+                                on_start=lambda vm: current.__setitem__(0, vm))
+        ctx.firmware = firmware_label(handle.firmware)
+        ctx.setup_steps = bring_up_vm(
+            handle, target, ctx.scenario["path"], root=ctx.paths.root,
+            after_ready=lambda h: _record_guest(ctx, target, probe_vm_guest(h)), ready=True)
         ctx.started_pairs = True
         for pair in group:
             ctx.current = pair
@@ -4716,7 +5599,7 @@ def _run_vm_target(ctx, target, group):
         protected = True
         raise
     finally:
-        ctx.notes += _end_vm(ctx, vm_id, handle, keep_dir=protected)
+        ctx.notes += _end_vm(ctx, current[0], handle, keep_dir=protected)
 
 
 def _run_container_target(ctx, target, image_row, group):
@@ -4726,6 +5609,7 @@ def _run_container_target(ctx, target, image_row, group):
         local, cleanup_image = prepare_container_image(
             target["family"], ref, target["packages"], ctx.scenario["path"],
             root=ctx.paths.root)
+        _record_guest(ctx, target, probe_container_guest(local, ctx.paths.root))
         ctx.started_pairs = True
         for pair in group:
             ctx.current = pair
@@ -4733,7 +5617,9 @@ def _run_container_target(ctx, target, image_row, group):
                       run_container_step(local, text, timeout, phase, index, ctx.paths.root))
         ctx.current = None
     finally:
-        if cleanup_image is not None and not cleanup_image():
+        with cleanup_scope():
+            removed = cleanup_image is None or cleanup_image()
+        if not removed:
             ctx.notes.append(f"podman rmi of the prep image of {target['name']} failed")
 
 
@@ -4756,12 +5642,20 @@ def run_scenario(path, session_id, root=None, cards_dir=None, results_dir=None):
     1. Load, match, classify and render every pair before any process
        starts; a refusal fails that pair, which is skipped.
     2. open_guard (registry check), the free-disk floor (stop budget) and the
-       approvals of every image and package used (stop approval).
+       approvals of every image and package used (stop approval); each
+       target's family and release must equal its image row's (check_declared,
+       exit 2 class scenario bug).
     3. Per target, in scenario order: a container target through
-       prepare_container_image and run_container_step; a VM target through
-       start_vm (phase setup only when needs_setup), wait_ready,
-       prepare_guest, enter_steps_phase. The 30-minute cap is checked
-       between steps (class environment, `time cap`).
+       prepare_container_image, probe_container_guest and run_container_step;
+       a VM target through host_qemu_version, start_ready_vm (start_vm and
+       wait_ready with the UEFI fallback; phase setup only for packages),
+       prepare_guest, enter_steps_phase, probe_vm_guest, run_setup_commands (bring_up_vm). A probed os-release
+       that does not fit the declared release ends the target (environment).
+       The 30-minute cap is checked between steps (class environment, `time cap`).
+       After every step run_step and run_container_step check the free-disk
+       floor (BudgetStop: a whole-run stop, the VM stopped first) and, for a
+       VM, the 4 GiB overlay cap (OverlayCapStop: ends the scenario, class
+       environment, `overlay cap`).
     4. Per pair: `pre` steps, the command inside row_snapshot (VM), the
        checks (evaluate); the result file only for a pass or a card
        disagreement (section 6).
@@ -4794,6 +5688,7 @@ def run_scenario(path, session_id, root=None, cards_dir=None, results_dir=None):
     except ApprovalStop as exc:
         outcome.set_stop("approval", exc.message, exc.item)
         return outcome.finish("approval stop")
+    check_declared(targets, image_rows)
     kinds = {}
     for target in targets:
         kinds[target["name"]] = kind = _target_kind(image_rows[target["name"]])
@@ -4819,12 +5714,15 @@ def run_scenario(path, session_id, root=None, cards_dir=None, results_dir=None):
             ctx.current, ctx.started_pairs = None, False
             ctx.rtarget = _result_target(target, kind, image_rows[target["name"]], guard,
                                          paths)
-            ctx.network = ("setup" if (needs_setup(target) if kind == "vm"
-                                       else target["packages"]) else "off")
+            ctx.network = "setup" if target["packages"] else "off"
+            ctx.guest = dict(GUEST_UNKNOWN)
+            ctx.qemu = None
+            ctx.firmware = None             # set for a VM target once it booted
             try:
                 if _over_time(outcome):
                     raise _TimeCap()
                 if kind == "vm":
+                    ctx.qemu = host_qemu_version(guard)
                     _run_vm_target(ctx, target, group)
                 else:
                     _run_container_target(ctx, target, image_rows[target["name"]], group)
@@ -4832,6 +5730,10 @@ def run_scenario(path, session_id, root=None, cards_dir=None, results_dir=None):
                 outcome.time_cap = True
                 _end_group(ctx, group, "environment", TIME_CAP_REASON)
                 return outcome.finish(f"scenario ended: {TIME_CAP_REASON}")
+            except OverlayCapStop:
+                outcome.overlay_cap = True
+                _end_group(ctx, group, "environment", OVERLAY_CAP_REASON)
+                return outcome.finish(f"scenario ended: {OVERLAY_CAP_REASON}")
             except ApprovalStop as exc:
                 outcome.set_stop("approval", exc.message, exc.item)
                 return outcome.finish("approval stop")
@@ -4851,6 +5753,9 @@ def run_scenario(path, session_id, root=None, cards_dir=None, results_dir=None):
     except BudgetStop as exc:
         outcome.set_stop("budget", exc.message)
         return outcome.finish("budget stop")
+    except Interrupted as exc:           # the cleanup of the target ran already
+        exc.outcome = outcome.finish("interrupted")
+        raise
     return outcome.finish()
 
 
@@ -5071,7 +5976,7 @@ def enforce_cache_cap(root=None, at_end=False, reserve=0):
 def destroy_vm(vm, root=None):
     """Remove one vm dir: its overlay, seed, key and the other files, then the
     dir. Refuses a path outside dev/cache/lab/vms/, a dir whose owner pid is
-    alive, a dir whose QEMU (`pid` file, command line holding the dir) runs,
+    alive, a dir whose QEMU (`pid` file, _is_lab_qemu) runs,
     and a protected file (also one reached by a symbolic link or hard link);
     nothing is deleted until every entry has been checked. Releases
     registered.lock when it names this vm. Returns the removed paths."""
@@ -5122,15 +6027,58 @@ def _qemu_needle(vdir):
     return os.fsencode(os.path.realpath(vdir)) + b"/"
 
 
+QEMU_ARGV0 = os.fsencode(QEMU_SYSTEM)
+DIR_CONTEXT_BYTES = (b"=", b":", b",")   # what may stand before a path inside an argument
+
+
+def _cmdline_argv(raw):
+    """The argv list of the raw bytes of /proc/<pid>/cmdline (NUL separated);
+    [] when empty."""
+    if not raw:
+        return []
+    parts = raw.split(b"\0")
+    if parts and parts[-1] == b"":
+        parts.pop()
+    return parts
+
+
+def _is_qemu_argv0(arg):
+    """argv[0] is `qemu-system-x86_64`, alone or after a directory."""
+    return arg == QEMU_ARGV0 or arg.endswith(b"/" + QEMU_ARGV0)
+
+
+def _arg_holds_dir(arg, needle):
+    """True when `needle` (the real vm dir and `/`) stands in `arg` as a path:
+    at its start, or right after `=`, `:` or `,` (`file:<dir>/console.log`,
+    `file=<dir>/overlay.qcow2,if=virtio`). The dir inside a longer path
+    (`/backup<dir>/x`) or inside a word does not count."""
+    at = arg.find(needle)
+    while at != -1:
+        if at == 0 or arg[at - 1:at] in DIR_CONTEXT_BYTES:
+            return True
+        at = arg.find(needle, at + 1)
+    return False
+
+
 def _is_lab_qemu(vdir, pid):
-    """/proc/<pid>/cmdline holds the real path of `vdir` followed by `/`."""
-    return _qemu_needle(vdir) in (PROC_CMDLINE(pid) or b"")
+    """The identity test before any signal to `pid`: the `pid` file of the vm
+    dir holds this pid; argv[0] of /proc/<pid>/cmdline is `qemu-system-x86_64`
+    (alone or after a directory); and an argument after it holds the real vm
+    dir followed by `/` as a path (_arg_holds_dir). A pid reused by another
+    program (a shell, `sleep`) that merely mentions the dir fails."""
+    if _dir_pid(vdir, VM_FILES["pid"]) != pid:
+        return False
+    argv = _cmdline_argv(PROC_CMDLINE(pid) or b"")
+    if not argv or not _is_qemu_argv0(argv[0]):
+        return False
+    needle = _qemu_needle(vdir)
+    return any(_arg_holds_dir(arg, needle) for arg in argv[1:])
 
 
 def lab_qemu_pid(vdir):
-    """The pid of the vm dir's `pid` file when that pid is alive and its
-    command line holds the vm dir; else None (no file, a link, not a
-    number, dead, or a reused pid of another program)."""
+    """The pid of the vm dir's `pid` file when that pid is alive and passes
+    _is_lab_qemu (qemu-system-x86_64 on the vm dir); else None (no file, a
+    link, not a number, dead, or a reused pid of another program)."""
     pid = _dir_pid(vdir, VM_FILES["pid"])
     if pid is None or pid <= 1 or not PID_ALIVE(pid) or not _is_lab_qemu(vdir, pid):
         return None
@@ -5186,8 +6134,8 @@ def _wait_pid_gone(pid, seconds):
 
 def _kill_stale_qemu(vdir, name, lines):
     """SIGTERM, up to 30 s, SIGKILL, up to 10 s for the QEMU of a stale vm
-    dir. Only the pid of its own `pid` file, and only while that pid's
-    command line holds the vm dir, is ever signalled."""
+    dir. Only the pid of its own `pid` file, and only while _is_lab_qemu
+    holds for it, is ever signalled."""
     pid = _dir_pid(vdir, VM_FILES["pid"])
     if pid is None or pid <= 1 or not PID_ALIVE(pid):
         return
@@ -5208,10 +6156,11 @@ def _kill_stale_qemu(vdir, name, lines):
 
 def destroy_stale(root=None):
     """`destroy --stale` (section 10): for every stale dir of stale_vms, stop
-    its QEMU (only a pid whose command line holds the vm dir), `podman rm -f`
+    its QEMU (only a pid that passes _is_lab_qemu), `podman rm -f`
     the container of a ct dir (best effort), then remove the dir through
     destroy_vm (which refuses a live owner, a live QEMU and protected files)
-    and release registered.lock when it names that vm. Returns
+    and release registered.lock when it names that vm. Then it removes the
+    `.new-<pid>-<name>` dirs of dead pids (stale_new_dirs). Returns
     StaleResult(lines, failed); failed is True when a dir stayed."""
     paths = lab_paths(root)
     scan = stale_vms(paths.root)
@@ -5237,7 +6186,18 @@ def destroy_stale(root=None):
         if paths.registered_lock in removed:
             lines.append(f"{name}: released registered.lock")
         lines.append(f"destroyed  {name}")
-    if not scan.stale and not scan.skipped:
+    leftovers = stale_new_dirs(paths.root)      # a process that died inside _make_owned_dir
+    if leftovers:
+        _vms, vfd = _open_vms(paths.root)
+        try:
+            for name in leftovers:
+                _remove_new_dir(vfd, name)
+                gone = not os.path.lexists(paths.vms / name)
+                lines.append(f"destroyed  {name}" if gone else f"{name}: not removed")
+                failed = failed or not gone
+        finally:
+            os.close(vfd)
+    if not scan.stale and not scan.skipped and not leftovers:
         lines.append("no stale vm dirs")
     return StaleResult(lines, failed)
 
@@ -5326,7 +6286,7 @@ SESSION_NAME_RE = re.compile(r"^([0-9]{8}-[0-9a-f]{8})\.json\Z")
 REQUESTS_READ_MAX_BYTES = 64 * KIB      # new bytes of requests.txt read per session
 SESSION_TOKEN = _token                  # the 8 hex digits of a session id
 WHOLE_RUN_STOPS = ("host", "budget", "protected")
-WHOLE_RUN_EXIT = {"host": 1, "budget": 3, "protected": 1}
+WHOLE_RUN_EXIT = {"host": 1, "budget": 3, "protected": 1, "interrupted": 1}
 ANSWER_DATE = "<date>"                  # the human writes the date of the answer
 SESSION_KEYS = ("schema", "session", "started", "finished", "host", "max_hours",
                 "scenarios", "stale", "outcomes", "stop", "requests", "tags",
@@ -5545,12 +6505,47 @@ def run_exit(session):
     return 0
 
 
-def run(scenario_args, all_scenarios=False, max_hours=RUN_MAX_HOURS_DEFAULT, root=None):
+APPLY_SKIP_STOPS = ("host", "protected", "interrupted")   # `run --apply` writes nothing after these
+
+
+def run_apply(paths, session, card_ids):
+    """`run --apply`: after the loop, the end-of-run cleanup and a save of
+    the session file, call apply_cards (no --refresh, so never a drop) for
+    the cards that got a result file in this session, with this session's
+    id, so the TAGS lines land in its `tags`. Returns note lines `apply:
+    ...`; an error in apply is a note and never changes the exit code."""
+    kind = (session.get("stop") or {}).get("kind")
+    if kind == "interrupted":
+        return ["apply: skipped after a stop signal; run `tools/lab apply` by hand"]
+    if kind in APPLY_SKIP_STOPS:
+        return [f"apply: skipped after a {kind} stop; the environment is suspect"]
+    notes = []
+    if kind == "budget":
+        notes.append("apply: the run ended on a budget stop; the results written "
+                     "before it are applied")
+    ids = list(dict.fromkeys(card_ids))
+    if not ids:
+        return notes + ["apply: no result file written in this run; nothing to apply"]
+    try:
+        _code, lines = apply_cards(ids, dry_run=False, refresh=False,
+                                   session_id=session["session"], root=paths.root)
+        stored = load_session(paths, session["session"])
+    except (LabError, OSError) as exc:
+        return notes + [_p(f"apply: {getattr(exc, 'message', None) or exc}")]
+    session["tags"] = [_p(tag) for tag in stored.get("tags") or []]
+    session["tag_drops"] = int(stored.get("tag_drops") or 0)
+    notes += [_p(f"apply: {line}") for line in lines if line.startswith(("SKIP  ", "NOTE  "))]
+    return notes
+
+
+def run(scenario_args, all_scenarios=False, max_hours=RUN_MAX_HOURS_DEFAULT, root=None,
+        apply=False):
     """The unattended loop (section 9). Returns (exit code, session dict).
     The session file is written before the first scenario and after every
     one; the report is written (and printed) at the end, also after a
     whole-run stop. An unexpected exception propagates and leaves the
-    session file with the scenarios done so far."""
+    session file with the scenarios done so far. With `apply`, run_apply
+    writes the tags of this session's results before the report."""
     if not isinstance(max_hours, (int, float)) or not 0 < max_hours < float("inf"):
         raise LabError(2, "--max-hours must be a positive number")
     paths = lab_paths(root)
@@ -5565,6 +6560,7 @@ def run(scenario_args, all_scenarios=False, max_hours=RUN_MAX_HOURS_DEFAULT, roo
                "outcomes": [], "stop": None, "requests": [], "tags": [],
                "tag_drops": 0, "elapsed_s": 0}
     requests_start = _requests_size(paths)
+    written_cards = []                  # cards with a result file written in this run
     write_session(paths, session, create=True)
 
     def save():
@@ -5582,6 +6578,7 @@ def run(scenario_args, all_scenarios=False, max_hours=RUN_MAX_HOURS_DEFAULT, roo
             print(f"lab: stale: {line}", file=sys.stderr)
         save()
         for path, label in zip(scenarios, labels):
+            check_interrupt()           # a safe point: between scenarios
             reason = run_stop_check(paths, start, max_hours)
             if reason:
                 stop("budget", reason)
@@ -5601,6 +6598,8 @@ def run(scenario_args, all_scenarios=False, max_hours=RUN_MAX_HOURS_DEFAULT, roo
                 continue
             alternatives = _alternatives(path) if outcome.stop == "approval" else None
             session["outcomes"].append(outcome_record(label, outcome, alternatives))
+            if outcome.run_ids:
+                written_cards.append(outcome.card)
             if outcome.stop in WHOLE_RUN_STOPS:
                 stop(outcome.stop, outcome.stop_reason)
                 break
@@ -5611,17 +6610,35 @@ def run(scenario_args, all_scenarios=False, max_hours=RUN_MAX_HOURS_DEFAULT, roo
             session["outcomes"].append(outcome_record(_scenario_label(
                 partial.path, paths.root), partial))
         stop("protected", exc.message)
-    session["notes"] = end_cleanup(paths, session)
-    session["finished"] = iso(NOW())
-    save()
-    text = render_report(session)
-    print(text, end="")
-    dfd = _open_plain_dir(paths.reports)
-    try:
-        name = f"{session_id}.md"
-        _write_new(dfd, name, text, paths.reports / name)
-    finally:
-        os.close(dfd)
+    except Interrupted as exc:
+        # The finally cleanups of the scenario ran while it unwound (stop_vm,
+        # console copy, destroy, registered.lock, podman rm). What is left:
+        # the partial outcome, the stop line, and a lock held by this process.
+        partial = getattr(exc, "outcome", None)
+        if partial is not None:
+            session["outcomes"].append(outcome_record(_scenario_label(
+                partial.path, paths.root), partial))
+        stop("interrupted", f"signal {exc.signal_name}")
+    # From here on a stop signal is only recorded: the end of the run (lock,
+    # session file, report) is never cut short.
+    with cleanup_scope():
+        if (session.get("stop") or {}).get("kind") == "interrupted":
+            with contextlib.suppress(LabError, OSError):
+                release_own_lock(paths.root)
+        session["notes"] = end_cleanup(paths, session)
+        if apply:
+            save()                      # apply_cards reads and updates the session file
+            session["notes"] += run_apply(paths, session, written_cards)
+        session["finished"] = iso(NOW())
+        save()
+        text = render_report(session)
+        print(text, end="")
+        dfd = _open_plain_dir(paths.reports)
+        try:
+            name = f"{session_id}.md"
+            _write_new(dfd, name, text, paths.reports / name)
+        finally:
+            os.close(dfd)
     return run_exit(session), session
 
 
@@ -5689,9 +6706,11 @@ def render_report(session):
                 refused.append(f"  alternatives: {_p(record['alternatives'])}")
     refused += [_p(line) for line in session.get("requests") or []]
     tags = [f"TAGS  {_p(tag)}" for tag in session.get("tags") or []]
+    notes = [f"NOTE  {_p(note)}" for note in session.get("notes") or []
+             if isinstance(note, str) and note.startswith("apply:")]
     date = str(session.get("started") or "")[:10]
     lines = [f"lab report {_p(date)} session {_p(session.get('session'))}"]
-    lines += ran + failed + refused + tags
+    lines += ran + failed + refused + tags + notes
     lines.append(f"ASSESS rows_with_check={with_check} rows_without_check={without_check} "
                  f"tag_drops={int(session.get('tag_drops') or 0)} "
                  f"elapsed_s={int(session.get('elapsed_s') or 0)}")
@@ -5947,10 +6966,34 @@ def plan_raise(card, results):
             new_tags[row["number"]] = "lab"
             ids += [r["run_id"] for r in cover["newest"].values()]
             lines.append(TAG_LINE.format(card=card.id, row=row["number"], old=row["tag"]))
-        elif lib.lab_coverage(releases, row["family"], row["command"], mine,
-                              card.id)["covered"]:
+        elif _injected_covers(releases, row, natural, mine, card.id):
             lines.append(f"SKIP  {card.id} row {row['number']}  skipped injected")
     return new_tags, sorted(set(ids)), lines
+
+
+def _injected_covers(releases, row, natural, mine, card_id):
+    """True when every needed family of `row` has a counting natural result
+    (lib.lab_coverage) or a passing injected command result for the same
+    fingerprint and a fitting release, and at least one injected result is
+    used. Injected results never tag, so their `tag_eligible` flag is ignored
+    here; only the SKIP line comes of this."""
+    cover = lib.lab_coverage(releases, row["family"], row["command"], natural, card_id)
+    fingerprint = lib.row_fingerprint(row["family"], row["command"])
+    any_release = list(releases or []) == ["all"]
+    found = {key: set() for key in cover["missing"]}
+    for result in mine:
+        release = (result.get("target") or {}).get("release")
+        if (result.get("card") != card_id or result.get("fixture") != "injected"
+                or result.get("goal") != "command" or result.get("outcome") != "pass"
+                or (result.get("row") or {}).get("fingerprint") != fingerprint):
+            continue
+        if not any_release and release not in (releases or []):
+            continue
+        key = lib._lab_need(row["family"], release or "")
+        if key in found:
+            found[key].add(release)
+    return bool(cover["needed"]) and bool(found) and all(
+        len(seen) >= lib.LAB_RELEASES_PER_FAMILY for seen in found.values())
 
 
 def plan_refresh(card, results_dir):
@@ -6220,7 +7263,7 @@ def verify_bases(root=None):
 
 
 def cmd_run(args):
-    return run(args.scenarios, args.all, args.max_hours)[0]
+    return run(args.scenarios, args.all, args.max_hours, apply=args.apply)[0]
 
 
 def cmd_report(args):
@@ -6281,7 +7324,8 @@ def build_parser():
                    "`destroy --stale`. Without --keep the VM counts as stale once `up` "
                    "exits (its owner pid is gone), so the next `up`, `run` or "
                    "`destroy --stale` removes it: use --keep to keep a VM. Exit 4 when "
-                   "the image or a package is not approved", cmd_up)
+                   "the image or a package is not approved; 1 after SIGTERM, SIGHUP or "
+                   "SIGINT (the guest is stopped first)", cmd_up)
     p.add_argument("scenario", metavar="SCENARIO")
     p.add_argument("--target", metavar="T", help="target name (default: the only one)")
     p.add_argument("--keep", action="store_true",
@@ -6294,13 +7338,21 @@ def build_parser():
                     "the run. Writes results, dev/cache/lab/sessions/SESSION.json (after "
                     "every scenario) and reports/SESSION.md, and prints the report. Exit: "
                     "2 usage; 1 host or protected stop; 3 budget stop; 4 an approval stop; "
-                    "1 a scenario failure; else 0", cmd_run)
+                    "1 a scenario failure; else 0. SIGTERM, SIGHUP and SIGINT end the run in "
+                    "order: guest stopped, report written with `STOP interrupted: signal "
+                    "NAME`, exit 1", cmd_run)
     p.add_argument("scenarios", nargs="*", metavar="SCENARIO",
                    help="a .toml file below dev/lab/scenarios/")
     p.add_argument("--all", action="store_true",
                    help="every dev/lab/scenarios/<topic>/<card-id>.toml, sorted by path")
     p.add_argument("--max-hours", type=float, default=RUN_MAX_HOURS_DEFAULT, metavar="N",
                    help=f"whole-run time budget in hours (default {RUN_MAX_HOURS_DEFAULT})")
+    p.add_argument("--apply", action="store_true",
+                   help="after the loop, write `lab` tags (as `apply` does) for rows whose "
+                        "results were written in this run, listed as TAGS lines in the "
+                        "report; never refreshes or lowers a tag; skipped when the run "
+                        "stopped on a host or protected stop. Without it nothing is written "
+                        "to a card")
     for name, handler, what in (("snapshot", cmd_snapshot, "take internal snapshot NAME in"),
                                 ("revert", cmd_revert, "return to internal snapshot NAME of")):
         p = verb(name, f"{what} the overlay of a lab VM, offline (the guest is stopped "
@@ -6368,8 +7420,9 @@ def build_parser():
                         "dev/cache/lab/vms/ and the dir; refuses any other path, any "
                         "protected file, a VM whose owner pid is alive and a VM whose "
                         "qemu runs. --stale: every vm or ct dir with no keep file and a "
-                        "dead owner: stops its qemu (only a pid whose command line holds "
-                        "the vm dir), removes the dir, releases registered.lock",
+                        "dead owner: stops its qemu (only a qemu-system-x86_64 process whose "
+                        "command line holds the vm dir), removes the dir, releases "
+                        "registered.lock",
              cmd_destroy)
     p.add_argument("vm", nargs="?", metavar="VM")
     p.add_argument("--stale", action="store_true")
@@ -6381,7 +7434,15 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        return args.handler(args)
+        # `run` and `up` start VMs and containers: a stop signal ends them in order.
+        with (interrupt_handlers() if args.verb in INTERRUPT_VERBS
+              else contextlib.nullcontext()):
+            return args.handler(args)
+    except Interrupted as exc:          # `up`, or `run` before its loop; cleanup ran
+        with contextlib.suppress(LabError, OSError):
+            release_own_lock(None)
+        print(lib.printable(f"lab: interrupted: signal {exc.signal_name}"), file=sys.stderr)
+        return 1
     except ProtectedStop as exc:
         print(lib.printable(exc.message), file=sys.stderr)
         if exc.detail:

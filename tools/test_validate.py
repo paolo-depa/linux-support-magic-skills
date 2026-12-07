@@ -398,7 +398,12 @@ class LabRecordTest(unittest.TestCase):
                        "family": self.lib.RELEASES[release], "release": release,
                        "image": "img", "image_digest": "sha256:" + "b" * 64,
                        "stand_in": True, "stand_in_for": release},
-            "started": started, "outcome": "pass", "class": None,
+            "scenario": {"path": "packages/lab-sample-card.toml", "sha256": "c" * 64},
+            "started": started, "network": "off", "fixture": "natural",
+            "checks": [{"form": "regex", "spec": "^bash-[0-9]", "passed": True,
+                        "detail": "line 1"}],
+            "guard": {"positive_check": True, "passed": True},
+            "outcome": "pass", "class": None,
             "tag_eligible": True, "previous_tag": "man",
         }
         data.update(extra)
@@ -553,6 +558,89 @@ class LabRecordTest(unittest.TestCase):
                           "| all | `rpm -qa` | man |"], self.three())
         self.assertTrue(any("must equal the lowest tag used (`man`)" in e
                             for e in rep.errors), rep.errors)
+
+    # --- tag_eligible needs the guard and checks behind it (LB1 finding 10)
+
+    ROW = ("all", "`rpm -qf /bin/sh`")
+    REGEX = {"form": "regex", "spec": "^bash-[0-9]", "passed": True, "detail": "line 1"}
+    FIELD = {"form": "field", "spec": "^v=(?P<v>[0-9]+)$ equals 1", "passed": True,
+             "detail": "line 1"}
+    EXIT = {"form": "exit_code", "spec": "0", "passed": True, "detail": "exit 0"}
+    ABSENT = {"form": "absent", "spec": "error", "passed": True, "detail": "no match"}
+
+    def load(self, **extra):
+        """Write one rhel9 result and load it through the shared check."""
+        run_id = self.result(*self.ROW, "rhel9", **extra)
+        return self.lib.load_lab_result(run_id, self.results)
+
+    def assert_rejected(self, needle, **extra):
+        with self.assertRaises(self.lib.LabResultError) as ctx:
+            self.load(**extra)
+        self.assertIn(needle, str(ctx.exception))
+
+    def hand(self, note, checks=None):
+        return dict(mode="hand", scenario=None, guard={"positive_check": False, "passed": True},
+                    checks=checks if checks is not None else
+                    [{"form": "note", "spec": note, "passed": True,
+                      "detail": "hand-recorded observation"}])
+
+    def test_eligible_empty_checks_rejected(self):
+        self.assert_rejected("checks is not a non-empty list", checks=[])
+
+    def test_eligible_only_exit_code_rejected(self):
+        self.assert_rejected("no passing regex or field check", checks=[self.EXIT])
+
+    def test_eligible_only_absent_rejected(self):
+        self.assert_rejected("no passing regex or field check", checks=[self.ABSENT])
+
+    def test_eligible_failing_positive_check_rejected(self):
+        failing = dict(self.REGEX, passed=False)
+        self.assert_rejected("no passing regex or field check", checks=[failing])
+        self.assert_rejected("a check in checks did not pass",
+                             checks=[self.REGEX, dict(self.EXIT, passed=False)])
+
+    def test_eligible_guard_without_positive_check_rejected(self):
+        self.assert_rejected("guard is not", guard={"positive_check": False, "passed": True})
+        self.assert_rejected("guard is not", guard=None)
+
+    def test_eligible_injected_fixture_rejected(self):
+        self.assert_rejected("fixture is injected", fixture="injected")
+
+    def test_eligible_correct_regex_and_field_pass(self):
+        self.assertEqual(self.load(checks=[self.REGEX, self.EXIT])["mode"], "lab")
+        self.assertEqual(self.load(checks=[self.FIELD, self.ABSENT])["mode"], "lab")
+
+    def test_not_eligible_needs_no_guard(self):
+        data = self.load(tag_eligible=False, checks=[], guard=None, fixture="injected")
+        self.assertFalse(data["tag_eligible"])
+
+    def test_hand_note_length_and_count(self):
+        self.assertEqual(self.load(**self.hand("x" * 25))["mode"], "hand")
+        self.assert_rejected("exactly one note check", **self.hand("x" * 10))
+        note = {"form": "note", "spec": "y" * 25, "passed": True, "detail": "d"}
+        self.assert_rejected("exactly one note check", **self.hand("", [note, note]))
+        self.assert_rejected("scenario null",
+                             **dict(self.hand("x" * 25), scenario={"path": "p", "sha256": "c" * 64}))
+
+    def test_coverage_ignores_result_failing_eligibility(self):
+        import json
+        family, command = self.ROW
+        good = [json.loads((self.results / f"{i}.json").read_text(encoding="utf-8"))
+                for i in self.three()]
+        self.assertTrue(self.lib.lab_coverage(["all"], family, command, good,
+                                              "lab-sample-card")["covered"])
+        for bad in (dict(checks=[self.EXIT]), dict(checks=[]), dict(fixture="injected"),
+                    dict(guard={"positive_check": False, "passed": False})):
+            broken = [dict(good[0], **bad)] + good[1:]
+            cov = self.lib.lab_coverage(["all"], family, command, broken, "lab-sample-card")
+            self.assertEqual(cov["missing"], ["rhel"], bad)
+
+    def test_validator_reports_eligibility_error(self):
+        ids = self.three()
+        bad = self.result(*self.ROW, "rhel9", checks=[self.EXIT])
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids[1:] + [bad])
+        self.assert_error(rep, "no passing regex or field check")
+        self.assert_error(rep, "lab coverage lost, no passing result for rhel")
 
 
 if __name__ == "__main__":

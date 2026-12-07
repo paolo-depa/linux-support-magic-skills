@@ -309,6 +309,53 @@ def _check_lab_result(data, run_id):
     need(not (eligible is True and data.get("outcome") != "pass"),
          "tag_eligible is true but outcome is not pass")
     need(data.get("previous_tag") in TAGS, "previous_tag must be a command tag")
+    return errors + _check_lab_eligible(data)
+
+
+# Check forms that prove output (dev/lab.md 5); `absent` and `exit_code` are
+# negative, `note` is the single check of a hand result.
+LAB_POSITIVE_FORMS = ("regex", "field")
+LAB_NOTE_MIN_CHARS = 20
+
+
+def _check_lab_eligible(data):
+    """Errors of a result that claims `tag_eligible: true` without the guard
+    and checks behind it (dev/lab.md 5 and 6). Other results: none."""
+    if not isinstance(data, dict) or data.get("tag_eligible") is not True:
+        return []
+    errors = []
+
+    def need(cond, msg):
+        if not cond:
+            errors.append(msg)
+
+    checks = data.get("checks")
+    good_list = isinstance(checks, list) and bool(checks) \
+        and all(isinstance(c, dict) for c in checks)
+    mode = data.get("mode")
+    if mode == "lab":
+        guard = data.get("guard")
+        need(isinstance(guard, dict) and guard.get("positive_check") is True
+             and guard.get("passed") is True,
+             "tag_eligible is true but guard is not {positive_check: true, passed: true}")
+        need(good_list, "tag_eligible is true but checks is not a non-empty list of objects")
+        if good_list:
+            need(any(c.get("form") in LAB_POSITIVE_FORMS and c.get("passed") is True
+                     for c in checks),
+                 "tag_eligible is true but checks hold no passing regex or field check")
+            need(all(c.get("passed") is True for c in checks),
+                 "tag_eligible is true but a check in checks did not pass")
+        need(data.get("fixture") != "injected", "tag_eligible is true but fixture is injected")
+        need(data.get("goal") == "command", "tag_eligible is true but goal is not command")
+        # outcome pass is the general rule in _check_lab_result
+    elif mode == "hand":
+        spec = checks[0].get("spec") if good_list and len(checks) == 1 else None
+        need(good_list and len(checks) == 1 and checks[0].get("form") == "note"
+             and isinstance(spec, str) and len(spec.strip()) >= LAB_NOTE_MIN_CHARS,
+             "tag_eligible is true but checks is not exactly one note check with a "
+             f"spec of at least {LAB_NOTE_MIN_CHARS} characters")
+        need("scenario" in data and data["scenario"] is None,
+             "a hand result needs scenario null")
     return errors
 
 
@@ -354,7 +401,8 @@ def lab_coverage(card_releases, family_cell, command_cell, results, card_id=None
         if ((result.get("row") or {}).get("fingerprint") != fingerprint
                 or result.get("goal") != "command"
                 or result.get("outcome") != "pass"
-                or result.get("tag_eligible") is not True):
+                or result.get("tag_eligible") is not True
+                or _check_lab_eligible(result)):
             continue
         if not any_release and release not in (card_releases or []):
             continue

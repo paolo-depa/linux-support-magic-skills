@@ -12,6 +12,7 @@ import contextlib
 import datetime
 import importlib.machinery
 import importlib.util
+import inspect
 import io
 import json
 import os
@@ -22,6 +23,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -127,6 +129,14 @@ class LabCase(unittest.TestCase):
         self.results = self.root / "results"
         self.run_stub, self.url_stub = Recorder(), Recorder()
         self.which_calls = []
+        self.set_signal_calls = []      # (signum, handler) of every SET_SIGNAL call
+        lab.interrupt_reset()
+        self.addCleanup(lab.interrupt_reset)
+
+        def set_signal(signum, handler):
+            # LB1b-10: no test installs a real handler; the old one is a marker.
+            self.set_signal_calls.append((signum, handler))
+            return f"old-{int(signum)}"
 
         def which(name):
             self.which_calls.append(name)
@@ -139,6 +149,7 @@ class LabCase(unittest.TestCase):
                    mock.patch.object(lab, "ROOT", self.root),
                    mock.patch.object(lab, "WHICH", which),
                    mock.patch.object(lab, "KVM_ACCESS", lambda path: (True, "ok")),
+                   mock.patch.object(lab, "SET_SIGNAL", set_signal),
                    mock.patch.object(lab, "FREE_BYTES", lambda path: 100 * 2 ** 30),
                    mock.patch.object(lab, "NOW", lambda: T0)]
         for patch in patches:
@@ -169,6 +180,41 @@ class LabCase(unittest.TestCase):
                                    extra=extra, checks=checks)
         path.write_text(text, encoding="utf-8")
         return path
+
+    @contextlib.contextmanager
+    def second_process(self, points, root=None):
+        """LB1b-10: a second tool process runs `destroy --stale` (the stub
+        PID_ALIVE of the test must call the first process alive) before and
+        after every os.mkdir, os.open and os.rename of the first one. Records
+        (when, call, lines of destroy_stale) in `points`."""
+        real = {name: getattr(os, name) for name in ("mkdir", "open", "rename")}
+        busy = []
+
+        def scan(when, name):
+            busy.append(1)
+            try:
+                points.append((when, name, lab.destroy_stale(root or self.root).lines))
+            finally:
+                busy.pop()
+
+        def wrap(name):
+            def call(*args, **kwargs):
+                if busy:
+                    return real[name](*args, **kwargs)
+                scan("before", name)
+                result = real[name](*args, **kwargs)
+                scan("after", name)
+                return result
+            return call
+
+        patches = [mock.patch.object(os, name, wrap(name)) for name in real]
+        for patch in patches:
+            patch.start()
+        try:
+            yield
+        finally:
+            for patch in patches:
+                patch.stop()
 
     def code(self, func, *args, **kwargs):
         with self.assertRaises(lab.LabError) as ctx:
@@ -479,6 +525,28 @@ class ResultTest(LabCase):
         self.assertEqual(lib.load_lab_result(result["run_id"], self.results), result)
         self.assertEqual(path.name, result["run_id"] + ".json")
 
+    def test_firmware_field(self):
+        # LB1b-8: optional (older results lack it); strict values; a
+        # container (the helper's target kind) names no firmware.
+        result = self.result()
+        self.assertIn("firmware", result)
+        self.assertIsNone(result["firmware"])
+        del result["firmware"]
+        self.assertEqual(lab.check_result(result), [])
+        vm = self.result()
+        vm["target"]["kind"] = "vm"
+        for good in ("bios", "uefi:ovmf-x86_64-4m.bin", None):
+            with self.subTest(good=good):
+                vm["firmware"] = good
+                self.assertEqual(lab.check_result(vm), [])
+        for bad in ("BIOS", "uefi:", "uefi:a/b", "uefi:x\n", "bios\n", "uefi:" + "a" * 81, 1,
+                    True, ["bios"]):
+            with self.subTest(bad=bad):
+                vm["firmware"] = bad
+                self.assertTrue(any("firmware" in e for e in lab.check_result(vm)))
+        result["firmware"] = "bios"
+        self.assertIn("only a vm result names a firmware", lab.check_result(result))
+
     def test_run_id_deterministic(self):
         self.assertEqual(self.result()["run_id"], self.result()["run_id"])
         self.assertNotEqual(self.result()["run_id"],
@@ -560,6 +628,14 @@ class VerifyTest(LabCase):
         code, out = self.verify("--all")
         self.assertEqual(code, 0, out)
         self.assertIn("1 result(s), 0 problem(s)", out)
+
+    def test_older_result_without_firmware_verifies(self):
+        result = self.result()
+        del result["firmware"]
+        lab.write_result(result, self.results)
+        code, out = self.verify(result["run_id"])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("firmware", (self.results / f"{result['run_id']}.json").read_text())
 
     def test_must_fail_5_changed_command_cell(self):
         card = self.card()
@@ -897,6 +973,27 @@ class CapTest(unittest.TestCase):
         self.assertTrue(lab.overlay_over_cap(4 * GIB + 1))
         self.assertEqual(lab.exceeded_cap(overlay_bytes=5 * GIB).scope, "scenario")
 
+    def test_check_caps_raises_the_stop_of_the_cap(self):
+        with self.assertRaises(lab.BudgetStop) as ctx:
+            lab.check_caps(free_bytes=GIB)
+        self.assertEqual((ctx.exception.code, ctx.exception.cls), (3, "environment"))
+        self.assertIn("budget: free disk", ctx.exception.message)
+        with self.assertRaises(lab.OverlayCapStop) as ctx:
+            lab.check_caps(overlay_bytes=5 * GIB)
+        self.assertEqual((ctx.exception.code, ctx.exception.cls, ctx.exception.reason),
+                         (1, "environment", "overlay cap"))
+        with self.assertRaises(lab.LabError) as ctx:        # another scenario cap: as before
+            lab.check_caps(scenario_s=1801)
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertNotIsInstance(ctx.exception, (lab.BudgetStop, lab.OverlayCapStop))
+        with self.assertRaises(lab.BudgetStop):             # whole-run caps come first
+            lab.check_caps(free_bytes=GIB, overlay_bytes=5 * GIB)
+        self.assertIsNone(lab.check_caps(free_bytes=50 * GIB, overlay_bytes=4 * GIB))
+
+    def test_read_cap_constants(self):
+        self.assertEqual((lab.STEP_READ_MAX_BYTES, lab.TOOL_READ_MAX_BYTES,
+                          lab.RUN_CEILING_BYTES), (64 * 1024, 2 ** 20, 64 * 2 ** 20))
+
     def test_console(self):
         self.assertFalse(lab.console_over_cap(16 * 2 ** 20))
         self.assertTrue(lab.console_over_cap(16 * 2 ** 20 + 1))
@@ -1090,6 +1187,16 @@ class DoctorTest(LabFilesCase):
         self.assertIn("UEFI firmware (edk2-ovmf) is required for image sles16-registered; "
                       "the human decides", out)
 
+    def test_uefi_firmware_file_line(self):
+        fw = lab.UEFI_FIRMWARE_CANDIDATES[0]
+        for found, text in ((fw, f"note    UEFI firmware file: {fw}"),
+                            (None, "note    UEFI firmware file: not found")):
+            with self.subTest(found=found), \
+                    mock.patch.object(lab, "FIND_UEFI_FIRMWARE", lambda found=found: found):
+                code, out = self.assert_writes_nothing()
+                self.assertEqual(code, 0, out)       # information only
+                self.assertIn(text, out)
+
     def test_help(self):
         for argv in (["--help"], ["doctor", "--help"]):
             with self.subTest(argv=argv):
@@ -1160,7 +1267,7 @@ class RunStub:
     def __init__(self, *results):
         self.results, self.calls = list(results), []
 
-    def __call__(self, argv, timeout=None, input=None):
+    def __call__(self, argv, timeout=None, input=None, env=None, max_bytes=None):
         self.calls.append({"argv": list(argv), "timeout": timeout, "input": input})
         code, out, err = self.results.pop(0)
         return subprocess.CompletedProcess(argv, code, out, err)
@@ -1671,13 +1778,17 @@ def real(path):
 
 class QemuStub:
     """RUN stub for qemu-img: records every argv; `fail` is a list of exit
-    codes taken per call (default 0); convert and create make their target."""
+    codes taken per call (default 0); convert and create make their target;
+    info answers `info_out` (a plain qcow2 image by default)."""
+
+    INFO_QCOW2 = b'{"format": "qcow2", "virtual-size": 1048576, "filename": "x"}'
 
     def __init__(self, events=None):
         self.calls, self.fail = [], []
         self.events = events if events is not None else []
+        self.info_out = self.INFO_QCOW2
 
-    def __call__(self, argv, timeout=None, input=None):
+    def __call__(self, argv, timeout=None, input=None, env=None, max_bytes=None):
         self.calls.append({"argv": list(argv), "timeout": timeout})
         self.events.append(("run", list(argv)))
         code = self.fail.pop(0) if self.fail else 0
@@ -1685,7 +1796,8 @@ class QemuStub:
             Path(argv[-1]).write_bytes(CONVERTED)
         if code == 0 and argv[:2] == ["qemu-img", "create"]:
             Path(argv[-1]).write_bytes(b"overlay")
-        return subprocess.CompletedProcess(argv, code, b"", b"boom" if code else b"")
+        out = self.info_out if code == 0 and argv[:2] == ["qemu-img", "info"] else b""
+        return subprocess.CompletedProcess(argv, code, out, b"boom" if code else b"")
 
     def argvs(self):
         return [c["argv"] for c in self.calls]
@@ -1785,7 +1897,8 @@ class GuardedArgvTest(ProtCase):
         cases = {
             "snapshot": ["snapshot", "-c", "x", lab.dst(b)],
             "commit": ["commit", lab.dst(b)],
-            "convert": ["convert", "-O", "qcow2", lab.src(self.download), lab.dst(b)],
+            "convert": ["convert", "-f", "qcow2", "-O", "qcow2", lab.src(self.download),
+                        lab.dst(b)],
             "resize": ["resize", lab.dst(b), "20G"],
             "rebase": ["rebase", "-b", "other.qcow2", lab.dst(b)],
             "amend": ["amend", "-o", "compat=0.10", lab.dst(b)],
@@ -1797,7 +1910,8 @@ class GuardedArgvTest(ProtCase):
                 self.stop(items, sub)
 
     def test_convert_from_a_protected_source_and_snapshot_list_stop(self):
-        self.stop(["convert", "-O", "qcow2", lab.src(self.base), lab.dst(self.staging)],
+        self.stop(["convert", "-f", "qcow2", "-O", "qcow2", lab.src(self.base),
+                   lab.dst(self.staging)],
                   "convert")
         self.stop(["snapshot", "-l", lab.src(self.base)], "snapshot")
 
@@ -1918,8 +2032,9 @@ class GuardedArgvTest(ProtCase):
 
     def test_unprotected_golden_argv(self):
         self.assertEqual(
-            self.argv(["convert", "-O", "qcow2", lab.src(self.download), lab.dst(self.staging)]),
-            ["qemu-img", "convert", "-O", "qcow2", real(self.download), real(self.staging)])
+            self.argv(["convert", "-f", "qcow2", "-O", "qcow2", lab.src(self.download),
+                       lab.dst(self.staging)]),
+            ["qemu-img", "convert", "-f", "qcow2", "-O", "qcow2", real(self.download), real(self.staging)])
         self.staging.write_bytes(b"x")
         self.assertEqual(self.argv(["resize", lab.dst(self.staging), "10G"]),
                          ["qemu-img", "resize", real(self.staging), "10G"])
@@ -1933,12 +2048,14 @@ class GuardedArgvTest(ProtCase):
         # A `..` path to an unprotected file is written resolved, so the program
         # opens exactly what was checked.
         odd = self.paths.downloads / ".." / "downloads" / "alma9.qcow2"
-        argv = self.argv(["convert", "-O", "qcow2", lab.src(odd), lab.dst(self.staging)])
-        self.assertEqual(argv[4], real(self.download))
+        argv = self.argv(["convert", "-f", "qcow2", "-O", "qcow2", lab.src(odd),
+                          lab.dst(self.staging)])
+        self.assertEqual(argv[6], real(self.download))
         link = self.paths.downloads / "alias.qcow2"
         link.symlink_to(self.download)
-        argv = self.argv(["convert", "-O", "qcow2", lab.src(link), lab.dst(self.staging)])
-        self.assertEqual(argv[4], real(self.download))
+        argv = self.argv(["convert", "-f", "qcow2", "-O", "qcow2", lab.src(link),
+                          lab.dst(self.staging)])
+        self.assertEqual(argv[6], real(self.download))
 
     def test_target_policy(self):
         def refused(items, text):
@@ -1959,9 +2076,10 @@ class GuardedArgvTest(ProtCase):
         # A target outside dev/cache/lab/, a base other than staging, an overlay by
         # another name.
         outside = self.root / "outside.qcow2"
-        refused(["convert", "-O", "qcow2", lab.src(self.download), lab.dst(outside)],
+        refused(["convert", "-f", "qcow2", "-O", "qcow2", lab.src(self.download),
+                 lab.dst(outside)],
                 "outside dev/cache/lab/")
-        refused(["convert", "-O", "qcow2", lab.src(self.download),
+        refused(["convert", "-f", "qcow2", "-O", "qcow2", lab.src(self.download),
                  lab.dst(self.paths.bases / "plain.qcow2")], "the one base path the tool writes")
         refused(["snapshot", "-c", "n", lab.dst(self.vm1 / "other.qcow2")], "does not exist")
         (self.vm1 / "other.qcow2").write_bytes(b"x")
@@ -1969,7 +2087,7 @@ class GuardedArgvTest(ProtCase):
         refused(["snapshot", "-c", "n", lab.dst(self.paths.bases / "x.staging.qcow2")],
                 "does not exist")
         # Convert reads only from downloads/.
-        refused(["convert", "-O", "qcow2", lab.src(self.vm1 / "other.qcow2"),
+        refused(["convert", "-f", "qcow2", "-O", "qcow2", lab.src(self.vm1 / "other.qcow2"),
                  lab.dst(self.staging)], "not in downloads/")
         # Sizes and names.
         self.staging.write_bytes(b"x")
@@ -2035,6 +2153,26 @@ class GuardedArgvTest(ProtCase):
                 self.assertEqual(ctx.exception.code, 1)
                 self.assertNotIsInstance(ctx.exception, lab.ProtectedStop)
 
+    def test_qemu_system_version_form(self):
+        # LB1b-6: `qemu-system-x86_64 --version` alone, and only alone.
+        self.assertEqual(self.argv(["--version"], "qemu-system-x86_64"),
+                         ["qemu-system-x86_64", "--version"])
+        self.assertEqual(lab.qemu_version_argv(self.g), ["qemu-system-x86_64", "--version"])
+        self.overlay.write_bytes(b"x")
+        for items in (["--version", "-drive", lab.drive(self.overlay, "file={}")],
+                      ["--version", "-display", "none"],
+                      ["-machine", "q35", "--version"],
+                      ["--version", "--version"],
+                      ["--version", lab.src(self.root / "x")]):
+            with self.subTest(items=items):
+                with self.assertRaises(lab.LabError) as ctx:
+                    self.argv(items, "qemu-system-x86_64")
+                self.assertEqual((ctx.exception.code, ctx.exception.cls), (1, "refused"))
+        self.stop(["--version", "-drive", lab.drive(self.base, "file={}")], "-drive",
+                  tool="qemu-system-x86_64")
+        with self.assertRaises(lab.LabError):           # qemu-img gains no --version form
+            self.argv(["--version"], "qemu-img")
+
     def test_main_prints_the_stop_line(self):
         # The report line is printed bare, the detail on a second line.
         link = self.vm1 / "overlay.qcow2"
@@ -2063,8 +2201,10 @@ class StaticInvariantTest(unittest.TestCase):
             # upload_argv and run_script_argv only wrap ssh_argv.
             # collect_argv builds only ssh argv with one checked guest path.
             # podman_argv builds every podman argv (LB1-4b1).
+            # qemu_version_argv wraps guarded_argv (`qemu-system-x86_64 --version`).
             builders = ("guarded_argv", "keypair_argv", "seed_argv", "ssh_argv",
-                        "upload_argv", "run_script_argv", "collect_argv", "podman_argv")
+                        "upload_argv", "run_script_argv", "collect_argv", "podman_argv",
+                        "qemu_version_argv")
             built = {t.id for node in ast.walk(func) if isinstance(node, ast.Assign)
                      and isinstance(node.value, ast.Call)
                      and isinstance(node.value.func, ast.Name)
@@ -2086,6 +2226,33 @@ class StaticInvariantTest(unittest.TestCase):
                     ok = False
                 self.assertTrue(ok, f"{func.name}: {ast.dump(first)}")
         self.assertGreaterEqual(checked, 12)
+
+    def test_processes_and_signals_have_one_place_each(self):
+        import ast
+        tree = ast.parse((HERE / "lab").read_text())
+        where = {"POPEN": set(), "KILLPG": set(), "Popen": set(), "run": set(),
+                 "max_bytes": set()}
+        for func in ast.walk(tree):
+            if not isinstance(func, ast.FunctionDef):
+                continue
+            for node in ast.walk(func):
+                if not isinstance(node, ast.Call):
+                    continue
+                name = (node.func.id if isinstance(node.func, ast.Name)
+                        else node.func.attr if isinstance(node.func, ast.Attribute) else "")
+                if name in ("POPEN", "KILLPG"):
+                    where[name].add(func.name)
+                if (isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == "subprocess" and name in ("Popen", "run")):
+                    where[name].add(func.name)
+                if name == "RUN" and any(k.arg == "max_bytes" for k in node.keywords):
+                    where["max_bytes"].add(func.name)
+        self.assertEqual(where["POPEN"], {"_run"})
+        self.assertEqual(where["KILLPG"], {"_kill_group"})
+        self.assertEqual(where["Popen"], {"_popen", "_spawn"})
+        self.assertEqual(where["run"], set())              # no subprocess.run, no unbounded capture
+        # the call sites that read more than the 64 KiB default say so
+        self.assertEqual(where["max_bytes"], {"run_checked", "collect_files"})
 
     def test_podman_lists_are_built_only_by_podman_argv(self):
         import ast
@@ -2385,7 +2552,9 @@ class BaseImageTest(ProtCase):
         code, out, err = self.main("base", "alma9", "--image", "alma9-genericcloud")
         self.assertEqual(code, 0, err)
         self.assertEqual(self.qemu.argvs(), [
-            ["qemu-img", "convert", "-O", "qcow2", real(self.download), real(self.staging)]])
+            ["qemu-img", "info", "--output=json", real(self.download)],
+            ["qemu-img", "convert", "-f", "qcow2", "-O", "qcow2", real(self.download),
+             real(self.staging)]])
         self.assertTrue(all(c["timeout"] for c in self.qemu.calls))
         self.assertFalse(self.staging.exists())
         self.assertEqual(self.final.read_bytes(), CONVERTED)
@@ -2403,7 +2572,9 @@ class BaseImageTest(ProtCase):
                                     "--size", "10G")
         self.assertEqual(code, 0, err)
         self.assertEqual(self.qemu.argvs(), [
-            ["qemu-img", "convert", "-O", "qcow2", real(self.download), real(self.staging)],
+            ["qemu-img", "info", "--output=json", real(self.download)],
+            ["qemu-img", "convert", "-f", "qcow2", "-O", "qcow2", real(self.download),
+             real(self.staging)],
             ["qemu-img", "resize", real(self.staging), "10G"]])
 
     def test_the_staging_file_is_the_only_base_path_written(self):
@@ -2481,7 +2652,7 @@ class BaseImageTest(ProtCase):
         self.assertEqual(self.qemu.calls, [])
 
     def test_failed_conversion_removes_only_its_staging_file(self):
-        self.qemu.fail = [1]
+        self.qemu.fail = [0, 1]
         code, _out, err = self.main("base", "alma9", "--image", "alma9-genericcloud")
         self.assertEqual(code, 1)
         self.assertIn("qemu-img convert", err)
@@ -2489,7 +2660,7 @@ class BaseImageTest(ProtCase):
         self.assertFalse(self.paths.protected.exists())
 
     def test_failed_resize_removes_the_staging_file(self):
-        self.qemu.fail = [0, 1]
+        self.qemu.fail = [0, 0, 1]
         code, _out, _err = self.main("base", "alma9", "--image", "alma9-genericcloud",
                                      "--size", "10G")
         self.assertEqual(code, 1)
@@ -2517,15 +2688,54 @@ class BaseImageTest(ProtCase):
         code, _out, err = self.main("base", "alma9", "--image", "alma9-genericcloud")
         self.assertEqual(code, 1)
         self.assertIn(f"STOP protected: {real(protected)} convert", err)
-        self.assertEqual(self.qemu.calls, [])
+        # Only the read-only info call ran (info may name a protected file).
+        self.assertEqual(self.qemu.argvs(), [["qemu-img", "info", "--output=json",
+                                              real(protected)]])
         self.assertEqual(protected.read_bytes(), DATA)
+
+    def refused_image(self, info_out, text, code=1):
+        self.qemu.info_out = info_out
+        rc, _out, err = self.main("base", "alma9", "--image", "alma9-genericcloud")
+        self.assertEqual(rc, code, err)
+        self.assertIn(text, err)
+        self.assertEqual(self.qemu.argvs(), [["qemu-img", "info", "--output=json",
+                                              real(self.download)]])    # no convert
+        self.assertEqual(list(self.paths.bases.iterdir()), [])
+        self.assertFalse(self.paths.protected.exists())
+        return err
+
+    def test_a_backing_file_in_the_image_is_refused_before_convert(self):
+        for key in ("backing-filename", "full-backing-filename"):
+            with self.subTest(key=key):
+                self.qemu.calls.clear()
+                info = json.dumps({"format": "qcow2", key: "/etc/shadow"}).encode()
+                err = self.refused_image(info, "refused: image has a backing file")
+                self.assertNotIn("/etc/shadow", err)
+
+    def test_a_raw_image_is_refused(self):
+        self.refused_image(b'{"format": "raw", "virtual-size": 1}', "refused: image format")
+        self.qemu.calls.clear()
+        self.refused_image(b'{"virtual-size": 1}', "refused: image format")
+
+    def test_info_output_that_is_not_a_json_object_is_exit_1(self):
+        for out in (b"not json", b"", b"[1, 2]", b'"qcow2"'):
+            with self.subTest(out=out):
+                self.qemu.calls.clear()
+                self.refused_image(out, "not a JSON object")
+
+    def test_refused_image_error_class(self):
+        self.qemu.info_out = b'{"format": "qcow2", "backing-filename": "x"}'
+        guard = lab.open_guard(self.paths)
+        with self.assertRaises(lab.LabError) as ctx:
+            lab._check_download_image(self.download, guard)
+        self.assertEqual((ctx.exception.code, ctx.exception.cls), (1, "refused"))
 
     def test_registered_sles_row_stays_staged_then_protect_seals_it(self):
         (self.paths.downloads / "sles16.qcow2").write_bytes(DATA)
         code, out, err = self.main("base", "sles16", "--image", "sles16-registered")
         self.assertEqual(code, 0, err)
         staging = self.paths.bases / "sles16.staging.qcow2"
-        self.assertEqual(self.qemu.argvs()[0][:3], ["qemu-img", "convert", "-O"])
+        self.assertEqual(self.qemu.argvs()[1][:4], ["qemu-img", "convert", "-f", "qcow2"])
         self.assertTrue(staging.exists())
         self.assertEqual(stat_mode(staging), 0o644)             # writable: the human registers in it
         self.assertFalse(self.paths.protected.exists())         # not sealed, not registered
@@ -2540,7 +2750,7 @@ class BaseImageTest(ProtCase):
                          [("sles16.qcow2", "registered"), ("sles16.pristine.qcow2", "pristine")])
         self.assertEqual((self.paths.bases / "sles16.pristine.qcow2").read_bytes(),
                          b"registered sles state")
-        self.assertEqual(len(self.qemu.calls), 1)               # protect runs no qemu-img
+        self.assertEqual(len(self.qemu.calls), 2)               # protect runs no qemu-img
 
 
 class OverlayTest(ProtCase):
@@ -2991,7 +3201,8 @@ class DestroyTest(ProtCase):
     def test_refuses_a_vm_that_may_be_running_and_surprises(self):
         folder = self.full_vm()
         alive = {123}
-        cmd = {123: f"qemu\0file:{real(folder)}/console.log\0".encode()}
+        # LB1b-10: argv[0] must be qemu-system-x86_64 (was `qemu`).
+        cmd = {123: f"qemu-system-x86_64\0file:{real(folder)}/console.log\0".encode()}
         with mock.patch.object(lab, "PID_ALIVE", lambda pid: pid in alive), \
                 mock.patch.object(lab, "PROC_CMDLINE", lambda pid: cmd.get(pid, b"")), \
                 mock.patch.object(lab, "SIGNAL", Recorder()) as sig:
@@ -3195,6 +3406,102 @@ class StaleTest(ProtCase):
         self.assertTrue(folder.exists())
         self.assertFalse(dead.exists())
         self.assertFalse(result.failed)
+
+    # LB1b-10, finding 7: the identity of a qemu
+    def cmd(self, argv0, *args):
+        return b"\0".join(os.fsencode(a) for a in (argv0, *args)) + b"\0"
+
+    def stale_with_cmdline(self, raw, name="vm1", pid=4321, dies=True):
+        folder = self.make(name, owner=111, pid=pid)
+        self.alive.add(pid)
+        self.cmdlines[pid] = raw
+        if dies:
+            self.dies_on[pid] = signal.SIGTERM
+        return folder
+
+    def test_a_process_with_the_dir_but_another_argv0_is_never_signalled(self):
+        folder = self.make("vm1", owner=111, pid=4321)
+        vdir = real(folder)
+        for argv0 in ("sleep", "bash", "/bin/sh", "qemu", "qemu-system-aarch64",
+                      "qemu-system-x86_64-static", "xqemu-system-x86_64",
+                      "/usr/bin/qemu-system-x86_64.sh", ""):
+            with self.subTest(argv0=argv0):
+                self.alive.add(4321)
+                self.cmdlines[4321] = self.cmd(argv0, "-pidfile", f"{vdir}/pid",
+                                               f"file:{vdir}/console.log")
+                self.assertFalse(lab._is_lab_qemu(folder, 4321))
+                self.assertIsNone(lab.lab_qemu_pid(folder))
+                lines = []
+                lab._kill_stale_qemu(folder, "vm1", lines)
+                self.assertEqual(self.signals, [])
+                self.assertEqual(lines, ["vm1: skipped: pid 4321 is not a lab qemu"])
+        # a shell that runs qemu as a string: argv[0] is the shell
+        self.cmdlines[4321] = self.cmd("bash", "-c", f"qemu-system-x86_64 -pidfile {vdir}/pid")
+        self.assertFalse(lab._is_lab_qemu(folder, 4321))
+        result = lab.destroy_stale(self.root)
+        self.assertEqual(self.signals, [])
+        self.assertFalse(folder.exists())               # the dir goes, the process is left
+
+    def test_an_argv0_with_a_directory_prefix_passes(self):
+        folder = self.make("vm1", owner=111, pid=4321)
+        vdir = real(folder)
+        for argv0 in ("qemu-system-x86_64", "/usr/bin/qemu-system-x86_64",
+                      "./qemu-system-x86_64", "/opt/qemu 9/bin/qemu-system-x86_64"):
+            with self.subTest(argv0=argv0):
+                self.alive.add(4321)
+                self.cmdlines[4321] = self.cmd(argv0, "-serial", f"file:{vdir}/console.log")
+                self.assertTrue(lab._is_lab_qemu(folder, 4321))
+                self.assertEqual(lab.lab_qemu_pid(folder), 4321)
+        self.dies_on[4321] = signal.SIGTERM
+        lab.destroy_stale(self.root)
+        self.assertEqual([(p, s) for p, s, _w in self.signals], [(4321, signal.SIGTERM)])
+
+    def test_the_dir_must_stand_in_an_argument_as_a_path(self):
+        folder = self.make("vm1", owner=111, pid=4321)
+        vdir = real(folder)
+        self.alive.add(4321)
+        good = (f"file:{vdir}/console.log", f"{vdir}/pid",
+                f"file={vdir}/overlay.qcow2,if=virtio,format=qcow2",
+                f"a=1,b={vdir}/x")
+        bad = (f"/backup{vdir}/console.log",         # a longer path that ends like ours
+               f"x{vdir}/pid", f"file:/mnt{vdir}/x", f"{vdir}",   # no trailing slash
+               f"{vdir}-other/pid", f"--name vm1 {vdir}/",     # a path inside a word
+               f"# {vdir}/", "")
+        for arg in good:
+            with self.subTest(good=arg):
+                self.cmdlines[4321] = self.cmd("qemu-system-x86_64", "-x", arg)
+                self.assertTrue(lab._is_lab_qemu(folder, 4321))
+        for arg in bad:
+            with self.subTest(bad=arg):
+                self.cmdlines[4321] = self.cmd("qemu-system-x86_64", "-x", arg)
+                self.assertFalse(lab._is_lab_qemu(folder, 4321))
+        # the dir only in argv[0], or only split over two arguments: no
+        self.cmdlines[4321] = self.cmd(f"{vdir}/qemu-system-x86_64", "-x")
+        self.assertFalse(lab._is_lab_qemu(folder, 4321))
+        self.cmdlines[4321] = self.cmd("qemu-system-x86_64", vdir, "/pid")
+        self.assertFalse(lab._is_lab_qemu(folder, 4321))
+        self.cmdlines[4321] = b""
+        self.assertFalse(lab._is_lab_qemu(folder, 4321))
+        self.assertEqual(self.signals, [])
+
+    def test_the_pid_file_must_hold_the_pid(self):
+        folder = self.make("vm1", owner=111, pid=4321)
+        self.qemu_of(folder, 4322)                      # a lab-looking qemu, other pid
+        self.assertFalse(lab._is_lab_qemu(folder, 4322))
+        self.qemu_of(folder, 4321)
+        self.assertTrue(lab._is_lab_qemu(folder, 4321))
+        (folder / "pid").unlink()
+        self.assertFalse(lab._is_lab_qemu(folder, 4321))        # no file, no identity
+        (folder / "pid").write_text("garbage\n")
+        self.assertFalse(lab._is_lab_qemu(folder, 4321))
+
+    def test_a_pid_file_that_is_a_link_gives_no_identity(self):
+        folder = self.make("vm1", owner=111)
+        (self.root / "pidfile").write_text("4321\n")
+        (folder / "pid").symlink_to(self.root / "pidfile")
+        self.qemu_of(folder, 4321)
+        self.assertFalse(lab._is_lab_qemu(folder, 4321))
+        self.assertIsNone(lab.lab_qemu_pid(folder))
 
     def test_ct_dir_runs_podman_rm_and_is_removed(self):
         folder = self.paths.vms / "ct-0123abcd"
@@ -3482,15 +3789,331 @@ class AnchorTest(ProtCase):
         self.assertEqual(lab.parse_source_line(ok, "x")["name"], "deb13-oci")
 
 
-class DefaultExecutorTest(unittest.TestCase):
-    def test_child_gets_no_terminal_and_argv_is_a_list(self):
-        with mock.patch.object(subprocess, "run") as run:
-            lab._run(["qemu-img", "info", "/x"], timeout=5)
-        args, kwargs = run.call_args
-        self.assertEqual(args[0], ["qemu-img", "info", "/x"])
+class PipeChild:
+    """A fake child for the POPEN seam: the three streams are os.pipe ends in
+    this process, so no program runs. The test writes the child's output into
+    `out_w` / `err_w` (and closes them for EOF) and reads what the tool sent
+    on stdin from `in_r`. wait() answers `returncode` (None: still running)."""
+
+    def __init__(self, argv, kwargs, pid=7777):
+        self.argv, self.kwargs, self.pid = list(argv), kwargs, pid
+        out_r, self.out_w = os.pipe()
+        err_r, self.err_w = os.pipe()
+        self.stdout = os.fdopen(out_r, "rb", buffering=0)
+        self.stderr = os.fdopen(err_r, "rb", buffering=0)
+        self.stdin = self.in_r = None
+        if kwargs.get("stdin") == subprocess.PIPE:
+            self.in_r, in_w = os.pipe()
+            self.stdin = os.fdopen(in_w, "wb", buffering=0)
+        self.returncode = None
+        self.threads = []
+
+    def finish(self, out=b"", err=b"", code=0):
+        """Write the output (pipes hold 64 KiB: more goes through a thread),
+        close the write ends and set the exit code."""
+        for fd, data in ((self.out_w, out), (self.err_w, err)):
+            self.feed(fd, data, close=True)
+        self.returncode = code
+
+    def feed(self, fd, data, close=False):
+        def work():
+            try:
+                view = memoryview(data)
+                while len(view):
+                    view = view[os.write(fd, view[:4096]):]
+            except OSError:
+                pass
+            finally:
+                if close:
+                    os.close(fd)
+        if len(data) < 32 * 1024:
+            work()
+        else:
+            thread = threading.Thread(target=work, daemon=True)
+            thread.start()
+            self.threads.append(thread)
+
+    def wait(self, timeout=None):
+        if self.returncode is None:
+            raise subprocess.TimeoutExpired(self.argv, timeout)
+        return self.returncode
+
+    def kill(self):
+        raise AssertionError("kill: _run must kill the group")
+
+    def cleanup(self):
+        for thread in self.threads:
+            thread.join(5)
+        for stream in (self.stdout, self.stderr, self.stdin):
+            if stream is not None:
+                with contextlib.suppress(OSError):
+                    stream.close()
+        for fd in (self.out_w, self.err_w, self.in_r):
+            if fd is not None:
+                with contextlib.suppress(OSError):
+                    os.close(fd)
+
+
+class StreamingRunTest(unittest.TestCase):
+    """The real `_run`, driven through the POPEN and KILLPG seams: a fake
+    child on os.pipe ends; no subprocess, no signal."""
+
+    def setUp(self):
+        lab.interrupt_reset()           # LB1b-10: no record of an earlier test
+        self.addCleanup(lab.interrupt_reset)
+        self.children, self.killed = [], []
+        self.script = lambda child: child.finish(b"", b"", 0)
+
+        def popen(argv, **kwargs):
+            child = PipeChild(argv, kwargs)
+            self.children.append(child)
+            self.script(child)
+            return child
+
+        def killpg(pgid, sig):
+            self.killed.append((pgid, sig))
+            for child in self.children:
+                if child.pid == pgid:
+                    child.returncode = -sig
+        patches = [mock.patch.object(lab, "POPEN", popen),
+                   mock.patch.object(lab, "KILLPG", killpg),
+                   mock.patch.object(subprocess, "Popen", side_effect=AssertionError("Popen"))]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.addCleanup(lambda: [c.cleanup() for c in self.children])
+
+    def test_normal_run_returns_exact_output_and_code(self):
+        self.script = lambda child: child.finish(b"out\n\x00\xff", b"err\n", 3)
+        done = lab._run(["tool", "a b", "-x"], timeout=5)
+        self.assertEqual((done.returncode, done.stdout, done.stderr),
+                         (3, b"out\n\x00\xff", b"err\n"))
+        self.assertEqual((done.stdout_truncated, done.stderr_truncated, done.killed),
+                         (False, False, None))
+        self.assertEqual(done.read_bytes, 10)
+        self.assertEqual(self.killed, [])
+
+    def test_popen_arguments_no_shell_own_session_no_terminal(self):
+        lab._run(["qemu-img", "info", "/x"], timeout=5, env={"PATH": "/usr/bin"})
+        child = self.children[0]
+        self.assertEqual(child.argv, ["qemu-img", "info", "/x"])
+        kwargs = child.kwargs
         self.assertIs(kwargs["stdin"], subprocess.DEVNULL)
+        self.assertEqual((kwargs["stdout"], kwargs["stderr"]),
+                         (subprocess.PIPE, subprocess.PIPE))
+        self.assertIs(kwargs["start_new_session"], True)
+        self.assertEqual(kwargs["env"], {"PATH": "/usr/bin"})
         self.assertNotIn("shell", kwargs)
-        self.assertEqual(kwargs["timeout"], 5)
+
+    def test_keeps_at_most_the_cap_and_counts_the_rest(self):
+        self.script = lambda child: child.finish(b"a" * 5000, b"b" * 300, 0)
+        done = lab._run(["tool"], timeout=5, max_bytes=100)
+        self.assertEqual((done.stdout, done.stderr), (b"a" * 100, b"b" * 100))
+        self.assertEqual((done.stdout_truncated, done.stderr_truncated), (True, True))
+        self.assertTrue(done.truncated)
+        self.assertEqual(done.read_bytes, 5300)
+        self.assertIsNone(done.killed)
+        self.assertEqual(self.killed, [])
+
+    def test_exactly_the_cap_is_not_truncated(self):
+        self.script = lambda child: child.finish(b"a" * 100, b"", 0)
+        done = lab._run(["tool"], timeout=5, max_bytes=100)
+        self.assertEqual((len(done.stdout), done.stdout_truncated), (100, False))
+
+    def test_default_cap_is_64_kib_and_big_output_is_discarded(self):
+        self.script = lambda child: child.finish(b"x" * (300 * 1024), b"", 0)
+        done = lab._run(["tool"], timeout=10)
+        self.assertEqual(lab.STEP_READ_MAX_BYTES, 64 * 1024)
+        self.assertEqual(len(done.stdout), 64 * 1024)
+        self.assertTrue(done.stdout_truncated)
+        self.assertEqual(done.read_bytes, 300 * 1024)
+        self.assertIsNone(done.killed)
+
+    def test_tool_cap_is_one_mib_and_the_ceiling_64_mib(self):
+        self.assertEqual(lab.TOOL_READ_MAX_BYTES, 1024 * 1024)
+        self.assertEqual(lab.RUN_CEILING_BYTES, 64 * 1024 * 1024)
+        self.assertEqual(lab.OUTPUT_CAP_REASON, "output cap")
+
+    def test_past_the_ceiling_kills_the_process_group(self):
+        def script(child):                  # output, but the child never ends
+            child.feed(child.out_w, b"o" * 6000)
+            child.feed(child.err_w, b"e" * 100)
+        self.script = script
+        done = lab._run(["tool"], timeout=30, max_bytes=50, ceiling=1000)
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+        self.assertEqual(done.killed, "output cap")
+        self.assertEqual(done.returncode, -signal.SIGKILL)
+        self.assertLessEqual(len(done.stdout), 50)
+        self.assertTrue(done.stdout_truncated)
+        self.assertGreater(done.read_bytes, 1000)
+        self.assertLessEqual(done.read_bytes, 1000 + lab.RUN_CHUNK_BYTES)
+
+    def test_a_read_never_asks_for_more_than_one_chunk(self):
+        sizes = []
+        real = os.read
+
+        def spy(fd, size):
+            sizes.append(size)
+            return real(fd, size)
+        self.script = lambda child: child.finish(b"x" * (200 * 1024), b"", 0)
+        with mock.patch.object(os, "read", spy):
+            lab._run(["tool"], timeout=10, max_bytes=10)
+        self.assertTrue(sizes)
+        self.assertLessEqual(max(sizes), lab.RUN_CHUNK_BYTES)
+
+    def test_timeout_kills_the_group_and_keeps_the_partial_output(self):
+        def script(child):                  # output so far, then silence
+            child.feed(child.out_w, b"part")
+            child.feed(child.err_w, b"warn")
+        self.script = script
+        start = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired) as ctx:
+            lab._run(["tool"], timeout=0.2)
+        self.assertLess(time.monotonic() - start, 5)
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+        self.assertEqual((ctx.exception.output, ctx.exception.stderr), (b"part", b"warn"))
+        self.assertEqual(ctx.exception.timeout, 0.2)
+
+    def test_timeout_counts_wall_clock_even_when_the_pipes_stay_open(self):
+        # A noisy child must not stretch the deadline: data keeps arriving.
+        def script(child):
+            child.feed(child.out_w, b"x" * 1000)
+            child.stop = threading.Event()
+
+            def spam():
+                while not child.stop.wait(0.005):
+                    try:
+                        os.write(child.out_w, b"y" * 100)
+                    except OSError:
+                        return
+            thread = threading.Thread(target=spam, daemon=True)
+            thread.start()
+            child.threads.append(thread)
+        self.script = script
+        with self.assertRaises(subprocess.TimeoutExpired):
+            lab._run(["tool"], timeout=0.3, max_bytes=50, ceiling=10 ** 9)
+        self.children[0].stop.set()
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+
+    def test_exit_with_the_pipes_open_waits_only_until_the_deadline(self):
+        def script(child):                  # the pipes stay open (a grandchild holds them)
+            child.returncode = 0
+        self.script = script
+        with self.assertRaises(subprocess.TimeoutExpired):
+            lab._run(["tool"], timeout=0.2)
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+
+    def test_stdin_larger_than_a_pipe_buffer_does_not_deadlock(self):
+        data = bytes(range(256)) * 4096          # 1 MiB, far over the 64 KiB pipe
+        received = bytearray()
+
+        def script(child):
+            self.assertIs(child.kwargs["stdin"], subprocess.PIPE)
+
+            def drain():                          # the child reads all, then answers
+                while len(received) < len(data):
+                    chunk = os.read(child.in_r, 8192)
+                    if not chunk:
+                        break
+                    received.extend(chunk)
+                child.finish(b"read %d" % len(received), b"", 0)
+            thread = threading.Thread(target=drain, daemon=True)
+            thread.start()
+            child.threads.append(thread)
+        self.script = script
+        done = lab._run(["ssh", "x"], timeout=20, input=data)
+        self.assertEqual(bytes(received), data)
+        self.assertEqual((done.returncode, done.stdout), (0, b"read 1048576"))
+        self.assertEqual(self.killed, [])
+
+    def test_stdin_nobody_reads_ends_at_the_timeout(self):
+        # No reader on stdin: a blocking writer would hang for ever.
+        self.script = lambda child: None
+        start = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            lab._run(["ssh", "x"], timeout=0.3, input=b"z" * (1024 * 1024))
+        self.assertLess(time.monotonic() - start, 5)
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+
+    def test_child_that_closes_stdin_early_is_not_an_error(self):
+        def script(child):
+            os.close(child.in_r)
+            child.in_r = None
+            child.finish(b"done", b"", 0)
+        self.script = script
+        done = lab._run(["ssh", "x"], timeout=5, input=b"q" * 100000)
+        self.assertEqual((done.returncode, done.stdout), (0, b"done"))
+
+    def test_empty_input_closes_stdin(self):
+        self.script = lambda child: child.finish(b"", b"", 0)
+        lab._run(["ssh", "x"], timeout=5, input=b"")
+        self.assertIs(self.children[0].kwargs["stdin"], subprocess.PIPE)
+        self.assertEqual(os.read(self.children[0].in_r, 10), b"")     # EOF
+
+    def test_popen_failure_propagates_as_oserror(self):
+        with mock.patch.object(lab, "POPEN", side_effect=FileNotFoundError(2, "no tool")):
+            with self.assertRaises(OSError):
+                lab._run(["nope"], timeout=5)
+
+    def test_an_exception_while_reading_kills_the_group(self):
+        self.script = lambda child: child.feed(child.out_w, b"x")
+        with mock.patch.object(os, "read", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                lab._run(["tool"], timeout=5)
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+
+    # LB1b-10: the read loop is a safe point
+    def test_a_stop_signal_kills_the_group_and_raises_interrupted(self):
+        self.script = lambda child: child.feed(child.out_w, b"partial")   # never ends
+        lab.request_interrupt(signal.SIGTERM)
+        with self.assertRaises(lab.Interrupted) as ctx:
+            lab._run(["tool"], timeout=30)
+        self.assertEqual(ctx.exception.signal_name, "SIGTERM")
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+
+    def test_the_read_loop_wakes_at_least_every_second(self):
+        import selectors
+        waits, real = [], selectors.DefaultSelector.select
+
+        def select(selector, timeout=None):
+            waits.append(timeout)
+            result = real(selector, timeout)
+            if len(waits) == 2:
+                lab.request_interrupt(signal.SIGHUP)    # the handler ran during select
+            return result
+
+        self.script = lambda child: None                # silent child, no deadline
+        with mock.patch.object(selectors.DefaultSelector, "select", select):
+            with self.assertRaises(lab.Interrupted) as ctx:
+                lab._run(["tool"], timeout=None)
+        self.assertEqual(ctx.exception.signal_name, "SIGHUP")
+        self.assertEqual(waits, [lab.INTERRUPT_POLL_S] * 2)
+        self.assertEqual(self.killed, [(7777, signal.SIGKILL)])
+        waits.clear()
+        self.script = lambda child: child.finish(b"ok", b"", 0)
+        lab.interrupt_reset()
+        with mock.patch.object(selectors.DefaultSelector, "select", select):
+            lab._run(["tool"], timeout=0.4)
+        self.assertTrue(waits and all(w <= lab.INTERRUPT_POLL_S for w in waits))
+
+    def test_no_signal_means_no_change_for_a_normal_run(self):
+        self.script = lambda child: child.finish(b"out", b"", 0)
+        self.assertEqual(lab._run(["tool"], timeout=5).stdout, b"out")
+        self.assertEqual(self.killed, [])
+
+    def test_kill_group_ignores_a_gone_group_and_never_signals_pid_1(self):
+        def gone(pgid, sig):
+            raise ProcessLookupError(3, "No such process")
+        with mock.patch.object(lab, "KILLPG", gone):
+            lab._kill_group(types.SimpleNamespace(pid=4321))
+        for pid in (0, 1, -5, None):
+            lab._kill_group(types.SimpleNamespace(pid=pid))
+        self.assertEqual(self.killed, [])
+
+    def test_seams_default_to_the_real_functions(self):
+        with mock.patch.object(subprocess, "Popen") as popen:
+            lab._popen(["x"], stdin=1)
+        popen.assert_called_once_with(["x"], stdin=1)
 
 
 class MainErrorTest(ProtCase):
@@ -3718,6 +4341,50 @@ class VmBuilderTest(ProtCase):
         self.assertNotIn(CARD_COMMAND, text)
         self.assertFalse(any(part in argv for part in CARD_COMMAND.split()))
 
+    # LB1b-8: UEFI firmware
+    def test_qemu_argv_with_firmware_golden(self):
+        fw = lab.UEFI_FIRMWARE_CANDIDATES[0]
+        self.assertEqual(lab.qemu_argv(self.vdir, 2222, False, self.g, None),
+                         self.qemu_golden(2222, False))
+        golden = self.qemu_golden(2222, True)
+        at = golden.index("-no-reboot") + 1
+        golden[at:at] = ["-bios", fw]
+        self.assertEqual(lab.qemu_argv(self.vdir, 2222, True, self.g, firmware=fw), golden)
+        self.assertEqual(golden.count("-bios"), 1)
+
+    def test_guard_accepts_only_a_candidate_firmware_path(self):
+        fw = lab.UEFI_FIRMWARE_CANDIDATES[0]
+        base = ["-machine", "q35,accel=kvm", "-display", "none"]
+        got = lab.guarded_argv("qemu-system-x86_64", base + ["-bios", fw], self.g)
+        self.assertEqual(got, ["qemu-system-x86_64", *base, "-bios", fw])
+        inside = self.paths.cache / "ovmf.bin"
+        inside.write_bytes(b"fw")
+        repo_file = str(lab.ROOT / "tools" / "lab")
+        for items in (["-bios", "/tmp/evil.bin"], ["-bios", str(inside)], ["-bios", repo_file],
+                      ["-bios", fw + "/../ovmf-x86_64-4m.bin"], ["-bios", lab.src(inside)],
+                      ["-bios", fw, "-bios", fw], ["-bios"]):
+            with self.subTest(items=items):
+                exc = self.refused(lab.guarded_argv, "qemu-system-x86_64", base + items, self.g)
+                self.assertEqual((exc.code, exc.cls), (1, "refused"))
+        for bad in ("/tmp/evil.bin", str(inside)):
+            with self.subTest(firmware=bad):
+                self.refused(lab.qemu_argv, self.vdir, 2222, True, self.g, bad, code=1)
+        # Even a listed candidate is refused when it resolves into the cache.
+        with mock.patch.object(lab, "UEFI_FIRMWARE_CANDIDATES", (str(inside),)):
+            exc = self.refused(lab.guarded_argv, "qemu-system-x86_64",
+                               base + ["-bios", str(inside)], self.g)
+            self.assertIn("resolves into", exc.message)
+
+    def test_find_uefi_firmware_takes_the_first_existing_candidate(self):
+        two = ("/usr/share/qemu/a.bin", "/usr/share/qemu/b.bin")
+        with mock.patch.object(lab, "UEFI_FIRMWARE_CANDIDATES", two):
+            self.assertEqual(lab.find_uefi_firmware(lambda p: True), two[0])
+            self.assertEqual(lab.find_uefi_firmware(lambda p: p == two[1]), two[1])
+            self.assertIsNone(lab.find_uefi_firmware(lambda p: False))
+        self.assertEqual(lab.firmware_label(None), "bios")
+        self.assertEqual(lab.firmware_label(lab.UEFI_FIRMWARE_CANDIDATES[0]),
+                         "uefi:ovmf-x86_64-4m.bin")
+
     def test_qemu_argv_refuses_bad_ports(self):
         for bad in (0, 22, 1023, 65536, -1, "2222", 2222.0, True, None):
             with self.subTest(bad=bad):
@@ -3749,14 +4416,64 @@ class VmBuilderTest(ProtCase):
     # ssh
     def test_ssh_argv_golden(self):
         key = str(self.paths.vms / "vm1" / "key")
-        head = ["ssh", "-i", key, "-p", "2222", "-o", "BatchMode=yes", "-o",
-                "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no", "-o",
-                "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5", "lab@127.0.0.1"]
+        head = ["ssh", "-F", "/dev/null", "-i", key, "-p", "2222",
+                "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+                "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+                "-o", "ConnectTimeout=5",
+                "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
+                "-o", "IdentityAgent=none", "-o", "ControlMaster=no",
+                "-o", "ControlPath=none", "-o", "LogLevel=ERROR",
+                "-o", "GSSAPIAuthentication=no", "-o", "PasswordAuthentication=no",
+                "-o", "PubkeyAuthentication=yes", "-o", "ServerAliveInterval=15",
+                "-o", "ServerAliveCountMax=4", "lab@127.0.0.1"]
         self.assertEqual(lab.ssh_argv(self.vdir, 2222, ["true"]), head + ["true"])
         self.assertEqual(lab.upload_argv(self.vdir, 2222),
                          head + ["cat > /tmp/lab-step.sh && chmod 0700 /tmp/lab-step.sh"])
         self.assertEqual(lab.run_script_argv(self.vdir, 2222),
                          head + ["sudo -n bash /tmp/lab-step.sh </dev/null"])
+
+    def all_ssh_argvs(self):
+        argvs = [lab.ssh_argv(self.vdir, 2222, [remote]) for remote in lab.REMOTE_COMMANDS]
+        argvs += [lab.upload_argv(self.vdir, 2222), lab.run_script_argv(self.vdir, 2222),
+                  lab.collect_argv(self.vdir, 2222, "/var/log/messages")]
+        return argvs
+
+    def test_every_ssh_argv_reads_no_config_and_forwards_nothing(self):
+        for argv in self.all_ssh_argvs():
+            with self.subTest(argv=argv[-1]):
+                self.assertEqual(argv[:3], ["ssh", "-F", "/dev/null"])
+                pairs = list(zip(argv, argv[1:]))
+                for option in ("ForwardAgent=no", "ClearAllForwardings=yes",
+                               "IdentityAgent=none", "ControlPath=none", "LogLevel=ERROR"):
+                    self.assertIn(("-o", option), pairs)
+
+    def test_ssh_argv_is_built_in_one_place(self):
+        # Every ssh argv comes from _ssh_head, so none can lack `-F /dev/null`.
+        source = Path(lab.__file__).read_text()
+        self.assertEqual(source.count('["ssh",'), 1)
+        self.assertIn('return ["ssh", *SSH_CONFIG,', source)
+
+    def test_ssh_env_drops_the_agent(self):
+        fake = {"PATH": "/usr/bin", "HOME": "/home/x", "SSH_AUTH_SOCK": "/tmp/agent.1",
+                "SSH_AGENT_PID": "77", "SSH_ASKPASS": "/usr/bin/askpass"}
+        with mock.patch.dict(os.environ, fake, clear=True):
+            self.assertEqual(lab.ssh_env(), {"PATH": "/usr/bin", "HOME": "/home/x"})
+            self.assertEqual(os.environ["SSH_AUTH_SOCK"], "/tmp/agent.1")   # untouched
+
+    def test_run_seam_passes_env_to_the_child(self):
+        # POPEN is replaced: no process starts.
+        children = []
+
+        def popen(argv, **kwargs):
+            child = PipeChild(argv, kwargs)
+            child.finish(b"", b"", 0)
+            children.append(child)
+            return child
+        with mock.patch.object(lab, "POPEN", popen):
+            lab._run(["ssh", "x"], timeout=5, input=None, env={"PATH": "/usr/bin"})
+            lab._run(["qemu-img", "info"], timeout=5)
+        self.assertEqual(children[0].kwargs["env"], {"PATH": "/usr/bin"})
+        self.assertIsNone(children[1].kwargs["env"])
 
     def test_remote_commands_are_constants(self):
         self.assertEqual(lab.REMOTE_UPLOAD,
@@ -3838,9 +4555,9 @@ class VmRunStub(QemuStub):
         super().__init__(events)
         self.ssh_results = list(ssh_results)
 
-    def __call__(self, argv, timeout=None, input=None):
+    def __call__(self, argv, timeout=None, input=None, env=None, max_bytes=None):
         if argv[0] == "ssh":
-            self.calls.append({"argv": list(argv), "timeout": timeout})
+            self.calls.append({"argv": list(argv), "timeout": timeout, "env": env})
             self.events.append(("run", list(argv)))
             result = self.ssh_results.pop(0)
             if isinstance(result, BaseException):
@@ -4039,26 +4756,27 @@ class VmStartTest(ProtCase):
         self.assertEqual(exc.code, 1)
         self.assertEqual(self.kinds(), ["guard"])
 
-    def test_owner_pid_refuses_overwrite_and_links(self):
+    def test_owner_pid_is_born_with_the_dir_and_a_planted_temp_name_is_refused(self):
+        # LB1b-10: replaces test_owner_pid_refuses_overwrite_and_links. The
+        # window it probed (the dir exists, owner.pid not yet) is closed: the
+        # vm dir is made as `.new-<pid>-<vm>` with owner.pid inside and renamed
+        # last. The refusal that remains is a planted temporary name.
         vdir = self.paths.vms / "vm1"
         victim = self.root / "victim"
-        victim.write_text("v")
-        for make in (lambda: (vdir / "owner.pid").write_text("1\n"),
-                     lambda: (vdir / "owner.pid").symlink_to(victim)):
-            with self.subTest(make=make):
-                if vdir.exists():
-                    shutil.rmtree(vdir)
-                self.events.clear()
-                self.spawned.clear()
-
-                def port_free(port, make=make):
-                    make()          # the file appears just before owner.pid is written
-                    return True
-                with mock.patch.object(lab, "PORT_FREE", port_free):
-                    exc = self.code(self.start)
-                self.assertIn("vm vm1", exc.message)
+        victim.mkdir()
+        temp = self.paths.vms / f".new-{os.getpid()}-vm1"
+        for plant, undo in ((temp.mkdir, temp.rmdir),
+                            (lambda: temp.symlink_to(victim), temp.unlink)):
+            with self.subTest(plant=plant):
+                plant()
+                exc = self.code(self.start)
+                undo()
+                self.assertEqual(exc.cls, "refused")
+                self.assertIn(".new-", exc.message)
+                self.assertEqual(os.listdir(victim), [])        # nothing written through it
+                self.assertFalse(vdir.exists())
                 self.assertEqual(self.spawned, [])
-                self.assertEqual(victim.read_text(), "v")
+                self.assertFalse(self.paths.registered_lock.exists())   # the lock went back
 
     def test_failure_after_the_vm_dir_carries_the_vm_id(self):
         self.qemu.fail = [0, 1]                       # xorriso fails
@@ -4083,6 +4801,128 @@ class VmStartTest(ProtCase):
         self.assertEqual(exc.cls, "environment")
         self.assertIn("vm vm1", exc.message)
         self.assertEqual(self.spawned, [])
+
+    # LB1b-10, finding 9: ownership before visibility
+    def test_vm_dir_is_born_owned_and_no_temp_dir_is_left(self):
+        handle = self.start()
+        self.assertEqual(os.listdir(self.paths.vms), ["vm1"])
+        self.assertEqual((handle.vm_dir / "owner.pid").read_text(), f"{os.getpid()}\n")
+        self.assertEqual(stat_mode(handle.vm_dir), 0o700)
+
+    def test_owner_pid_exists_before_the_first_tool_runs_and_before_the_rename(self):
+        seen, real_run, real_rename = [], self.qemu, os.rename
+
+        def run(argv, **kwargs):
+            seen.append(("run", argv[0], (self.paths.vms / "vm1" / "owner.pid").is_file()))
+            return real_run(argv, **kwargs)
+
+        def rename(src, dst, **kwargs):
+            temp = self.paths.vms / f".new-{os.getpid()}-vm1"
+            seen.append(("rename", dst, (temp / "owner.pid").read_text(),
+                         (self.paths.vms / "vm1").exists()))
+            return real_rename(src, dst, **kwargs)
+
+        with mock.patch.object(lab, "RUN", run), mock.patch.object(os, "rename", rename):
+            self.start()
+        self.assertEqual(seen[0], ("rename", "vm1", f"{os.getpid()}\n", False))
+        self.assertEqual([x[:2] for x in seen[1:3]], [("run", "ssh-keygen"), ("run", "xorriso")])
+        self.assertTrue(all(x[2] for x in seen[1:] if x[0] == "run"))
+
+    def test_a_second_process_cannot_remove_the_dir_at_any_point(self):
+        self.alive.add(os.getpid())         # the second process sees the first one alive
+        points = []
+        with self.second_process(points):
+            handle = self.start()
+        self.assertGreater(len(points), 20)
+        for when, name, lines in points:
+            self.assertFalse([l for l in lines if "vm1" in l or ".new-" in l],
+                             (when, name, lines))
+        self.assertTrue((handle.vm_dir / "overlay.qcow2").is_file())
+        self.assertEqual((handle.vm_dir / "owner.pid").read_text(), f"{os.getpid()}\n")
+        self.assertEqual(os.listdir(self.paths.vms), ["vm1"])
+
+    def test_a_dir_without_owner_would_be_stale_but_the_temp_name_is_never_listed(self):
+        # The control of the test above: the old window (final name, no owner).
+        (self.paths.vms / "vm1").mkdir()
+        self.assertEqual(lab.stale_vms(self.root).stale, ["vm1"])
+        (self.paths.vms / "vm1").rmdir()
+        (self.paths.vms / f".new-{os.getpid()}-vm1").mkdir()
+        self.assertEqual(lab.stale_vms(self.root), ([], []))
+
+    def test_final_name_taken_meanwhile_is_refused_and_the_temp_dir_removed(self):
+        real_rename = os.rename
+
+        def rename(src, dst, **kwargs):
+            taken = self.paths.vms / "vm1"          # another process won the name
+            taken.mkdir()
+            (taken / "owner.pid").write_text("31337\n")
+            return real_rename(src, dst, **kwargs)
+
+        with mock.patch.object(os, "rename", rename):
+            exc = self.code(self.start)
+        self.assertEqual(exc.code, 1)
+        self.assertIn("a vm dir is never reused", exc.message)
+        self.assertEqual(sorted(os.listdir(self.paths.vms)), ["vm1"])
+        self.assertEqual((self.paths.vms / "vm1" / "owner.pid").read_text(), "31337\n")
+        self.assertFalse(self.paths.registered_lock.exists())
+        self.assertEqual(self.spawned, [])
+
+    def test_failed_rename_removes_the_temp_dir_and_releases_the_lock(self):
+        with mock.patch.object(os, "rename", side_effect=OSError(5, "I/O error")):
+            with self.assertRaises(OSError):
+                self.start()
+        self.assertEqual(os.listdir(self.paths.vms), [])
+        self.assertFalse(self.paths.registered_lock.exists())
+
+    def test_a_dead_process_leaves_a_temp_dir_that_stale_cleanup_removes(self):
+        dead = self.paths.vms / ".new-31337-vm1"
+        dead.mkdir()
+        (dead / "owner.pid").write_text("31337\n")
+        mine = self.paths.vms / f".new-{os.getpid()}-vm2"
+        mine.mkdir()
+        self.alive.add(os.getpid())
+        self.assertEqual(lab.stale_new_dirs(self.root), [".new-31337-vm1"])
+        result = lab.destroy_stale(self.root)
+        self.assertIn("destroyed  .new-31337-vm1", result.lines)
+        self.assertFalse(result.failed)
+        self.assertFalse(dead.exists())
+        self.assertTrue(mine.is_dir())                  # its process is alive
+        (self.paths.vms / ".new-x-bad").mkdir()
+        (self.paths.vms / ".new-31337-Bad_Name").mkdir()
+        self.assertEqual(lab.stale_new_dirs(self.root), [])   # only well-formed names
+
+    # LB1b-10, finding 6: safe points
+    def test_wait_ready_raises_interrupted_at_its_safe_point(self):
+        h = self.handle()
+        lab.request_interrupt(signal.SIGTERM)
+        with self.assertRaises(lab.Interrupted) as ctx:
+            lab.wait_ready(h)
+        self.assertEqual(ctx.exception.signal_name, "SIGTERM")
+        self.assertEqual(self.qemu.calls, [])           # before any ssh call
+        self.assertEqual(self.sleeps, [])
+
+    def test_wait_ready_loop_reacts_after_a_signal_during_the_sleep(self):
+        h = self.handle()
+        self.qemu.ssh_results = [255] * 10
+
+        def sleep(seconds):
+            self.sleeps.append(seconds)
+            if len(self.sleeps) == 2:
+                lab.request_interrupt(signal.SIGHUP)    # the handler ran during SLEEP
+
+        with mock.patch.object(lab, "SLEEP", sleep):
+            with self.assertRaises(lab.Interrupted) as ctx:
+                lab.wait_ready(h)
+        self.assertEqual(ctx.exception.signal_name, "SIGHUP")
+        self.assertEqual(self.sleeps, [3, 3])
+        self.assertEqual(len(self.qemu.calls), 2)
+
+    def test_start_vm_failure_path_is_not_an_exception_for_interrupted(self):
+        # Interrupted is a BaseException: `except Exception` (start_vm's
+        # _with_vm_id wrapper, `up`'s best-effort stop) never swallows it.
+        self.assertTrue(issubclass(lab.Interrupted, BaseException))
+        self.assertFalse(issubclass(lab.Interrupted, Exception))
+        self.assertFalse(issubclass(lab.Interrupted, lab.LabError))
 
     # wait_ready
     def handle(self, process=None):
@@ -4140,10 +4980,31 @@ class VmStartTest(ProtCase):
 
     def test_cloud_init_error_exit(self):
         h = self.handle()
-        self.qemu.ssh_results = [0, 1]
-        exc = self.code(lab.wait_ready, h)
-        self.assertEqual(exc.cls, "environment")
-        self.assertIn("cloud-init wait: exit 1", exc.message)
+        for code in (1, 3, 255):
+            with self.subTest(code=code):
+                self.qemu.ssh_results = [0, code]
+                exc = self.code(lab.wait_ready, h)
+                self.assertEqual(exc.cls, "environment")
+                self.assertIn(f"cloud-init wait: exit {code}", exc.message)
+
+    def test_cloud_init_recoverable_errors_exit_2_is_ready(self):
+        h = self.handle()
+        self.qemu.ssh_results = [0, 2]
+        self.assertIs(lab.wait_ready(h), h)
+        self.assertEqual(self.sleeps, [])
+
+    def test_wait_ready_ssh_has_no_agent_in_its_environment(self):
+        h = self.handle()
+        self.qemu.ssh_results = [0, 0]
+        agent = {"SSH_AUTH_SOCK": "/tmp/agent.1", "SSH_AGENT_PID": "77",
+                 "SSH_ASKPASS": "/usr/bin/askpass"}
+        with mock.patch.dict(os.environ, agent):
+            lab.wait_ready(h)
+        self.assertEqual(len(self.qemu.calls), 2)
+        for call in self.qemu.calls:
+            self.assertIsInstance(call["env"], dict)
+            self.assertFalse(set(agent) & set(call["env"]))
+            self.assertEqual(call["env"].get("PATH"), os.environ.get("PATH"))
 
 
 class StepRunStub:
@@ -4154,12 +5015,15 @@ class StepRunStub:
     def __init__(self, clock, results, tick=2):
         self.clock, self.results, self.tick, self.calls = clock, list(results), tick, []
 
-    def __call__(self, argv, timeout=None, input=None):
-        self.calls.append({"argv": list(argv), "timeout": timeout, "input": input})
+    def __call__(self, argv, timeout=None, input=None, env=None, max_bytes=None):
+        self.calls.append({"argv": list(argv), "timeout": timeout, "input": input,
+                           "env": env, "max_bytes": max_bytes})
         self.clock[0] += datetime.timedelta(seconds=self.tick)
         result = self.results.pop(0)
         if isinstance(result, BaseException):
             raise result
+        if isinstance(result, lab.RunResult):
+            return result
         code, out, err = result
         return subprocess.CompletedProcess(argv, code, out, err)
 
@@ -4203,6 +5067,118 @@ class VmStepTest(ProtCase):
                                              step["duration_s"],
                                              b"x" * step["stdout_bytes"])
                          | {k: step[k] for k in ("stdout_sha256", "excerpt", "truncated")})
+
+    # LB1b-9: streaming reader, output cap, overlay cap and free disk after a step
+    def capped(self, out=b"x" * lab.STEP_READ_MAX_BYTES, err=b"warn"):
+        return lab.RunResult(["ssh"], -9, out, err, stdout_truncated=True,
+                             killed=lab.OUTPUT_CAP_REASON, read_bytes=64 * 2 ** 20 + 1)
+
+    def test_output_cap_is_an_environment_failure_not_a_timeout(self):
+        outcome = self.step([(0, b"", b""), self.capped()], timeout=5)
+        self.assertEqual((outcome.cls, outcome.reason), ("environment", "output cap"))
+        self.assertNotEqual(outcome.reason, "step timeout")
+        self.assertIsNone(outcome.step["exit_code"])
+        self.assertTrue(outcome.step["truncated"])
+        self.assertEqual(outcome.step["stdout_bytes"], lab.STEP_READ_MAX_BYTES)
+        self.assertEqual(outcome.stdout, b"")          # the checks read nothing
+        self.assertEqual(outcome.stderr, b"warn")
+        self.check_schema(outcome.step)
+
+    def test_interrupted_run_step_makes_no_ssh_call(self):    # LB1b-10
+        lab.request_interrupt(signal.SIGINT)
+        with self.assertRaises(lab.Interrupted) as ctx:
+            self.step([])
+        self.assertEqual(ctx.exception.signal_name, "SIGINT")
+        self.assertEqual(self.stub.calls, [])
+
+    def test_step_timeout_stays_distinct_from_output_cap(self):
+        exc = subprocess.TimeoutExpired("ssh", 5, output=b"p", stderr=b"q")
+        outcome = self.step([(0, b"", b""), exc], timeout=5)
+        self.assertEqual(outcome.reason, "step timeout")
+
+    def test_bytes_dropped_by_the_reader_mark_the_step_truncated(self):
+        big = lab.RunResult(["ssh"], 0, b"y" * lab.STEP_READ_MAX_BYTES, b"",
+                            stdout_truncated=True, read_bytes=10 ** 6)
+        outcome = self.step([(0, b"", b""), big], timeout=5)
+        self.assertEqual((outcome.cls, outcome.step["exit_code"]), (None, 0))
+        self.assertTrue(outcome.step["truncated"])
+        self.assertEqual(outcome.step["stdout_bytes"], lab.STEP_READ_MAX_BYTES)
+
+    def test_step_calls_keep_the_default_read_cap(self):
+        self.step([(0, b"", b""), (0, b"", b"")])
+        for call in self.stub.calls:
+            self.assertIsNone(call["max_bytes"])      # the seam default is 64 KiB
+
+    def write_overlay(self, size):
+        path = self.vdir / lab.OVERLAY_NAME
+        path.write_bytes(b"o" * size)
+        return path
+
+    def test_overlay_over_the_cap_after_a_step_raises_overlay_cap_stop(self):
+        self.write_overlay(8192)
+        with mock.patch.object(lab, "OVERLAY_CAP_BYTES", 4096):
+            with self.assertRaises(lab.OverlayCapStop) as ctx:
+                self.step([(0, b"", b""), (0, b"fine\n", b"")])
+        exc = ctx.exception
+        self.assertEqual((exc.code, exc.cls, exc.reason), (1, "environment", "overlay cap"))
+        self.assertIn("overlay holds 8192 bytes, over the cap of 4096", exc.message)
+
+    def test_overlay_cap_also_replaces_a_failed_step(self):
+        self.write_overlay(8192)
+        with mock.patch.object(lab, "OVERLAY_CAP_BYTES", 4096):
+            with self.assertRaises(lab.OverlayCapStop):
+                self.step([(0, b"", b""), subprocess.TimeoutExpired("ssh", 5)])
+
+    def test_overlay_at_the_cap_passes(self):
+        self.write_overlay(4096)
+        with mock.patch.object(lab, "OVERLAY_CAP_BYTES", lab.overlay_bytes(self.vdir)):
+            outcome = self.step([(0, b"", b""), (0, b"fine\n", b"")])
+        self.assertIsNone(outcome.cls)
+
+    def test_overlay_size_is_allocated_blocks_not_apparent_size(self):
+        path = self.vdir / lab.OVERLAY_NAME
+        with open(path, "wb") as handle:
+            handle.truncate(5 * lab.GIB)                  # sparse: nothing allocated
+        self.assertEqual(os.lstat(path).st_size, 5 * lab.GIB)
+        self.assertLess(lab.overlay_bytes(self.vdir), lab.MIB)
+        self.assertFalse(lab.overlay_over_cap(lab.overlay_bytes(self.vdir)))
+        outcome = self.step([(0, b"", b""), (0, b"fine\n", b"")])    # the real 4 GiB cap
+        self.assertIsNone(outcome.cls)
+        self.write_overlay(8192)
+        self.assertEqual(lab.overlay_bytes(self.vdir), os.lstat(path).st_blocks * 512)
+
+    def test_overlay_size_missing_link_and_directory(self):
+        self.assertEqual(lab.overlay_bytes(self.vdir), 0)
+        target = self.root / "elsewhere"
+        target.write_bytes(b"z" * 100000)
+        (self.vdir / lab.OVERLAY_NAME).symlink_to(target)
+        self.assertEqual(self.code(lab.overlay_bytes, self.vdir).cls, "refused")
+        (self.vdir / lab.OVERLAY_NAME).unlink()
+        (self.vdir / lab.OVERLAY_NAME).mkdir()
+        self.assertEqual(self.code(lab.overlay_bytes, self.vdir).cls, "refused")
+
+    def test_free_disk_under_the_floor_after_a_step_raises_budget_stop(self):
+        seen = []
+        with mock.patch.object(lab, "FREE_BYTES",
+                               lambda path: seen.append(path) or 19 * lab.GIB):
+            with self.assertRaises(lab.BudgetStop) as ctx:
+                self.step([(0, b"", b""), (0, b"fine\n", b"")])
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertTrue(ctx.exception.message.startswith("budget: free disk"))
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(str(seen[0]).startswith(str(self.paths.cache)))
+
+    def test_free_disk_is_a_whole_run_stop_before_the_overlay_cap(self):
+        self.write_overlay(8192)
+        with mock.patch.object(lab, "OVERLAY_CAP_BYTES", 4096), \
+                mock.patch.object(lab, "FREE_BYTES", lambda path: 19 * lab.GIB):
+            with self.assertRaises(lab.BudgetStop):
+                self.step([(0, b"", b""), (0, b"", b"")])
+
+    def test_run_step_raising_its_own_error_skips_the_cap_check(self):
+        with mock.patch.object(lab, "FREE_BYTES", side_effect=AssertionError("checked")):
+            with self.assertRaises(RuntimeError):
+                self.step([(0, b"", b""), RuntimeError("boom")])
 
     def test_two_calls_upload_then_run(self):
         outcome = self.step([(0, b"", b""), (0, b"vm.swappiness = 60\n", b"")], timeout=5)
@@ -4305,6 +5281,17 @@ class VmStepTest(ProtCase):
         exc = self.code(self.step, [(0, b"", b""), (0, b"", b"")])   # the next call
         self.assertEqual((exc.cls, exc.reason), ("environment", "console cap"))
 
+    def test_upload_and_run_have_no_agent_in_their_environment(self):
+        with mock.patch.dict(os.environ, {"SSH_AUTH_SOCK": "/tmp/agent.1",
+                                          "SSH_AGENT_PID": "77", "SSH_ASKPASS": "x"}):
+            self.step([(0, b"", b""), (0, b"", b"")])
+        self.assertEqual(len(self.stub.calls), 2)
+        for call in self.stub.calls:
+            self.assertIsInstance(call["env"], dict)
+            self.assertNotIn("SSH_AUTH_SOCK", call["env"])
+            self.assertNotIn("SSH_AGENT_PID", call["env"])
+            self.assertNotIn("SSH_ASKPASS", call["env"])
+
     def test_run_step_passes_under_the_cap(self):
         self.big_console(1024 * 1024)
         outcome = self.step([(0, b"", b""), (0, b"", b"")])
@@ -4399,7 +5386,8 @@ class VmStepTest(ProtCase):
 
 
 class GuestSetupTest(ProtCase):
-    """LB1-4a2-iii: install_script and prepare_guest with stubs only."""
+    """LB1-4a2-iii: install_script, prepare_guest (packages only, phase 1)
+    and run_setup_commands (phase 2 only; LB1b-5) with stubs only."""
 
     SCEN = "dev/lab/scenarios/packages/test-card.toml"
     SETUP = "echo scaffold-marker > /tmp/lab-setup"
@@ -4426,12 +5414,17 @@ class GuestSetupTest(ProtCase):
                     self.assertNotIn(text, argv)
         super().tearDown()
 
-    def prepare(self, results, packages=("curl",), setup=(), family="debian"):
+    def prepare(self, results, packages=("curl",), family="debian"):
         self.stub = StepRunStub(self.clock, results)
         with mock.patch.object(lab, "RUN", self.stub):
             return lab.prepare_guest(self.handle, {"name": "deb13", "family": family},
-                                     list(packages), list(setup),
-                                     self.root / self.SCEN, root=self.root)
+                                     list(packages), self.root / self.SCEN, root=self.root)
+
+    def setup_cmds(self, results, commands, first=0):
+        self.handle.phase = "steps"
+        self.stub = StepRunStub(self.clock, results)
+        with mock.patch.object(lab, "RUN", self.stub):
+            return lab.run_setup_commands(self.handle, list(commands), first)
 
     def approve(self, *names, family="debian", approved="yes"):
         self.write_sources(*(self.PKG.format(name=n, family=family, approved=approved)
@@ -4490,21 +5483,26 @@ class GuestSetupTest(ProtCase):
         self.assertFalse(self.paths.requests.exists())
         self.assertEqual(self.stub.calls, [])
 
-    def test_approved_runs_install_log_then_setup(self):
+    def test_approved_runs_install_then_log(self):
+        # LB1b-5: prepare_guest no longer takes setup commands; phase 1 is
+        # the install and the log read only.
         self.approve("curl")
         ok = (0, b"", b"")
-        steps = self.prepare([ok, (0, b"done\n", b""), ok, (0, b"Start-Date\n", b""),
-                              ok, (0, b"", b"")], setup=[self.SETUP])
+        steps = self.prepare([ok, (0, b"done\n", b""), ok, (0, b"Start-Date\n", b"")])
         upload, run = lab.upload_argv(self.vdir, 2222), lab.run_script_argv(self.vdir, 2222)
         calls = self.stub.calls
-        self.assertEqual([c["argv"] for c in calls], [upload, run] * 3)
+        self.assertEqual([c["argv"] for c in calls], [upload, run] * 2)
         self.assertEqual([c["input"] for c in calls[0::2]],
                          [lab.script_text(t).encode() for t in (
                              lab.install_script("debian", ["curl"]),
-                             "tail -n 50 /var/log/apt/history.log", self.SETUP)])
-        self.assertEqual([c["timeout"] for c in calls[1::2]], [600, 60, 60])
+                             "tail -n 50 /var/log/apt/history.log")])
+        self.assertEqual([c["timeout"] for c in calls[1::2]], [600, 60])
         self.assertEqual([(s["index"], s["phase"], s["exit_code"]) for s in steps],
-                         [(0, "setup", 0), (1, "setup", 0), (2, "setup", 0)])
+                         [(0, "setup", 0), (1, "setup", 0)])
+
+    def test_prepare_guest_takes_no_setup_commands(self):
+        self.assertNotIn("setup_commands",
+                         inspect.signature(lab.prepare_guest).parameters)
 
     def test_log_commands_per_family(self):
         for family, log in (("rhel", "/var/log/dnf.log"), ("sles", "/var/log/zypp/history")):
@@ -4518,32 +5516,46 @@ class GuestSetupTest(ProtCase):
     def test_failed_log_read_is_ignored(self):
         self.approve("curl")
         ok = (0, b"", b"")
-        steps = self.prepare([ok, ok, ok, (255, b"", b"lost"), ok, ok], setup=[self.SETUP])
-        self.assertEqual([s["index"] for s in steps], [0, 2])
+        steps = self.prepare([ok, ok, ok, (255, b"", b"lost")])
+        self.assertEqual([s["index"] for s in steps], [0])
 
     def test_install_failure_is_scenario_bug(self):
         self.approve("curl")
         out = b"E: Unable to locate package curl\x1b[0m " + b"y" * 500
-        exc = self.code(self.prepare, [(0, b"", b""), (100, out, b"")], setup=[self.SETUP])
+        exc = self.code(self.prepare, [(0, b"", b""), (100, out, b"")])
         self.assertEqual((exc.code, exc.cls), (1, "scenario bug"))
         self.assertEqual(len(exc.reason), 200)
         self.assertTrue(exc.reason.startswith("E: Unable to locate package curl"))
         self.assertTrue(exc.reason.isprintable())
-        self.assertEqual(len(self.stub.calls), 2)        # no log read, no setup
+        self.assertEqual(len(self.stub.calls), 2)        # no log read
 
+    # run_setup_commands (phase 2 only)
     def test_setup_failure_is_scenario_bug(self):
-        self.approve("curl")
         ok = (0, b"", b"")
-        exc = self.code(self.prepare, [ok, ok, ok, ok, ok, (1, b"", b"z" * 300)],
-                        setup=[self.SETUP, "true"])
+        exc = self.code(self.setup_cmds, [ok, ok, ok, (1, b"", b"z" * 300)],
+                        [self.SETUP, "true"])
         self.assertEqual((exc.code, exc.cls), (1, "scenario bug"))
         self.assertEqual(exc.reason, "z" * 200)
-        self.assertEqual(len(self.stub.calls), 6)
+        self.assertEqual(len(self.stub.calls), 4)
 
-    def test_setup_without_packages(self):
-        steps = self.prepare([(0, b"", b""), (0, b"", b"")], packages=[], setup=[self.SETUP])
+    def test_setup_commands_in_phase_steps(self):
+        steps = self.setup_cmds([(0, b"", b""), (0, b"", b"")], [self.SETUP])
         self.assertEqual([(s["index"], s["phase"]) for s in steps], [(0, "setup")])
         self.assertEqual(self.stub.calls[0]["input"], lab.script_text(self.SETUP).encode())
+        steps = self.setup_cmds([(0, b"", b"")] * 4, [self.SETUP, "true"], first=2)
+        self.assertEqual([(s["index"], s["phase"]) for s in steps],
+                         [(2, "setup"), (3, "setup")])
+
+    def test_setup_commands_never_run_in_phase_setup(self):
+        self.stub = StepRunStub(self.clock, [])
+        with mock.patch.object(lab, "RUN", self.stub):
+            exc = self.code(lab.run_setup_commands, self.handle, [self.SETUP])
+        self.assertEqual(exc.code, 2)
+        self.assertEqual(self.stub.calls, [])
+
+    def test_setup_commands_must_be_strings(self):
+        self.assertEqual(self.code(self.setup_cmds, [], ["true", 3]).code, 2)
+        self.assertEqual(self.stub.calls, [])
 
     def test_install_environment_failure(self):
         self.approve("curl")
@@ -4602,13 +5614,20 @@ class LifeRun(VmRunStub):
     def __init__(self, test):
         super().__init__(test.events)
         self.test, self.poweroff, self.collect = test, "exit", {}
+        # LB1b-8: callables giving the exit code of `ssh ... true` and of the
+        # cloud-init wait (None: 0).
+        self.ready, self.cloud_init = None, None
 
-    def __call__(self, argv, timeout=None, input=None):
+    def __call__(self, argv, timeout=None, input=None, env=None, max_bytes=None):
         if argv[0] != "ssh":
             return super().__call__(argv, timeout, input)
-        self.calls.append({"argv": list(argv), "timeout": timeout})
+        self.calls.append({"argv": list(argv), "timeout": timeout, "env": env})
         remote = argv[-1]
         self.events.append(("ssh", remote))
+        if remote == lab.REMOTE_READY and self.ready is not None:
+            return subprocess.CompletedProcess(argv, self.ready(), b"", b"")
+        if remote == lab.REMOTE_CLOUD_INIT and self.cloud_init is not None:
+            return subprocess.CompletedProcess(argv, self.cloud_init(), b"", b"failed")
         if remote == lab.REMOTE_POWEROFF:
             if self.poweroff == "exit":
                 self.test.current().code = 0
@@ -4707,6 +5726,7 @@ class VmLifeTest(ProtCase):
             if event[0] == "run":
                 argv = event[1]
                 out.append(" ".join(argv[1:4]) if argv[:2] == ["qemu-img", "snapshot"]
+                           else "qemu --version" if argv[0] == "qemu-system-x86_64"
                            else argv[0] + (" " + argv[1] if argv[0] == "qemu-img" else ""))
             elif event[0] == "ssh":
                 out.append({lab.REMOTE_POWEROFF: "poweroff", lab.REMOTE_READY: "ready",
@@ -4738,6 +5758,24 @@ class VmLifeTest(ProtCase):
         self.assertFalse((handle.vm_dir / "pid").exists())
         self.assertEqual(lab.stop_vm(handle), "clean")      # already off: no ssh
         self.assertEqual(self.kinds(), ["poweroff"])
+
+    def test_every_ssh_call_has_no_agent_in_its_environment(self):
+        self.scenario_file('collect = ["/var/log/messages"]')
+        with mock.patch.dict(os.environ, {"SSH_AUTH_SOCK": "/tmp/agent.1",
+                                          "SSH_AGENT_PID": "77", "SSH_ASKPASS": "x"}):
+            handle = self.start()                       # ready and cloud-init
+            (handle.vm_dir / "console.log").write_bytes(b"boot ok\n")
+            self.run.collect = {"/var/log/messages": b"hello\n"}
+            lab.collect_files(handle, ["/var/log/messages"], "20261206-0000abcd")
+            lab.stop_vm(handle)                         # poweroff
+        ssh = [c for c in self.run.calls if c["argv"][0] == "ssh"]
+        remotes = [c["argv"][-1] for c in ssh]
+        self.assertIn(lab.REMOTE_CLOUD_INIT, remotes)
+        self.assertIn(lab.REMOTE_POWEROFF, remotes)
+        self.assertTrue(any(r.startswith("sudo -n head -c ") for r in remotes))
+        for call in ssh:
+            self.assertIsInstance(call["env"], dict)
+            self.assertNotIn("SSH_AUTH_SOCK", call["env"])
 
     def test_stop_sigterm_after_60_s(self):
         handle = self.start()
@@ -4783,6 +5821,35 @@ class VmLifeTest(ProtCase):
         self.foreign.clear()
         (handle.vm_dir / "pid").write_text("31337\n")
         self.assertIn("not signalled", self.code(lab.stop_vm, handle).message)
+        self.assertEqual(self.signals, [])
+
+    def test_stop_never_signals_a_process_that_is_not_a_qemu(self):    # LB1b-10
+        handle = self.start()
+        self.run.poweroff = "ignore"
+        vdir = real(handle.vm_dir)
+        for argv0 in ("sleep", "bash"):
+            with self.subTest(argv0=argv0):
+                raw = b"\0".join(os.fsencode(a) for a in (
+                    argv0, "-pidfile", f"{vdir}/pid", f"file:{vdir}/console.log")) + b"\0"
+                with mock.patch.object(lab, "PROC_CMDLINE", lambda pid: raw):
+                    err = self.code(lab.stop_vm, handle)
+                self.assertEqual(err.code, 1)
+                self.assertIn("not signalled", err.message)
+                self.assertEqual(self.signals, [])
+        # the same process with a qemu argv[0] and a path prefix is signalled
+        raw = b"\0".join(os.fsencode(a) for a in (
+            "/usr/bin/qemu-system-x86_64", "-pidfile", f"{vdir}/pid")) + b"\0"
+        self.on_signal[signal.SIGTERM] = True
+        with mock.patch.object(lab, "PROC_CMDLINE", lambda pid: raw):
+            self.assertEqual(lab.stop_vm(handle), "sigterm")
+        self.assertEqual([s for _p, s, _w in self.signals], [signal.SIGTERM])
+
+    def test_stop_without_a_pid_file_signals_nothing(self):
+        handle = self.start()
+        self.run.poweroff = "ignore"
+        (handle.vm_dir / "pid").unlink()
+        err = self.code(lab.stop_vm, handle)
+        self.assertIn("not signalled", err.message)
         self.assertEqual(self.signals, [])
 
     # boot_existing and the hooks
@@ -4890,6 +5957,18 @@ class VmLifeTest(ProtCase):
         self.assertEqual([k for k in self.kinds() if k.startswith(("snapshot", "body"))],
                          ["snapshot -c pre-0", "body", "snapshot -a pre-0"])
 
+    def test_row_snapshot_does_not_revert_after_a_cap_stop(self):
+        handle = self.start()
+        for stop in (lab.OverlayCapStop("overlay cap: x"), lab.BudgetStop("budget: x")):
+            with self.subTest(stop=type(stop).__name__):
+                self.events.clear()
+                with self.assertRaises(type(stop)):
+                    with lab.row_snapshot(handle, 0, True):
+                        self.events.append(("body",))
+                        raise stop
+                self.assertEqual([k for k in self.kinds() if k.startswith(("snapshot", "body"))],
+                                 ["snapshot -c pre-0", "body"])
+
     def test_row_snapshot_skips_read_only_rows_and_phase_setup(self):
         handle = self.start()
         self.events.clear()
@@ -4916,6 +5995,41 @@ class VmLifeTest(ProtCase):
                                             "poweroff", "snapshot -c lab-base",
                                             "spawn restrict", "ready", "cloud-init"])
         self.assertIsNone(self.current().code)          # left running for the caller
+
+    # LB1b-10, finding 6: a stop signal during `up`
+    def interrupting_cloud_init(self, on_call):
+        calls = []
+
+        def cloud_init():
+            calls.append(1)
+            if len(calls) == on_call:
+                lab.request_interrupt(signal.SIGTERM)
+                lab.check_interrupt()                   # what _run does in its read loop
+            return 0
+        self.run.cloud_init = cloud_init
+
+    def test_interrupted_up_stops_the_guest_releases_the_lock_and_exits_1(self):
+        self.scenario_file()
+        self.paths.registered_lock.write_text(f"up-x {os.getpid()}\n")
+        for on_call in (1, 2):          # while the first boot waits; after the phase change
+            with self.subTest(on_call=on_call):
+                self.events.clear()
+                self.interrupting_cloud_init(on_call)
+                code, out, err = self.main("up", str(self.root / self.SCEN))
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertIn("lab: interrupted: signal SIGTERM", err)
+                self.assertEqual(self.kinds()[-1], "poweroff")
+                self.assertTrue(all(p.code is not None for p in self.processes))
+                self.assertFalse(self.paths.registered_lock.exists())
+                self.assertEqual(len(self.set_signal_calls) % 6, 0)     # restored each time
+                self.paths.registered_lock.write_text(f"up-x {os.getpid()}\n")
+                for vm in os.listdir(self.paths.vms):       # owner gone: stale for the next run
+                    lab._drop_owner_pid(self.paths.vms / vm)
+                    self.assertEqual(lab.stale_vms(self.root).stale, [vm])
+                    lab.destroy_vm(vm, self.root)
+                self.set_signal_calls.clear()
+        self.assertEqual(self.signals, [])
 
     def test_up_destroys_stale_dirs_before_start(self):
         self.scenario_file()
@@ -4945,16 +6059,33 @@ class VmLifeTest(ProtCase):
         self.assertEqual(self.kinds()[0], "ssh-keygen")
 
     def test_up_keep_and_setup_phase(self):
+        # LB1b-5: setup without packages has no network phase; the setup
+        # command (upload, run) comes after the restricted boot.
         self.scenario_file('setup = ["echo scaffold"]')
         code, out, err = self.main("up", str(self.root / self.SCEN), "--target", "alma9",
                                    "--keep")
         self.assertEqual(code, 0, err)
         vm = os.listdir(self.paths.vms)[0]
         self.assertEqual((self.paths.vms / vm / "keep").read_text(), "keep\n")
+        self.assertEqual(self.kinds()[3:], ["spawn restrict", "ready", "cloud-init",
+                                            "poweroff", "snapshot -c lab-base",
+                                            "spawn restrict", "ready", "cloud-init",
+                                            "ssh", "ssh"])
+        self.assertNotIn("spawn open", self.kinds())
+        self.assertEqual(self.meta(vm)["phase"], "steps")
+
+    def test_up_packages_then_offline_setup(self):
+        self.write_sources(IMAGE_ROW.format(approved="yes"), PACKAGE_ROW.format(approved="yes"))
+        self.scenario_file('packages = ["pciutils"]\nsetup = ["echo scaffold"]')
+        code, _out, err = self.main("up", str(self.root / self.SCEN))
+        self.assertEqual(code, 0, err)
+        vm = os.listdir(self.paths.vms)[0]
+        # install (upload, run), log read (upload, run) in phase 1; the setup
+        # command (upload, run) only after the restricted reboot.
         self.assertEqual(self.kinds()[3:], ["spawn open", "ready", "cloud-init",
-                                            "ssh", "ssh", "poweroff",
+                                            "ssh", "ssh", "ssh", "ssh", "poweroff",
                                             "snapshot -c lab-base", "spawn restrict",
-                                            "ready", "cloud-init"])
+                                            "ready", "cloud-init", "ssh", "ssh"])
         self.assertEqual(self.meta(vm)["phase"], "steps")
 
     def test_up_stops_on_an_unapproved_image(self):
@@ -5037,9 +6168,214 @@ class VmLifeTest(ProtCase):
         self.assertEqual(self.main("collect", "vm1", "--run", "20261206-0000abcd")[0], 1)
         self.assertEqual(victim.read_bytes(), b"keep")
 
+    # LB1b-9: the read cap of the call sites that need more than 64 KiB
+    def test_collect_asks_for_one_mib_plus_one_and_keeps_a_one_mib_file(self):
+        self.scenario_file('collect = ["/var/log/one", "/var/log/over"]')
+        handle = self.start()
+        (handle.vm_dir / "console.log").write_bytes(b"boot ok\n")
+        exact = b"e" * lab.COLLECT_MAX_BYTES
+        self.run.collect = {"/var/log/one": exact,
+                            "/var/log/over": b"o" * (lab.COLLECT_MAX_BYTES + 1)}
+        caps, real = [], self.run
+
+        def spy(argv, timeout=None, input=None, env=None, max_bytes=None):
+            if argv[-1].startswith("sudo -n head -c "):
+                caps.append(max_bytes)
+            return real(argv, timeout, input, env)
+        with mock.patch.object(lab, "RUN", spy):
+            code, out, err = self.main("collect", "vm1", "--run", "20261206-0000abcd")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(caps, [lab.COLLECT_MAX_BYTES + 1] * 2)
+        run_dir = self.paths.logs / "20261206-0000abcd"
+        self.assertEqual((run_dir / "var_log_one").read_bytes(), exact)
+        self.assertFalse((run_dir / "var_log_over").exists())
+        self.assertIn("over 1048576 bytes; not copied", out)
+
+    def test_collect_killed_at_the_ceiling_is_not_copied(self):
+        self.scenario_file('collect = ["/var/log/x"]')
+        handle = self.start()
+        (handle.vm_dir / "console.log").write_bytes(b"boot ok\n")
+        real = self.run
+
+        def killed(argv, timeout=None, input=None, env=None, max_bytes=None):
+            if argv[-1].startswith("sudo -n head -c "):
+                return lab.RunResult(argv, -9, b"x" * max_bytes, b"", stdout_truncated=True,
+                                     killed=lab.OUTPUT_CAP_REASON)
+            return real(argv, timeout, input, env)
+        with mock.patch.object(lab, "RUN", killed):
+            code, out, err = self.main("collect", "vm1", "--run", "20261206-0000abcd")
+        self.assertEqual(code, 0, err)
+        self.assertFalse((self.paths.logs / "20261206-0000abcd" / "var_log_x").exists())
+        self.assertIn("not copied", out)
+
+    def test_run_checked_reads_up_to_one_mib_and_refuses_a_cut_output(self):
+        seen = []
+
+        def make(result):
+            def stub(argv, timeout=None, input=None, env=None, max_bytes=None):
+                seen.append(max_bytes)
+                return result
+            return stub
+        ok = subprocess.CompletedProcess(["qemu-img"], 0, b"{}", b"")
+        with mock.patch.object(lab, "RUN", make(ok)):
+            self.assertEqual(lab.run_checked(["qemu-img", "info"], 5), "{}")
+        self.assertEqual(seen, [lab.TOOL_READ_MAX_BYTES])
+        cut = lab.RunResult(["qemu-img"], 0, b"{", b"", stdout_truncated=True)
+        killed = lab.RunResult(["qemu-img"], -9, b"{", b"", stdout_truncated=True,
+                               killed=lab.OUTPUT_CAP_REASON)
+        for result in (cut, killed):
+            with mock.patch.object(lab, "RUN", make(result)):
+                exc = self.code(lab.run_checked, ["qemu-img", "info"], 5)
+            self.assertEqual(exc.code, 1)
+            self.assertIn("output over 1048576 bytes", exc.message)
+
     def test_collect_needs_a_scenario_in_meta(self):
         handle = lab.start_vm(self.root, "vm1", "alma9-genericcloud", "alma9", "steps", True)
         self.assertEqual(self.main("collect", handle.vm_id)[0], 2)
+
+    # UEFI fallback (LB1b-8)
+    FW = lab.UEFI_FIRMWARE_CANDIDATES[0]
+    TARGET = {"name": "alma9", "image": "alma9-genericcloud"}
+
+    def bios_fails(self, qemu_exits=False):
+        """`ssh ... true` fails while the VM boots BIOS (no -bios); with
+        `qemu_exits` the BIOS QEMU ends at the first poll after it."""
+        def ready():
+            if "-bios" in self.spawned[-1]:
+                return 0
+            if qemu_exits:
+                self.current().code = 1
+            return 255
+        self.run.ready = ready
+
+    def firmware_found(self, path=FW):
+        patch = mock.patch.object(lab, "FIND_UEFI_FIRMWARE", lambda: path)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def ready_vm(self, vm="vm1"):
+        return lab.start_ready_vm(self.root, vm, self.TARGET, "steps", True, scenario=self.SCEN)
+
+    def track_destroy(self):
+        real_destroy = lab.destroy_vm
+
+        def destroy(vm, root=None):
+            self.events.append(("destroy", vm))
+            return real_destroy(vm, root)
+        patch = mock.patch.object(lab, "destroy_vm", destroy)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_bios_boot_success_never_touches_firmware(self):
+        with mock.patch.object(lab, "FIND_UEFI_FIRMWARE",
+                               side_effect=AssertionError("firmware lookup")):
+            handle = self.ready_vm()
+        self.assertIsNone(handle.firmware)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertNotIn("-bios", self.spawned[0])
+        self.assertFalse(self.paths.uefi.exists())
+
+    def test_bios_failure_then_uefi_retry(self):
+        self.bios_fails()
+        self.firmware_found()
+        self.track_destroy()
+        handle = self.ready_vm()
+        self.assertEqual((handle.vm_id, handle.firmware), ("vm1-uefi", self.FW))
+        kinds = self.kinds()
+        first = kinds.index("spawn restrict")
+        self.assertEqual(kinds[:first], ["ssh-keygen", "xorriso", "qemu-img create"])
+        self.assertEqual(kinds[first + 1:first + 62], ["ready"] * 61)  # 180 s by the stub clock
+        self.assertEqual(kinds[first + 62:], [
+            "poweroff", "destroy vm1", "ssh-keygen", "xorriso", "qemu-img create",
+            "spawn restrict", "ready", "cloud-init"])
+        self.assertFalse((self.paths.vms / "vm1").exists())
+        self.assertEqual(self.signals, [])
+        self.assertNotIn("-bios", self.spawned[0])
+        golden = lab.qemu_argv(handle.vm_dir, handle.port, True, lab.load_guard(self.paths),
+                               self.FW)
+        self.assertEqual(self.spawned[1], golden)
+        self.assertEqual(self.paths.uefi.read_text(), "alma9-genericcloud\n")
+        # The phase-2 reboot keeps the firmware.
+        lab.enter_steps_phase(handle)
+        self.assertEqual(self.spawned[-1][self.spawned[-1].index("-bios") + 1], self.FW)
+        # A later boot of the same image goes to UEFI directly; no second line.
+        lab.stop_vm(handle)
+        lab._drop_owner_pid(handle.vm_dir)
+        lab.destroy_vm(handle.vm_id, self.root)
+        self.spawned.clear()
+        again = self.ready_vm("vm2")
+        self.assertEqual((again.vm_id, again.firmware), ("vm2", self.FW))
+        self.assertEqual(len(self.spawned), 1)
+        self.assertIn("-bios", self.spawned[0])
+        self.assertEqual(self.paths.uefi.read_text(), "alma9-genericcloud\n")
+
+    def test_qemu_exit_then_uefi_retry(self):
+        self.bios_fails(qemu_exits=True)
+        self.firmware_found()
+        handle = self.ready_vm()
+        self.assertEqual(handle.vm_id, "vm1-uefi")
+        self.assertEqual(self.kinds().count("poweroff"), 0)   # QEMU was gone: no ssh
+        self.assertEqual(self.paths.uefi.read_text(), "alma9-genericcloud\n")
+
+    def test_listed_image_is_appended_only_once(self):
+        self.paths.uefi.write_text("# images\nalma9-genericcloud\n")
+        self.firmware_found()
+        handle = self.ready_vm()
+        self.assertEqual(handle.firmware, self.FW)
+        self.assertEqual(self.paths.uefi.read_text(), "# images\nalma9-genericcloud\n")
+
+    def test_listed_image_without_firmware_is_environment(self):
+        self.paths.uefi.write_text("alma9-genericcloud\n")
+        self.firmware_found(None)
+        exc = self.code(self.ready_vm)
+        self.assertEqual((exc.code, exc.cls, exc.reason), (1, "environment", lab.UEFI_NO_FIRMWARE))
+        self.assertEqual(self.spawned, [])
+
+    def test_bios_failure_without_firmware_file(self):
+        self.bios_fails()
+        self.firmware_found(None)
+        exc = self.code(self.ready_vm)
+        self.assertEqual((exc.code, exc.cls), (1, "environment"))
+        self.assertEqual(exc.reason, "no UEFI firmware file found; the human decides")
+        self.assertIn("no UEFI firmware file found; the human decides", exc.message)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertFalse((self.paths.vms / "vm1").exists())
+        self.assertFalse(self.paths.uefi.exists())
+
+    def test_second_boot_failure(self):
+        self.run.ready = lambda: 255
+        self.firmware_found()
+        exc = self.code(self.ready_vm)
+        self.assertEqual((exc.cls, exc.reason), ("environment", "boot failed with BIOS and UEFI"))
+        self.assertEqual(exc.vm_id, "vm1-uefi")
+        self.assertEqual(len(self.spawned), 2)
+        self.assertNotIn("-bios", self.spawned[0])
+        self.assertIn("-bios", self.spawned[1])
+        self.assertTrue(all(p.code is not None for p in self.processes))
+        self.assertFalse(self.paths.uefi.exists())
+        self.assertFalse((self.paths.vms / "vm1").exists())
+
+    def test_cloud_init_failure_is_never_retried(self):
+        self.run.cloud_init = lambda: 1
+        with mock.patch.object(lab, "FIND_UEFI_FIRMWARE",
+                               side_effect=AssertionError("firmware lookup")):
+            exc = self.code(self.ready_vm)
+        self.assertIn("cloud-init wait: exit 1", exc.message)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertTrue(all(p.code is not None for p in self.processes))
+        self.assertTrue((self.paths.vms / "vm1").is_dir())     # the caller cleans up
+        self.assertFalse(self.paths.uefi.exists())
+
+    def test_up_with_the_uefi_fallback(self):
+        self.scenario_file()
+        self.bios_fails()
+        self.firmware_found()
+        code, out, err = self.main("up", str(self.root / self.SCEN))
+        self.assertEqual(code, 0, err)
+        (vm,) = os.listdir(self.paths.vms)
+        self.assertRegex(vm, r"^up-[0-9a-f]{8}-uefi$")
+        self.assertTrue(out.startswith(f"vm {vm} port "))
+        self.assertTrue(all("-bios" in argv for argv in self.spawned[1:]))
 
 
 class HelpTest(unittest.TestCase):
@@ -5071,7 +6407,7 @@ class ContainerStub:
         self.clock, self.results, self.tick = clock, list(results), tick
         self.calls, self.scripts = [], []
 
-    def __call__(self, argv, timeout=None, input=None):
+    def __call__(self, argv, timeout=None, input=None, env=None, max_bytes=None):
         self.calls.append({"argv": list(argv), "timeout": timeout, "input": input})
         if argv[:2] == ["podman", "run"] and "-v" in argv:
             host = Path(argv[argv.index("-v") + 1].split(":")[0])
@@ -5081,6 +6417,8 @@ class ContainerStub:
         result = self.results.pop(0)
         if isinstance(result, BaseException):
             raise result
+        if isinstance(result, lab.RunResult):
+            return result
         code, out, err = result
         return subprocess.CompletedProcess(argv, code, out, err)
 
@@ -5160,6 +6498,44 @@ class ContainerStepTest(ContainerCase):
         self.assertEqual(set(outcome.step), set(lab.STEP_KEYS))
         self.assertEqual(outcome.step["duration_s"], 2)
 
+    # LB1b-9
+    def capped(self):
+        return lab.RunResult(["podman"], -9, b"x" * lab.STEP_READ_MAX_BYTES, b"warn",
+                             stdout_truncated=True, killed=lab.OUTPUT_CAP_REASON,
+                             read_bytes=64 * 2 ** 20 + 1)
+
+    def test_output_cap_is_environment_and_kills_the_container(self):
+        outcome = self.step([self.capped(), (0, b"", b""), (0, b"", b"")], timeout=5)
+        self.assertEqual((outcome.cls, outcome.reason), ("environment", "output cap"))
+        self.assertIsNone(outcome.step["exit_code"])
+        self.assertTrue(outcome.step["truncated"])
+        self.assertEqual(outcome.step["stdout_bytes"], lab.STEP_READ_MAX_BYTES)
+        self.assertEqual(outcome.stdout, b"")
+        name = f"lab-ct-{CT_TOKEN}"
+        self.assertEqual(self.stub.argvs()[1:],
+                         [lab.podman_argv("kill", name=name),
+                          lab.podman_argv("rm", name=name, force=True)])
+        self.assertEqual(self.ct_dirs(), [])
+
+    def test_timeout_is_still_step_timeout(self):
+        outcome = self.step([subprocess.TimeoutExpired("podman", 1), (0, b"", b""),
+                             (0, b"", b"")])
+        self.assertEqual(outcome.reason, "step timeout")
+
+    def test_reader_truncation_marks_a_passing_step_truncated(self):
+        big = lab.RunResult(["podman"], 0, b"y" * lab.STEP_READ_MAX_BYTES, b"",
+                            stdout_truncated=True, read_bytes=10 ** 6)
+        outcome = self.step([big])
+        self.assertEqual((outcome.cls, outcome.step["exit_code"]), (None, 0))
+        self.assertTrue(outcome.step["truncated"])
+
+    def test_free_disk_under_the_floor_after_a_step_is_a_budget_stop(self):
+        with mock.patch.object(lab, "FREE_BYTES", lambda path: 19 * lab.GIB):
+            with self.assertRaises(lab.BudgetStop) as ctx:
+                self.step([(0, b"ok", b"")])
+        self.assertTrue(ctx.exception.message.startswith("budget: free disk"))
+        self.assertEqual(self.ct_dirs(), [])            # the script dir is gone first
+
     def test_command_only_in_script_file(self):
         self.step([(0, b"", b"")])
         self.assertEqual(self.stub.scripts,
@@ -5184,6 +6560,65 @@ class ContainerStepTest(ContainerCase):
         exc = self.code(self.step, [])
         self.assertEqual(exc.cls, "refused")
         self.assertEqual(self.stub.calls, [])
+
+    # LB1b-10
+    def test_ct_dir_is_born_owned_with_the_script_and_no_temp_dir_is_left(self):
+        token, path = lab._make_script_dir(self.root, b"echo hi\n")
+        folder = self.paths.vms / f"ct-{token}"
+        self.assertEqual(path, folder / "step.sh")
+        self.assertEqual(sorted(os.listdir(self.paths.vms)), [f"ct-{token}"])
+        self.assertEqual(sorted(os.listdir(folder)), ["owner.pid", "step.sh"])
+        self.assertEqual((folder / "owner.pid").read_text(), f"{os.getpid()}\n")
+        self.assertEqual((stat.S_IMODE(folder.stat().st_mode),
+                          stat.S_IMODE(path.stat().st_mode)), (0o700, 0o400))
+
+    def test_a_second_process_cannot_remove_a_ct_dir_at_any_point(self):
+        points = []
+        with mock.patch.object(lab, "PID_ALIVE", lambda pid: pid == os.getpid()), \
+                self.second_process(points):
+            token, path = lab._make_script_dir(self.root, b"echo hi\n")
+        self.assertGreater(len(points), 8)
+        for when, name, lines in points:
+            self.assertFalse([l for l in lines if "ct-" in l or ".new-" in l],
+                             (when, name, lines))
+        self.assertEqual(path.read_bytes(), b"echo hi\n")
+        self.assertEqual(os.listdir(self.paths.vms), [f"ct-{token}"])
+
+    def test_ct_dir_failure_before_the_rename_leaves_nothing(self):
+        with mock.patch.object(lab, "_write_all", side_effect=OSError(28, "No space")):
+            with self.assertRaises(OSError):
+                lab._make_script_dir(self.root, b"x")
+        self.assertEqual(self.ct_dirs(), [])
+
+    def test_ct_dir_name_taken_meanwhile_is_refused(self):
+        real_rename = os.rename
+
+        def rename(src, dst, **kwargs):
+            taken = self.paths.vms / dst
+            taken.mkdir()
+            (taken / "owner.pid").write_text("31337\n")
+            return real_rename(src, dst, **kwargs)
+
+        with mock.patch.object(os, "rename", rename):
+            exc = self.code(lab._make_script_dir, self.root, b"x")
+        self.assertEqual(exc.cls, "refused")
+        self.assertEqual(self.ct_dirs(), [f"ct-{CT_TOKEN}"])
+        self.assertEqual(os.listdir(self.paths.vms / f"ct-{CT_TOKEN}"), ["owner.pid"])
+
+    def test_interrupted_before_a_container_step_starts_nothing(self):
+        lab.request_interrupt(signal.SIGTERM)
+        with self.assertRaises(lab.Interrupted):
+            self.step([])
+        self.assertEqual(self.stub.calls, [])
+        self.assertEqual(self.ct_dirs(), [])
+
+    def test_interrupted_during_a_container_step_kills_the_container(self):
+        name = f"lab-ct-{CT_TOKEN}"
+        with self.assertRaises(lab.Interrupted):
+            self.step([lab.Interrupted("SIGTERM"), (0, b"", b""), (0, b"", b"")])
+        self.assertEqual(self.stub.argvs(), [self.golden_step(), ["podman", "kill", name],
+                                             ["podman", "rm", "-f", name]])
+        self.assertEqual(self.ct_dirs(), [])
 
     def test_podman_codes_are_environment(self):
         cases = {(125, b"Error: unknown flag"): "podman failed",
@@ -5235,7 +6670,7 @@ class ContainerStepTest(ContainerCase):
     def test_ct_dir_holds_the_owner_pid_while_the_step_runs(self):
         seen = []
 
-        def run(argv, timeout=None, input=None):
+        def run(argv, timeout=None, input=None, env=None, max_bytes=None):
             seen.append(sorted(os.listdir(self.paths.vms / f"ct-{CT_TOKEN}")))
             seen.append((self.paths.vms / f"ct-{CT_TOKEN}" / "owner.pid").read_text())
             return subprocess.CompletedProcess(argv, 0, b"", b"")
@@ -5495,18 +6930,39 @@ class ScenarioRunStub(LifeRun):
     the run answers from `answers` [(needle in the script, (code, stdout,
     stderr), seconds the clock moves)] in order, else (0, b"", b"")."""
 
+    PROBE = lab.script_text(lab.PROBE_VM_SCRIPT).encode()
+    PROBE_OUT = b"5.14.0-427.13.1.el9_4.x86_64\nalmalinux\n9.4\n"
+    QEMU_OUT = b"QEMU emulator version 9.2.0 (test build)\n"
+
     def __init__(self, test):
         super().__init__(test)
         self.answers, self.script, self.scripts = [], b"", []
+        # The guest probe (LB1b-6): events "probe upload" / "probe run", its
+        # answer `probe` (code, stdout, stderr) or an exception; never in `scripts`.
+        self.probe, self.probes = (0, self.PROBE_OUT, b""), 0
+        self.qemu_out = self.QEMU_OUT
 
-    def __call__(self, argv, timeout=None, input=None):
+    def __call__(self, argv, timeout=None, input=None, env=None, max_bytes=None):
+        if list(argv) == ["qemu-system-x86_64", "--version"]:
+            self.calls.append({"argv": list(argv), "timeout": timeout, "env": env})
+            self.events.append(("run", list(argv)))
+            return subprocess.CompletedProcess(argv, 0, self.qemu_out, b"")
         if argv[0] == "ssh" and argv[-1] in (lab.REMOTE_UPLOAD, lab.REMOTE_RUN):
-            self.calls.append({"argv": list(argv), "timeout": timeout})
-            self.events.append(("ssh", "upload" if argv[-1] == lab.REMOTE_UPLOAD else "run"))
-            if argv[-1] == lab.REMOTE_UPLOAD:
+            self.calls.append({"argv": list(argv), "timeout": timeout, "env": env})
+            upload = argv[-1] == lab.REMOTE_UPLOAD
+            probe = (input if upload else self.script) == self.PROBE
+            self.events.append(("ssh", ("probe " if probe else "")
+                                + ("upload" if upload else "run")))
+            if upload:
                 self.script = input
-                self.scripts.append(input.decode())
+                if not probe:
+                    self.scripts.append(input.decode())
                 return subprocess.CompletedProcess(argv, 0, b"", b"")
+            if probe:
+                self.probes += 1
+                if isinstance(self.probe, BaseException):
+                    raise self.probe
+                return subprocess.CompletedProcess(argv, *self.probe)
             for needle, (code, out, err), seconds in self.answers:
                 if needle.encode() in self.script:
                     self.test.clock[0] += datetime.timedelta(seconds=seconds)
@@ -5521,6 +6977,7 @@ class RunScenarioTest(ProtCase):
 
     SCEN = "dev/lab/scenarios/packages/test-card.toml"
     RPM_OUT = b"bash-5.2.26-4.el9.x86_64\n"
+    DEB_PROBE = b"debian\n13\n"
     CORE_OUT = b"|/usr/lib/systemd/systemd-coredump %P %u\n"
 
     def setUp(self):
@@ -5565,6 +7022,7 @@ class RunScenarioTest(ProtCase):
                    mock.patch.object(lab, "SLEEP", sleep),
                    mock.patch.object(lab, "NOW", lambda: self.clock[0]),
                    mock.patch.object(lab, "TOKEN", lambda: CT_TOKEN),
+                   mock.patch.object(lab, "_QEMU_VERSION", lab._UNSET),
                    mock.patch.object(lab, "_LIVE", {})]
         for patch in patches:
             patch.start()
@@ -5573,12 +7031,12 @@ class RunScenarioTest(ProtCase):
     def current(self):
         return self.processes[-1]
 
-    def dispatch(self, argv, timeout=None, input=None):
+    def dispatch(self, argv, timeout=None, input=None, env=None, max_bytes=None):
         if argv[0] == "podman":
             if self.ct is None:
                 raise AssertionError(f"podman called: {argv}")
             return self.ct(argv, timeout, input)
-        return self.run(argv, timeout, input)
+        return self.run(argv, timeout, input, env)
 
     def tearDown(self):
         argvs = self.run.argvs() + (self.ct.argvs() if self.ct else [])
@@ -5619,6 +7077,7 @@ class RunScenarioTest(ProtCase):
             if event[0] == "run":
                 argv = event[1]
                 out.append(" ".join(argv[1:4]) if argv[:2] == ["qemu-img", "snapshot"]
+                           else "qemu --version" if argv[0] == "qemu-system-x86_64"
                            else argv[0] + (" " + argv[1] if argv[0] == "qemu-img" else ""))
             elif event[0] == "ssh":
                 out.append({lab.REMOTE_POWEROFF: "poweroff", lab.REMOTE_READY: "ready",
@@ -5676,16 +7135,21 @@ class RunScenarioTest(ProtCase):
                              ("off", "natural", {"taken": False, "reverted": False}))
             self.assertEqual(result["scenario"], {"path": self.SCEN, "sha256": scen_sha})
             self.assertEqual(result["previous_tag"], card_row["tag"])
-            self.assertEqual(result["host"]["tool"], "lab/1")
+            self.assertEqual(result["host"], {"kernel": os.uname().release,
+                                              "qemu": "9.2.0", "tool": "lab/1"})
+            self.assertEqual(result["guest"], {"kernel": "5.14.0-427.13.1.el9_4.x86_64",
+                                               "os_release_id": "almalinux",
+                                               "version_id": "9.4"})
         first = out.pairs[0].run_id
         self.assertEqual(out.lines(), [f"PASS  test-card row 1 alma9 run {first}",
                                        f"PASS  test-card row 3 alma9 run {out.pairs[1].run_id}"])
         self.assertEqual((out.rows_with_check, out.rows_without_check), (2, 0))
         self.assertEqual(out.elapsed_s, int((self.clock[0] - T0).total_seconds()))
         self.assertEqual(self.kinds(), [
+            "qemu --version",
             "ssh-keygen", "xorriso", "qemu-img create", "spawn restrict", "ready", "cloud-init",
             "poweroff", "snapshot -c lab-base", "spawn restrict", "ready", "cloud-init",
-            "upload", "run", "upload", "run", "poweroff"])
+            "probe upload", "probe run", "upload", "run", "upload", "run", "poweroff"])
         self.assertEqual(self.run.scripts, ["#!/bin/bash\nrpm  -qf /bin/sh\n",
                                             "#!/bin/bash\ncat /proc/sys/kernel/core_pattern\n"])
         self.assertEqual((self.paths.logs / first / "console.log").read_bytes(),
@@ -5775,17 +7239,99 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(self.run.scripts, ["#!/bin/bash\necho fake > /dev/kmsg\n"])
         self.assertEqual(self.results_files(), [])
 
-    def test_setup_target_runs_phase_one_and_records_setup_steps(self):
+    CURL_SETUP = "curl -fsS -o /tmp/lab-x https://example.invalid/x"
+
+    def record_phases(self):
+        """Wrap run_step: (VM phase of the handle, step phase, script text)."""
+        seen, real = [], lab.run_step
+
+        def wrapped(handle, text, timeout, phase, index):
+            seen.append((handle.phase, phase, text))
+            return real(handle, text, timeout, phase, index)
+        patch = mock.patch.object(lab, "run_step", wrapped)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return seen
+
+    def test_setup_without_packages_runs_offline(self):
+        # LB1b-5 (was test_setup_target_runs_phase_one_and_records_setup_steps):
+        # setup commands alone no longer open phase 1; network is off.
+        seen = self.record_phases()
         self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
-        out = self.go(step_toml(), target_extra='setup = ["echo scaffold"]')
+        out = self.go(step_toml(), target_extra=f'setup = ["{self.CURL_SETUP}"]')
         self.assertEqual(out.pairs[0].outcome, "pass")
         (result,) = self.results_files()
         self.assertEqual([s["phase"] for s in result["steps"]], ["setup", "command"])
+        self.assertEqual(result["network"], "off")
+        self.assertEqual([e for e in self.events if e[0] == "spawn"],
+                         [("spawn", "restrict")] * 2)
+        kinds = self.kinds()
+        start = kinds.index("spawn restrict")
+        self.assertEqual(kinds[start:start + 12],
+                         ["spawn restrict", "ready", "cloud-init", "poweroff",
+                          "snapshot -c lab-base", "spawn restrict", "ready", "cloud-init",
+                          "probe upload", "probe run", "upload", "run"])
+        self.assertEqual(self.run.scripts[0], f"#!/bin/bash\n{self.CURL_SETUP}\n")
+        self.assertEqual(seen[0], ("steps", "command", lab.PROBE_VM_SCRIPT))
+        self.assertEqual(seen[1], ("steps", "setup", self.CURL_SETUP))
+
+    def test_packages_then_setup_after_restrict(self):
+        self.write_sources(IMAGE_ROW.format(approved="yes"), PACKAGE_ROW.format(approved="yes"),
+                           OCI_ROW, DEB_PACKAGE_ROW.format(approved="yes"))
+        seen = self.record_phases()
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        out = self.go(step_toml(), target_extra='packages = ["pciutils"]\n'
+                                                f'setup = ["{self.CURL_SETUP}"]')
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        kinds = self.kinds()
+        start = kinds.index("spawn open")
+        self.assertEqual(kinds[start:start + 18],
+                         ["spawn open", "ready", "cloud-init",
+                          "upload", "run",                     # install
+                          "upload", "run",                     # package log
+                          "poweroff", "snapshot -c lab-base",
+                          "spawn restrict", "ready", "cloud-init",
+                          "probe upload", "probe run",         # guest probe (phase 2)
+                          "upload", "run",                     # setup command
+                          "upload", "run"])                    # card command
+        self.assertEqual([e for e in self.events if e[0] == "spawn"],
+                         [("spawn", "open"), ("spawn", "restrict")])
+        # The curl setup command is uploaded only after restrict=on is active.
+        curl = self.events.index(("ssh", "upload"), self.events.index(("spawn", "restrict")))
+        self.assertIn(self.CURL_SETUP, self.run.scripts[2])
+        self.assertTrue(all(self.CURL_SETUP not in t for t in self.run.scripts[:2]))
+        self.assertGreater(curl, self.events.index(("spawn", "restrict")))
+        # No setup command in a phase 1 step: phase 1 runs only the install and log.
+        self.assertEqual([(vm, step) for vm, step, _t in seen],
+                         [("setup", "setup"), ("setup", "setup"), ("steps", "command"),
+                          ("steps", "setup"), ("steps", "command")])
+        self.assertTrue(all(self.CURL_SETUP not in t for vm, _s, t in seen if vm == "setup"))
+        (result,) = self.results_files()
+        self.assertEqual([s["phase"] for s in result["steps"]],
+                         ["setup", "setup", "setup", "command"])
         self.assertEqual(result["network"], "setup")
-        self.assertEqual(self.events[3], ("spawn", "open"))
+
+    def test_network_setup_without_packages_is_a_load_error(self):
+        self.card()
+        path = self.write(step_toml(), target_extra='network = "setup"\n'
+                                                    'setup = ["echo scaffold"]')
+        exc = self.code(lab.run_scenario, path, SESSION, cards_dir=self.cards,
+                        results_dir=self.results)
+        self.assertEqual(exc.code, 2)
+        self.assertIn("network phase is only for packages", exc.message)
+        self.assertEqual(self.spawned, [])
+
+    def test_network_setup_with_packages_loads(self):
+        path = self.write(step_toml(), target_extra='network = "setup"\n'
+                                                    'packages = ["pciutils"]\n'
+                                                    'setup = ["echo scaffold"]')
+        target = lab.load_scenario(path)["targets"]["alma9"]
+        self.assertEqual((target["network"], target["packages"], target["setup"]),
+                         ("setup", ["pciutils"], ["echo scaffold"]))
 
     def test_container_scenario_uses_the_container_runner(self):
-        self.ct = ContainerStub(self.clock, [(0, b"", b""), (0, b"bash-5.2.37-1\n", b"")])
+        self.ct = ContainerStub(self.clock, [(0, b"", b""), (0, self.DEB_PROBE, b""),
+                                             (0, b"bash-5.2.37-1\n", b"")])
         out = self.go(step_toml(kind="container", target="deb13"), image="deb13-oci",
                       name="deb13", family="debian", release="debian13")
         self.assertEqual(out.pairs[0].outcome, "pass")
@@ -5793,8 +7339,8 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(self.run.calls, [])
         argvs = self.ct.argvs()
         self.assertEqual(argvs[0], ["podman", "image", "exists", OCI_REF])
-        self.assertEqual(argvs[1][:2], ["podman", "run"])
-        self.assertIn("--network=none", argvs[1])
+        self.assertEqual(argvs[2][:2], ["podman", "run"])
+        self.assertIn("--network=none", argvs[2])
         (result,) = self.results_files()
         self.assertEqual((result["target"]["kind"], result["target"]["image_digest"],
                           result["target"]["stand_in"]), ("container", None, False))
@@ -5802,8 +7348,8 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(os.listdir(self.paths.vms), [])
 
     def test_container_cleanup_runs_rmi_on_exception(self):
-        self.ct = ContainerStub(self.clock, [(0, b"", b"")] * 4 + [(0, b"bash-5\n", b"")]
-                                + [(0, b"", b"")])
+        self.ct = ContainerStub(self.clock, [(0, b"", b"")] * 4 + [(0, self.DEB_PROBE, b"")]
+                                + [(0, b"bash-5\n", b"")] + [(0, b"", b"")])
         with mock.patch.object(lab, "evaluate", side_effect=RuntimeError("boom")):
             with self.assertRaises(RuntimeError):
                 self.go(step_toml(kind="container", target="deb13"), image="deb13-oci",
@@ -5812,6 +7358,211 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(self.ct.argvs()[-1], ["podman", "rmi", f"localhost/lab-prep-{CT_TOKEN}:1"])
         self.assertEqual(self.spawned, [])
         self.assertEqual(os.listdir(self.paths.vms), [])
+
+    # LB1b-6: declared versus image row, guest probe, host.qemu
+    def test_declared_release_or_family_unlike_the_image_row_is_exit_2(self):
+        for kwargs, want in (
+                ({"release": "rhel8"}, "declares family rhel release rhel8, but image row "
+                                       "alma9-genericcloud is family rhel release rhel9"),
+                ({"family": "debian", "release": "debian13"},
+                 "declares family debian release debian13, but image row "
+                 "alma9-genericcloud is family rhel release rhel9")):
+            with self.subTest(kwargs=kwargs):
+                exc = self.code(self.go, step_toml(), **kwargs)
+                self.assertEqual((exc.code, exc.cls), (2, "scenario bug"))
+                self.assertIn(f"target alma9 {want}", exc.message)
+                self.assert_nothing_started()
+                self.assertEqual(os.listdir(self.paths.vms), [])
+
+    def test_stand_in_fields_come_from_the_image_row(self):
+        target = {"name": "t", "family": "rhel", "release": "rhel9", "image": "x"}
+        for row, want in (({"release": "rhel9", "stand_in": True, "digest": "none:x"},
+                           (True, "rhel9")),
+                          ({"release": "rhel9", "stand_in": False, "digest": "none:x"},
+                           (False, None))):
+            got = lab._result_target(target, "container", row, None, self.paths)
+            self.assertEqual((got["stand_in"], got["stand_in_for"]), want)
+
+    def test_vm_result_records_guest_and_host_qemu(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        (result,) = self.results_files()
+        self.assertEqual(lab.check_result(result), [])
+        self.assertEqual(result["guest"], {"kernel": "5.14.0-427.13.1.el9_4.x86_64",
+                                           "os_release_id": "almalinux", "version_id": "9.4"})
+        self.assertEqual(result["host"]["qemu"], "9.2.0")
+        self.assertEqual([s["phase"] for s in result["steps"]], ["command"])  # no probe step
+        self.assertEqual(self.run.probes, 1)
+        self.assertNotIn(lab.PROBE_VM_SCRIPT, "".join(self.run.scripts))
+        # the probe runs only through the fixed upload and run commands
+        probe_argvs = [c["argv"][-1] for c in self.run.calls if c["argv"][0] == "ssh"]
+        self.assertTrue(set(probe_argvs) <= set(lab.REMOTE_COMMANDS))
+        self.assert_cleaned()
+
+    def test_malformed_probe_value_becomes_null(self):
+        self.run.probe = (0, b"5.14 bad kernel\nAlmaLinux\n9.4\n", b"")
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        (result,) = self.results_files()
+        self.assertEqual(result["guest"], {"kernel": None, "os_release_id": None,
+                                           "version_id": "9.4"})
+        self.assertTrue(any("cross-check skipped" in n for n in out.notes))
+
+    def test_missing_os_release_gives_nulls_and_a_note(self):
+        self.run.probe = (0, b"5.14.0-427.el9.x86_64\n\n\n",
+                          b"bash: /etc/os-release: No such file or directory\n")
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        (result,) = self.results_files()
+        self.assertEqual(result["guest"], {"kernel": "5.14.0-427.el9.x86_64",
+                                           "os_release_id": None, "version_id": None})
+        self.assertTrue(any("guest probe of alma9" in n and "skipped" in n for n in out.notes))
+
+    def test_probe_ssh_failure_is_environment_guest_probe_failed(self):
+        self.run.probe = (255, b"", b"Connection closed\n")
+        out = self.go(step_toml())
+        self.assertEqual([(p.outcome, p.cls, p.reason) for p in out.pairs],
+                         [("fail", "environment", "guest probe failed")])
+        self.assertEqual(self.run.scripts, [])          # no row ran
+        self.assertEqual(self.results_files(), [])
+        self.assert_cleaned()
+
+    def test_vm_image_unlike_the_declared_release_ends_before_any_row(self):
+        self.run.probe = (0, b"6.1.0-28-amd64\ndebian\n12\n", b"")
+        out = self.go(step_toml(), target_extra='setup = ["echo scaffold"]')
+        self.assertEqual([(p.outcome, p.cls, p.reason) for p in out.pairs],
+                         [("fail", "environment",
+                           "image does not match declared release: rhel9 vs debian 12")])
+        self.assertEqual(self.run.scripts, [])          # neither setup nor row ran
+        self.assertEqual(self.results_files(), [])
+        self.assert_cleaned()
+
+    def test_container_debian12_for_debian13_ends_as_environment(self):
+        self.ct = ContainerStub(self.clock, [(0, b"", b""), (0, b"debian\n12\n", b"")])
+        out = self.go(step_toml(kind="container", target="deb13"), image="deb13-oci",
+                      name="deb13", family="debian", release="debian13")
+        self.assertEqual([(p.outcome, p.cls, p.reason) for p in out.pairs],
+                         [("fail", "environment",
+                           "image does not match declared release: debian13 vs debian 12")])
+        self.assertEqual(len(self.ct.calls), 2)         # exists, probe; no row
+        self.assertEqual(self.results_files(), [])
+        self.assertEqual(os.listdir(self.paths.vms), [])
+
+    def test_container_result_guest_from_the_probe_container(self):
+        self.ct = ContainerStub(self.clock, [(0, b"", b""), (0, self.DEB_PROBE, b""),
+                                             (0, b"bash-5.2.37-1\n", b"")])
+        out = self.go(step_toml(kind="container", target="deb13"), image="deb13-oci",
+                      name="deb13", family="debian", release="debian13")
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        (result,) = self.results_files()
+        self.assertEqual(result["guest"], {"kernel": None, "os_release_id": "debian",
+                                           "version_id": "13"})
+        self.assertIsNone(result["host"]["qemu"])
+        self.assertEqual(self.run.calls, [])            # no qemu --version, no ssh
+        argvs = self.ct.argvs()
+        script = self.paths.vms / f"ct-{CT_TOKEN}" / "step.sh"
+        golden = ["podman", "run", "--rm", "--network=none", "--read-only", "--cap-drop=all",
+                  "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=512m",
+                  "--tmpfs", "/tmp:rw,size=64m", "--name", f"lab-ct-{CT_TOKEN}",
+                  "-v", f"{script}:/lab-step.sh:ro,Z", OCI_REF, "bash", "/lab-step.sh"]
+        self.assertEqual(argvs[1], golden)              # the probe container
+        self.assertEqual(argvs[2], golden)              # the step container: same flags
+        self.assertEqual(self.ct.scripts[0][0], lab.script_text(lab.PROBE_CT_SCRIPT).encode())
+        self.assertNotIn(b"uname", self.ct.scripts[0][0])
+        self.assertEqual([s["phase"] for s in result["steps"]], ["command"])
+        self.assertIsNone(result["firmware"])           # LB1b-8: a container has none
+        self.assertEqual(lab.check_result(result), [])
+
+    # UEFI fallback (LB1b-8)
+    FW = lab.UEFI_FIRMWARE_CANDIDATES[0]
+
+    def firmware_found(self, path=FW):
+        patch = mock.patch.object(lab, "FIND_UEFI_FIRMWARE", lambda: path)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def bios_fails(self):
+        self.run.ready = lambda: 0 if "-bios" in self.spawned[-1] else 255
+
+    def test_vm_result_records_bios(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        with mock.patch.object(lab, "FIND_UEFI_FIRMWARE",
+                               side_effect=AssertionError("firmware lookup")):
+            out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        (result,) = self.results_files()
+        self.assertEqual(result["firmware"], "bios")
+        self.assertEqual(lab.check_result(result), [])
+        self.assertTrue(all("-bios" not in argv for argv in self.spawned))
+
+    def test_uefi_fallback_result_and_direct_uefi_next_time(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        self.bios_fails()
+        self.firmware_found()
+        out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass", out.pairs[0].reason)
+        (result,) = self.results_files()
+        self.assertEqual(result["firmware"], "uefi:ovmf-x86_64-4m.bin")
+        self.assertEqual(lab.check_result(result), [])
+        self.assertNotIn("-bios", self.spawned[0])
+        self.assertTrue(all("-bios" in argv for argv in self.spawned[1:]))
+        self.assertEqual(self.paths.uefi.read_text(), "alma9-genericcloud\n")
+        self.assert_cleaned()
+        # The next scenario for the same image boots UEFI directly.
+        self.clock[0] += datetime.timedelta(seconds=5)
+        shutil.rmtree(self.results)
+        self.spawned.clear()
+        out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass", out.pairs[0].reason)
+        (result,) = self.results_files()
+        self.assertEqual(result["firmware"], "uefi:ovmf-x86_64-4m.bin")
+        self.assertTrue(self.spawned and all("-bios" in argv for argv in self.spawned))
+        self.assertEqual(self.paths.uefi.read_text(), "alma9-genericcloud\n")
+        self.assert_cleaned()
+
+    def test_uefi_fallback_without_firmware_file(self):
+        self.bios_fails()
+        self.firmware_found(None)
+        out = self.go(step_toml())
+        self.assertEqual((out.pairs[0].outcome, out.pairs[0].cls, out.pairs[0].reason),
+                         ("fail", "environment", lab.UEFI_NO_FIRMWARE))
+        self.assertEqual(len(self.spawned), 1)
+        self.assertEqual(self.results_files(), [])
+        self.assert_cleaned()
+
+    def test_uefi_fallback_second_failure(self):
+        self.run.ready = lambda: 255
+        self.firmware_found()
+        out = self.go(step_toml())
+        self.assertEqual((out.pairs[0].cls, out.pairs[0].reason),
+                         ("environment", "boot failed with BIOS and UEFI"))
+        self.assertEqual(len(self.spawned), 2)
+        self.assertFalse(self.paths.uefi.exists())
+        self.assert_cleaned()
+
+    def test_cloud_init_failure_has_no_uefi_retry(self):
+        self.run.cloud_init = lambda: 1
+        with mock.patch.object(lab, "FIND_UEFI_FIRMWARE",
+                               side_effect=AssertionError("firmware lookup")):
+            out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].cls, "environment")
+        self.assertIn("cloud-init wait: exit 1", out.pairs[0].reason)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertFalse(self.paths.uefi.exists())
+        self.assert_cleaned()
+
+    def test_qemu_version_is_asked_once_per_process(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        self.go(step_toml())
+        self.clock[0] += datetime.timedelta(seconds=5)
+        shutil.rmtree(self.results, ignore_errors=True)
+        self.go(step_toml())
+        asked = [c for c in self.run.calls if c["argv"][0] == "qemu-system-x86_64"]
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(lab._QEMU_VERSION, "9.2.0")
 
     # stops before anything starts
     def test_classify_refusal_starts_nothing(self):
@@ -5860,6 +7611,135 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(len(self.run.scripts), 1)
         self.assert_cleaned()
 
+    # LB1b-9: overlay cap and free disk after every step
+    def two_rows(self, changes="false"):
+        return (step_toml(changes=changes),
+                step_toml(family="rhel9", command="cat /proc/sys/kernel/core_pattern",
+                          kernel="true", checks=CORE_CHECK.format(table="row")))
+
+    def test_overlay_cap_after_a_step_ends_the_scenario(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1),
+                            ("core_pattern", (0, self.CORE_OUT, b""), 1)]
+        measured = []
+
+        def overlay(vm_dir):                    # grows once the first command was uploaded
+            measured.append(Path(vm_dir).name)
+            return 5 * GIB if self.run.scripts else 0
+        with mock.patch.object(lab, "overlay_bytes", overlay):
+            out = self.go(*self.two_rows())
+        self.assertEqual([(p.outcome, p.cls, p.reason) for p in out.pairs],
+                         [("fail", "environment", "overlay cap"),
+                          ("skipped", None, "target ended: overlay cap")])
+        self.assertTrue(out.overlay_cap)
+        self.assertFalse(out.time_cap)
+        self.assertIsNone(out.stop)
+        self.assertEqual(out.lines()[0].split("  ")[-2:], ["class environment", "overlay cap"])
+        self.assertEqual(len(self.run.scripts), 1)          # the second row never ran
+        self.assertEqual(self.results_files(), [])
+        self.assertEqual(len(measured), 2)                  # after the probe and the command
+        self.assertEqual(self.kinds()[-1], "poweroff")      # the VM is stopped
+        self.assert_cleaned()
+
+    def test_overlay_cap_in_a_state_changing_row_skips_the_revert(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        with mock.patch.object(lab, "overlay_bytes",
+                               lambda vm_dir: 5 * GIB if self.run.scripts else 0):
+            out = self.go(*self.two_rows(changes="true"), risk="intrusive")
+        self.assertEqual(out.pairs[0].reason, "overlay cap")
+        kinds = [k for k in self.kinds() if k.startswith("snapshot")]
+        self.assertEqual(kinds, ["snapshot -c lab-base", "snapshot -c pre-0"])
+        self.assertEqual(self.kinds()[-1], "poweroff")
+        self.assert_cleaned()
+
+    def test_overlay_cap_while_setting_up_fails_every_pair_of_the_target(self):
+        with mock.patch.object(lab, "overlay_bytes", lambda vm_dir: 5 * GIB):
+            out = self.go(*self.two_rows())
+        self.assertEqual([(p.outcome, p.cls, p.reason) for p in out.pairs],
+                         [("fail", "environment", "overlay cap")] * 2)
+        self.assertEqual(self.run.scripts, [])
+        self.assert_cleaned()
+
+    def test_real_overlay_file_over_a_small_cap_ends_the_scenario(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        with mock.patch.object(lab, "OVERLAY_CAP_BYTES", 1 << 40):
+            out = self.go(*self.two_rows())             # a real tiny overlay is under it
+        self.assertFalse(out.overlay_cap)
+        shutil.rmtree(self.results, ignore_errors=True)
+        self.clock[0] += datetime.timedelta(seconds=5)
+        self.run.scripts.clear()
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        with mock.patch.object(lab, "OVERLAY_CAP_BYTES", 0):
+            out = self.go(*self.two_rows())             # any allocated byte is over it
+        self.assertTrue(out.overlay_cap)
+        self.assertEqual(out.pairs[0].reason, "overlay cap")
+        self.assert_cleaned()
+
+    def test_free_disk_under_the_floor_after_a_step_is_a_whole_run_stop(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        order = []
+        real_stop = lab.stop_vm
+
+        def stop(handle):
+            order.append(len(self.run.scripts))
+            return real_stop(handle)
+        with mock.patch.object(lab, "FREE_BYTES",
+                               lambda path: 19 * GIB if self.run.scripts else 100 * GIB), \
+                mock.patch.object(lab, "stop_vm", stop):
+            out = self.go(*self.two_rows(changes="true"), risk="intrusive")
+        self.assertEqual(out.stop, "budget")
+        self.assertTrue(out.stop_reason.startswith("budget: free disk"))
+        self.assertIn(str(19 * GIB), out.stop_reason)
+        kinds = self.kinds()
+        self.assertEqual(kinds[-1], "poweroff")
+        last_run = max(i for i, k in enumerate(kinds) if k == "run")
+        self.assertEqual(kinds[last_run + 1:], ["poweroff"])    # the VM stops right after it
+        self.assertEqual(order[-1], 1)                  # stop_vm ran after the step, first
+        self.assertEqual([p.outcome for p in out.pairs], ["skipped", "skipped"])
+        self.assertEqual(len(self.run.scripts), 1)
+        self.assertNotIn("snapshot -a pre-0", self.kinds())     # no revert after a budget stop
+        self.assert_cleaned()
+
+    def test_free_disk_is_measured_after_every_step_of_a_vm_target(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1),
+                            ("core_pattern", (0, self.CORE_OUT, b""), 1)]
+        seen = []
+        with mock.patch.object(lab, "FREE_BYTES",
+                               lambda path: seen.append(str(path)) or 100 * GIB):
+            self.go(*self.two_rows())
+        # run_scenario once, then after the probe and after each of the two commands
+        self.assertEqual(len(seen), 4)
+        self.assertTrue(all(s.startswith(str(self.paths.cache)) for s in seen))
+
+    def test_container_free_disk_after_a_step_is_a_whole_run_stop(self):
+        self.ct = ContainerStub(self.clock, [(0, b"", b""), (0, self.DEB_PROBE, b""),
+                                             (0, b"bash-5.2.37-1\n", b"")])
+        calls = []
+
+        def free(path):
+            calls.append(path)
+            return 100 * GIB if len(calls) < 3 else 19 * GIB     # run_scenario, probe, command
+        with mock.patch.object(lab, "FREE_BYTES", free):
+            out = self.go(step_toml(kind="container", target="deb13"), image="deb13-oci",
+                          name="deb13", family="debian", release="debian13")
+        self.assertEqual(out.stop, "budget")
+        self.assertTrue(out.stop_reason.startswith("budget: free disk"))
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(self.spawned, [])
+        self.assertEqual(os.listdir(self.paths.vms), [])
+
+    def test_output_cap_step_fails_the_pair_with_output_cap(self):
+        def capped(argv, timeout=None, input=None, env=None, max_bytes=None):
+            if argv[0] == "ssh" and argv[-1] == lab.REMOTE_RUN and self.run.scripts:
+                return lab.RunResult(argv, -9, b"x" * 1024, b"", stdout_truncated=True,
+                                     killed=lab.OUTPUT_CAP_REASON)
+            return self.dispatch(argv, timeout, input, env)
+        with mock.patch.object(lab, "RUN", capped):
+            out = self.go(step_toml())
+        self.assertEqual((out.pairs[0].outcome, out.pairs[0].cls, out.pairs[0].reason),
+                         ("fail", "environment", "output cap"))
+        self.assertEqual(self.results_files(), [])
+        self.assert_cleaned()
+
     def test_state_changing_row_reverts_after_failure(self):
         self.run.answers = [("core_pattern", (0, b"core\n", b""), 1)]
         out = self.go(step_toml(family="rhel9", command="cat /proc/sys/kernel/core_pattern",
@@ -5902,6 +7782,141 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(len(os.listdir(self.paths.vms)), 1)        # kept for the human
         self.assertEqual(len(list(self.paths.logs.rglob("console.log"))), 1)
 
+    # LB1b-10, finding 6: a stop signal unwinds through the same cleanup
+    def raise_after_first_row(self):
+        """evaluate() of row 1 runs, then the signal arrives (as if during the
+        step); the next safe point is the start of row 2."""
+        real = lab.evaluate
+
+        def evaluate(*args, **kwargs):
+            result = real(*args, **kwargs)
+            lab.request_interrupt(signal.SIGTERM)
+            return result
+        return mock.patch.object(lab, "evaluate", evaluate)
+
+    def interrupt_rows(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1),
+                            ("core_pattern", (0, self.CORE_OUT, b""), 1)]
+        return (step_toml(), step_toml(family="rhel9", kernel="true",
+                                       command="cat /proc/sys/kernel/core_pattern",
+                                       checks=CORE_CHECK.format(table="row")))
+
+    def test_interrupt_between_rows_cleans_up_in_order(self):
+        order = []
+        real_release = lab.release_registered_lock
+
+        def release(root, vm_id):
+            order.append(("release", vm_id))
+            self.events.append(("release", vm_id))
+            return real_release(root, vm_id)
+
+        with self.raise_after_first_row(), \
+                mock.patch.object(lab, "release_registered_lock", release):
+            with self.assertRaises(lab.Interrupted) as ctx:
+                self.go(*self.interrupt_rows(), kind="registered")
+        self.assertEqual(ctx.exception.signal_name, "SIGTERM")
+        out = ctx.exception.outcome
+        self.assertEqual([(p.outcome, p.reason) for p in out.pairs],
+                         [("pass", ""), ("skipped", "interrupted")])
+        self.assertEqual(len(self.results_files()), 1)          # row 1 was kept
+        kinds = self.kinds()
+        self.assertEqual(kinds.count("poweroff"), 2)            # lab-base, then the stop
+        last_off = max(i for i, k in enumerate(kinds) if k == "poweroff")
+        self.assertTrue(kinds[-1].startswith("release "))       # the stop, then the lock
+        self.assertTrue(all(k.startswith("release ") for k in kinds[last_off + 1:]))
+        self.assertGreater(len(kinds), last_off + 1)
+        self.assert_cleaned()
+        self.assertEqual(len(list(self.paths.logs.rglob("console.log"))), 1)
+        self.assertEqual(self.signals, [])
+        self.assertEqual(self.base.read_bytes(), BASE_DATA)
+
+    def test_interrupt_during_a_step_stops_the_vm_and_makes_no_revert(self):
+        real_dispatch = self.dispatch
+        state = []
+
+        def run(argv, timeout=None, input=None, env=None, max_bytes=None):
+            if (argv[0] == "ssh" and argv[-1] == lab.REMOTE_RUN and not state
+                    and self.run.script != self.run.PROBE and self.run.script):
+                state.append(1)
+                lab.request_interrupt(signal.SIGHUP)
+                lab.check_interrupt()               # what _run does in its read loop
+            return real_dispatch(argv, timeout, input, env, max_bytes)
+
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        with mock.patch.object(lab, "RUN", run):
+            with self.assertRaises(lab.Interrupted) as ctx:
+                self.go(step_toml(changes="true"), risk="intrusive")
+        self.assertEqual(ctx.exception.signal_name, "SIGHUP")
+        kinds = self.kinds()
+        self.assertEqual(kinds.count("poweroff"), 3)        # pre-0, lab-base, the final stop
+        self.assertNotIn("snapshot -a pre-0", kinds)        # no revert boot
+        self.assertEqual(kinds[-1], "poweroff")
+        self.assertEqual([p.outcome for p in ctx.exception.outcome.pairs], ["skipped"])
+        self.assert_cleaned()
+        self.assertEqual(self.results_files(), [])
+
+    def test_a_signal_during_the_cleanup_does_not_cut_it_short(self):
+        # the first signal arrives while stop_vm runs for an ordinary failure
+        real_dispatch = self.dispatch
+        armed = []
+
+        def evaluate(*args, **kwargs):
+            armed.append(1)                         # from here on: the ordinary failure
+            raise RuntimeError("boom")
+
+        def run(argv, timeout=None, input=None, env=None, max_bytes=None):
+            if armed and argv[0] == "ssh" and argv[-1] == lab.REMOTE_POWEROFF:
+                lab.request_interrupt(signal.SIGINT)
+                lab.check_interrupt()               # inside cleanup: quiet
+                lab.request_interrupt(signal.SIGINT)
+            return real_dispatch(argv, timeout, input, env, max_bytes)
+
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        with mock.patch.object(lab, "RUN", run), mock.patch.object(lab, "evaluate", evaluate):
+            with self.assertRaises(RuntimeError):
+                self.go(step_toml(), kind="registered")
+        self.assertEqual(lab.interrupted(), "SIGINT")       # recorded, not acted on
+        self.assertEqual(self.kinds()[-1], "poweroff")
+        self.assert_cleaned()
+        self.assertEqual(len(list(self.paths.logs.rglob("console.log"))), 1)
+
+    def test_interrupt_during_the_boot_wait_stops_the_guest_and_removes_the_dir(self):
+        def ready():
+            lab.request_interrupt(signal.SIGTERM)
+            lab.check_interrupt()                   # the wait loop's safe point
+        self.run.ready = ready
+        with self.assertRaises(lab.Interrupted):
+            self.go(step_toml(), kind="registered")
+        self.assertEqual(self.kinds()[-1], "poweroff")
+        self.assert_cleaned()
+        self.assertEqual(self.results_files(), [])
+
+    def test_interrupted_container_target_removes_the_prep_image(self):
+        self.write_sources(IMAGE_ROW.format(approved="yes"), PACKAGE_ROW.format(approved="no"),
+                           OCI_ROW, DEB_PACKAGE_ROW.format(approved="yes"))
+        rmi = []
+
+        def cleanup_image():
+            rmi.append(lab._INT.depth)              # inside cleanup_scope
+            return True
+
+        def prepare(*args, **kwargs):
+            return "localhost/x:1", cleanup_image
+
+        def container_step(*args, **kwargs):
+            lab.request_interrupt(signal.SIGTERM)
+            lab.check_interrupt()
+
+        with mock.patch.object(lab, "prepare_container_image", prepare), \
+                mock.patch.object(lab, "probe_container_guest",
+                                  lambda *a, **k: {"kernel": None, "os_release_id": "debian",
+                                                   "version_id": "13"}), \
+                mock.patch.object(lab, "run_container_step", container_step):
+            with self.assertRaises(lab.Interrupted):
+                self.go(step_toml(kind="container", target="deb13"), name="deb13",
+                        family="debian", release="debian13", image="deb13-oci")
+        self.assertEqual(rmi, [1])
+
     def test_spawn_failure_is_stop_host(self):
         with mock.patch.object(lab, "SPAWN", side_effect=OSError(2, "No such file")):
             out = self.go(step_toml(), kind="registered")
@@ -5937,10 +7952,91 @@ PASS_RUN = "20261206-3fa9c1d2"
 APPROVAL_ITEM = "package:rhel:pciutils"
 
 
-class RunLoopTest(ProtCase):
-    """LB1-5b: the `run` loop, its stops and exit, the session file and
-    `report`. run_scenario and destroy_stale are scripted stubs: no process,
-    no socket, no signal, no file outside the temporary root."""
+class GuestIdentityTest(unittest.TestCase):
+    """LB1b-6: the os-release cross-check, the probe parser and host.qemu."""
+
+    def test_plausible_identities_pass(self):
+        for release, os_id, version in (
+                ("rhel9", "almalinux", "9.4"), ("rhel9", "rocky", "9.5"),
+                ("rhel8", "rhel", "8.10"), ("rhel10", "centos", "10"), ("rhel9", "ol", "9.4"),
+                ("sles15sp6", "opensuse-leap", "15.6"), ("sles15sp7", "sles", "15.7"),
+                ("sles16", "sles", "16.0"), ("sles16", "sled", "16"),
+                ("debian13", "debian", "13"), ("debian12", "debian", "12"),
+                ("ubuntu2404", "ubuntu", "24.04"), ("ubuntu2204", "ubuntu", "22.04")):
+            with self.subTest(release=release, os_id=os_id, version=version):
+                self.assertIsNone(lab.identity_problem(release, os_id, version))
+
+    def test_implausible_identities_fail(self):
+        for release, os_id, version in (
+                ("debian13", "debian", "12"), ("debian13", "almalinux", "13"),
+                ("rhel9", "almalinux", "8.10"), ("rhel9", "debian", "9"),
+                ("rhel9", "almalinux", "9x"), ("sles15sp6", "opensuse-leap", "15.5"),
+                ("sles15sp6", "sles", "15"), ("sles16", "sles", "15.7"),
+                ("ubuntu2404", "ubuntu", "24.10"), ("ubuntu2404", "ubuntu", "24"),
+                ("rhel9", "fedora", "9")):
+            with self.subTest(release=release, os_id=os_id, version=version):
+                self.assertEqual(lab.identity_problem(release, os_id, version),
+                                 f"image does not match declared release: {release} vs "
+                                 f"{os_id} {version}")
+
+    def test_null_values_skip_the_check(self):
+        self.assertIsNone(lab.identity_problem("debian13", None, "12"))
+        self.assertIsNone(lab.identity_problem("debian13", None, None))
+        self.assertIsNone(lab.identity_problem("debian13", "debian", None))
+        self.assertIsNotNone(lab.identity_problem("debian13", "rocky", None))
+
+    def test_tables_are_module_constants(self):
+        self.assertEqual(set(lab.FAMILY_OS_IDS), set(lib.FAMILIES))
+        for release in lib.RELEASES:
+            self.assertTrue(any(p.match(release) for p, _r, _t in lab.RELEASE_VERSION_RULES),
+                            release)
+
+    def test_probe_values_are_matched_strictly(self):
+        pats = (lab.GUEST_KERNEL_RE, lab.GUEST_ID_RE, lab.GUEST_VERSION_RE)
+        self.assertEqual(lab._probe_values(b"6.12.48+deb13-amd64\ndebian\n13\n", pats),
+                         ["6.12.48+deb13-amd64", "debian", "13"])
+        self.assertEqual(lab._probe_values(b"6.1 x\nDebian\n13 \n", pats), [None, None, None])
+        self.assertEqual(lab._probe_values(b"k$(id)\nde;bian\n", pats), [None, None, None])
+        self.assertEqual(lab._probe_values(b"6.1\n" + b"a" * 41 + b"\n1\n", pats),
+                         ["6.1", None, "1"])
+        self.assertEqual(lab._probe_values(b"", pats), [None, None, None])
+        self.assertEqual(lab._probe_values(b"6.1\r\ndebian\r\n13\r\n", pats),
+                         [None, None, None])
+
+    def test_qemu_version_is_parsed_strictly(self):
+        good = {b"QEMU emulator version 9.2.0\n": "9.2.0",
+                b"QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1)\nCopyright\n":
+                    "8.2.2",
+                b"QEMU emulator version 10.1.3 (qemu-10.1.3-1.1)\n": "10.1.3"}
+        for out, want in good.items():
+            self.assertEqual(lab.parse_qemu_version(out), want)
+        for out in (b"", b"QEMU emulator version 9.2\n", b"qemu emulator version 9.2.0\n",
+                    b"QEMU emulator version 9.2.0-rc1\n", b" QEMU emulator version 9.2.0\n",
+                    b"QEMU emulator version 9.2.0 junk\n",
+                    b"Copyright\nQEMU emulator version 9.2.0\n"):
+            with self.subTest(out=out):
+                self.assertIsNone(lab.parse_qemu_version(out))
+
+    def test_host_qemu_version_runs_once_and_caches_null(self):
+        calls = []
+
+        def run(argv, timeout=None, input=None, env=None, max_bytes=None):
+            calls.append(list(argv))
+            raise OSError("no qemu")
+        guard = object()
+        with mock.patch.object(lab, "_QEMU_VERSION", lab._UNSET), \
+                mock.patch.object(lab, "RUN", run), \
+                mock.patch.object(lab, "qemu_version_argv",
+                                  lambda g: ["qemu-system-x86_64", "--version"]):
+            self.assertIsNone(lab.host_qemu_version(guard))
+            self.assertIsNone(lab.host_qemu_version(guard))
+        self.assertEqual(calls, [["qemu-system-x86_64", "--version"]])
+
+
+class RunLoopCase(ProtCase):
+    """LB1-5b: the stubs and helpers of the `run` loop tests. run_scenario
+    and destroy_stale are scripted stubs: no process, no socket, no signal,
+    no file outside the temporary root."""
 
     def setUp(self):
         super().setUp()
@@ -6023,11 +8119,11 @@ class RunLoopTest(ProtCase):
         return lambda path: self.outcome(path, card, [self.pair(1, "skipped")], "host",
                                          "STOP host: qemu-system-x86_64 cannot start")
 
-    def run_lab(self, *paths, max_hours=8, all_scenarios=False):
+    def run_lab(self, *paths, max_hours=8, all_scenarios=False, apply=False):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             code, session = lab.run([str(p) for p in paths], all_scenarios, max_hours,
-                                    root=self.root)
+                                    root=self.root, apply=apply)
         return code, session, out.getvalue()
 
     def session_file(self, sid=SID):
@@ -6040,7 +8136,10 @@ class RunLoopTest(ProtCase):
         return [l for l in text.splitlines() if l.startswith(("FAIL", "STOP host",
                                                               "STOP budget", "STOP protected"))]
 
-    # tests
+
+class RunLoopTest(RunLoopCase):
+    """LB1-5b: the `run` loop, its stops and exit, the session file and
+    `report`."""
 
     GOLDEN = (
         "lab report 2026-12-06 session 20261206-1f3a9c02\n"
@@ -6504,8 +8603,9 @@ class ApplyTest(ApplyCase):
 
     def test_results_that_never_tag(self):
         cases = {
-            "injected": {"fixture": "injected"},
-            "claim": {"goal": "claim", "claim": {"statement": "x", "sha256": "c" * 64}},
+            "injected": {"fixture": "injected", "tag_eligible": False},
+            "claim": {"goal": "claim", "claim": {"statement": "x", "sha256": "c" * 64},
+                      "tag_eligible": False},
             "not eligible": {"tag_eligible": False},
             "failed": {"tag_eligible": False, "outcome": "fail", "class": "scenario bug"},
         }
@@ -6525,11 +8625,42 @@ class ApplyTest(ApplyCase):
     def test_injected_newer_does_not_hide_a_natural_result(self):
         card = self.card()
         natural = self.res(card, 1, *DEB_RELEASE)
-        self.res(card, 1, *DEB_RELEASE, started=T1, fixture="injected")
+        self.res(card, 1, *DEB_RELEASE, started=T1, fixture="injected", tag_eligible=False)
         code, lines = self.apply("test-card")
         self.assertIn("TAGS  test-card row 2 unverified -> lab", lines)
         self.assertEqual(self.fm(card.path)["lab_record"], [natural])
         self.assert_valid(card.path)
+
+    def test_injected_skip_line_from_results_that_are_not_eligible(self):
+        skip = "SKIP  test-card row 2  skipped injected"
+        tag = "TAGS  test-card row 2 unverified -> lab"
+        # A passing injected result (tag_eligible false) gives SKIP, never a tag.
+        card = self.card()
+        old = card.path.read_bytes()
+        self.res(card, 1, *DEB_RELEASE, fixture="injected", tag_eligible=False)
+        code, lines = self.apply("test-card")
+        self.assertEqual(code, 0)
+        self.assertIn(skip, lines)
+        self.assertNotIn(tag, lines)
+        self.assertEqual(card.path.read_bytes(), old)
+        # A natural eligible result for the same row in addition: tag, no SKIP.
+        natural = self.res(card, 1, *DEB_RELEASE, started=T1)
+        code, lines = self.apply("test-card")
+        self.assertIn(tag, lines)
+        self.assertNotIn(skip, lines)
+        self.assertEqual(self.fm(card.path)["lab_record"], [natural])
+        self.assert_valid(card.path)
+        # A claim result alone never gives either line.
+        shutil.rmtree(self.results, ignore_errors=True)
+        card = self.card()
+        old = card.path.read_bytes()
+        self.res(card, 1, *DEB_RELEASE, goal="claim", tag_eligible=False,
+                 claim={"statement": "x", "sha256": "c" * 64})
+        code, lines = self.apply("test-card")
+        self.assertEqual(code, 0)
+        self.assertNotIn(skip, lines)
+        self.assertNotIn(tag, lines)
+        self.assertEqual(card.path.read_bytes(), old)
 
     def test_size_skip(self):
         card = self.card()
@@ -6910,6 +9041,173 @@ class VerifyBasesTest(ProtCase):
         self.assertIn("has another sha256", out)
 
 
+class RunApplyTest(RunLoopCase, ApplyCase):
+    """LB1b-7: `run --apply` writes the tags of this session's results
+    through apply_cards before the report; without the flag no card byte
+    changes. Scripted run_scenario writes real result files."""
+
+    TAG = "TAGS  test-card row 2 unverified -> lab"
+
+    def writes(self, card_id="test-card", index=1, release=DEB_RELEASE):
+        def act(path):
+            card = lib.load_card(self.cards / "packages" / f"{card_id}.md")
+            run_id = self.res(card, index, *release)
+            pair = self.pair(index + 1, "pass", target=release[2])
+            pair.run_id, pair.written = run_id, self.results / f"{run_id}.json"
+            return self.outcome(path, card_id, [pair])
+        return act
+
+    def notes_in(self, text):
+        return [l for l in text.splitlines() if l.startswith("NOTE  ")]
+
+    def test_apply_writes_tags_for_covered_rows(self):
+        card = self.card()
+        old = card.path.read_text()
+        s = self.scen("test-card")
+        self.script = {"test-card": self.writes()}
+        code, session, out = self.run_lab(s, apply=True)
+        self.assertEqual(code, 0)
+        self.assertIn(self.TAG + "\n", out)
+        self.assertIn("tag_drops=0", out)
+        self.assertTrue(out.endswith("tags written 1\n"), out)
+        self.assertEqual(self.notes_in(out), [])
+        self.assertEqual(self.report_file().read_text(), out)
+        data = json.loads(self.session_file().read_text())
+        self.assertEqual(data["tags"], ["test-card row 2 unverified -> lab"])
+        self.assertEqual(data["tag_drops"], 0)
+        self.assertEqual(session["tags"], data["tags"])
+        self.assertEqual(lab.card_rows(lib.load_card(card.path))[1]["tag"], "lab")
+        self.assert_only_tag_bytes_changed(old, card.path.read_text())
+        self.assert_valid(card.path)
+        self.assertEqual(lab.report(SID, root=self.root), out)
+
+    def test_without_apply_no_card_byte_changes(self):
+        card = self.card()
+        old = card.path.read_bytes()
+        s = self.scen("test-card")
+        self.script = {"test-card": self.writes()}
+        code, session, out = self.run_lab(s)
+        self.assertEqual(code, 0)
+        self.assertEqual(card.path.read_bytes(), old)
+        self.assertTrue(out.endswith("tags written 0\n"), out)
+        self.assertNotIn("TAGS", out)
+        self.assertEqual(self.notes_in(out), [])
+        self.assertEqual(session["tags"], [])
+
+    def test_host_stop_skips_apply(self):
+        card = self.card()
+        old = card.path.read_bytes()
+        s, d = self.scen("test-card"), self.scen("ddd-card")
+        self.script = {"test-card": self.writes(), "ddd-card": self.host()}
+        with mock.patch.object(lab, "apply_cards", side_effect=AssertionError("apply")):
+            code, session, out = self.run_lab(s, d, apply=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(card.path.read_bytes(), old)
+        note = "apply: skipped after a host stop; the environment is suspect"
+        self.assertIn(note, session["notes"])
+        self.assertEqual(self.notes_in(out), [f"NOTE  {note}"])
+        self.assertTrue(out.endswith("tags written 0\n"), out)
+
+    def test_protected_stop_skips_apply(self):
+        card = self.card()
+        old = card.path.read_bytes()
+        s, p = self.scen("test-card"), self.scen("ppp-card")
+
+        def protected(path):
+            raise lab.ProtectedStop("dev/cache/lab/bases/x.qcow2", "snapshot")
+        self.script = {"test-card": self.writes(), "ppp-card": protected}
+        with mock.patch.object(lab, "apply_cards", side_effect=AssertionError("apply")):
+            code, session, out = self.run_lab(s, p, apply=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(card.path.read_bytes(), old)
+        note = "apply: skipped after a protected stop; the environment is suspect"
+        self.assertIn(note, json.loads(self.session_file().read_text())["notes"])
+        self.assertEqual(self.notes_in(out), [f"NOTE  {note}"])
+
+    def test_budget_stop_applies_results_already_written(self):
+        card = self.card()
+        s, b = self.scen("test-card"), self.scen("bbb-card")
+        free = iter([100 * GIB, 1 * GIB])
+        self.script = {"test-card": self.writes(), "bbb-card": self.passing("bbb-card")}
+        with mock.patch.object(lab, "FREE_BYTES", lambda path: next(free)):
+            code, session, out = self.run_lab(s, b, apply=True)
+        self.assertEqual(code, 3)
+        self.assertEqual(self.calls, ["test-card"])
+        self.assertIn(self.TAG + "\n", out)
+        self.assertTrue(out.endswith("tags written 1\n"), out)
+        self.assertEqual(self.notes_in(out), [
+            "NOTE  apply: the run ended on a budget stop; the results written before it "
+            "are applied"])
+        self.assertEqual(lab.card_rows(lib.load_card(card.path))[1]["tag"], "lab")
+        self.assert_valid(card.path)
+
+    def test_apply_error_is_a_note_and_keeps_the_exit_code(self):
+        self.card()
+        s, c = self.scen("test-card"), self.scen("ccc-card")
+        self.script = {"test-card": self.writes(), "ccc-card": self.failing()}
+        boom = lab.LabError(1, "card\x1b[31m broke")
+        with mock.patch.object(lab, "apply_cards", side_effect=boom):
+            code, session, out = self.run_lab(s, c, apply=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(code, lab.run_exit(session))
+        self.assertEqual(self.notes_in(out), ["NOTE  apply: card [31m broke"])
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(self.report_file().read_text(), out)
+        self.assertTrue(out.endswith("tags written 0\n"), out)
+
+    def test_apply_os_error_is_a_note(self):
+        card = self.card()
+        old = card.path.read_bytes()
+        s = self.scen("test-card")
+        self.script = {"test-card": self.writes()}
+        with mock.patch.object(lab, "write_card",
+                               side_effect=PermissionError(13, "Permission denied")):
+            code, session, out = self.run_lab(s, apply=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(card.path.read_bytes(), old)
+        notes = self.notes_in(out)
+        self.assertEqual(len(notes), 1)
+        self.assertTrue(notes[0].startswith("NOTE  apply: "), notes)
+        self.assertIn("Permission denied", notes[0])
+        self.assertTrue(self.report_file().exists())
+
+    def test_only_cards_of_this_session_are_touched(self):
+        card = self.card()
+        other = self.card("other-card")
+        self.res(other, 1, *DEB_RELEASE,         # an older result in the results folder
+                 started=T0 - datetime.timedelta(days=1))
+        other_old = other.path.read_bytes()
+        s = self.scen("test-card")
+        self.script = {"test-card": self.writes()}
+        code, session, out = self.run_lab(s, apply=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(other.path.read_bytes(), other_old)
+        self.assertNotIn("other-card", out)
+        self.assertEqual(lab.card_rows(lib.load_card(card.path))[1]["tag"], "lab")
+        # The older result does count for a plain `apply` of that card.
+        _code, lines = self.apply("other-card")
+        self.assertIn("TAGS  other-card row 2 unverified -> lab", lines)
+
+    def test_run_apply_writes_cards_only_through_apply_cards(self):
+        self.card()
+        s = self.scen("test-card")
+        self.script = {"test-card": self.writes()}
+        callers, real_write = [], lab.write_card
+
+        def spy(path, text):
+            callers.append(sys._getframe(1).f_code.co_name)
+            return real_write(path, text)
+        with mock.patch.object(lab, "write_card", spy):
+            self.run_lab(s, apply=True)
+        self.assertEqual(callers, ["apply_cards"])
+
+    def test_help_shows_the_flag(self):
+        code, out, _err = self.main("run", "--help")
+        self.assertEqual(code, 0)
+        self.assertIn("--apply", out)
+        self.assertIn("never refreshes or lowers", " ".join(out.split()))
+
+
 class EndCleanupTest(RunLoopTest):
     def test_cleanup_called_at_end_and_logged(self):
         a = self.scen("aaa-card")
@@ -6948,6 +9246,327 @@ class EndCleanupTest(RunLoopTest):
         code, session, _out = self.run_lab(a)
         self.assertEqual(code, 0)
         self.assertEqual(session["notes"], ["cleanup: nothing to remove"])
+
+
+# --- LB1b-10, finding 6: stop signals. The handler is called directly; no
+# signal is ever sent, and SET_SIGNAL is a recorder (LabCase.setUp).
+
+class InterruptStateTest(LabCase):
+    def test_handler_records_the_first_signal_and_counts_the_rest(self):
+        self.assertIsNone(lab.interrupted())
+        self.assertIsNone(lab.request_interrupt(signal.SIGHUP, None))
+        self.assertEqual(lab.interrupted(), "SIGHUP")
+        lab.request_interrupt(signal.SIGTERM)
+        lab.request_interrupt(signal.SIGINT)
+        self.assertEqual((lab.interrupted(), lab._INT.count), ("SIGHUP", 3))
+        lab.interrupt_reset()
+        lab.request_interrupt(99999)                    # not a signal number
+        self.assertEqual(lab.interrupted(), "signal 99999")
+
+    def test_the_handler_does_nothing_but_record(self):
+        # no process, no file, no raise: only the record changes
+        with mock.patch.object(lab, "RUN", Recorder()), mock.patch.object(lab, "SPAWN", Recorder()), \
+                mock.patch.object(lab, "SIGNAL", Recorder()), \
+                mock.patch.object(lab, "stop_vm", Recorder()), \
+                mock.patch.object(lab, "write_session", Recorder()):
+            lab.request_interrupt(signal.SIGTERM)
+            lab.request_interrupt(signal.SIGTERM)
+        self.assertEqual(os.listdir(self.root), [])
+
+    def test_check_interrupt_raises_once_at_the_safe_point(self):
+        lab.check_interrupt()                           # no signal: quiet
+        lab.request_interrupt(signal.SIGTERM)
+        with self.assertRaises(lab.Interrupted) as ctx:
+            lab.check_interrupt()
+        self.assertEqual(ctx.exception.signal_name, "SIGTERM")
+        self.assertEqual(str(ctx.exception), "signal SIGTERM")
+        lab.check_interrupt()                           # the cleanups run undisturbed
+        lab.request_interrupt(signal.SIGINT)            # a second signal: a record only
+        lab.check_interrupt()
+        self.assertEqual((lab.interrupted(), lab._INT.count), ("SIGTERM", 2))
+
+    def test_cleanup_scope_holds_the_raise_back_and_nests(self):
+        lab.request_interrupt(signal.SIGHUP)
+        with lab.cleanup_scope():
+            lab.check_interrupt()
+            with lab.cleanup_scope():
+                lab.check_interrupt()
+            lab.check_interrupt()
+            self.assertEqual(lab._INT.depth, 1)
+        self.assertEqual(lab._INT.depth, 0)
+        with self.assertRaises(lab.Interrupted):
+            lab.check_interrupt()                       # still pending after the scope
+
+    def test_cleanup_scope_closes_when_the_body_raises(self):
+        with self.assertRaises(ValueError):
+            with lab.cleanup_scope():
+                raise ValueError("x")
+        self.assertEqual(lab._INT.depth, 0)
+
+    def test_interrupted_is_not_swallowed_by_the_usual_handlers(self):
+        self.assertTrue(issubclass(lab.Interrupted, BaseException))
+        self.assertFalse(issubclass(lab.Interrupted, (Exception, lab.LabError, OSError)))
+
+    def test_handlers_are_installed_for_three_signals_and_restored(self):
+        with lab.interrupt_handlers():
+            installed = list(self.set_signal_calls)
+            lab.request_interrupt(signal.SIGTERM)
+        self.assertEqual([(int(sig), h) for sig, h in installed],
+                         [(int(signal.SIGTERM), lab.request_interrupt),
+                          (int(signal.SIGHUP), lab.request_interrupt),
+                          (int(signal.SIGINT), lab.request_interrupt)])
+        restored = self.set_signal_calls[3:]
+        self.assertEqual(sorted((int(s), h) for s, h in restored),
+                         sorted((int(s), f"old-{int(s)}") for s in lab.INTERRUPT_SIGNALS))
+        self.assertIsNone(lab.interrupted())            # the record is cleared at exit
+
+    def test_handlers_are_restored_after_an_error_and_a_none_old_handler(self):
+        calls = []
+
+        def set_signal(sig, handler):
+            calls.append((sig, handler))
+            return None                                 # not installed from Python
+        with mock.patch.object(lab, "SET_SIGNAL", set_signal):
+            with self.assertRaises(KeyError):
+                with lab.interrupt_handlers():
+                    raise KeyError("x")
+        self.assertEqual([h for _s, h in calls[3:]], [signal.SIG_DFL] * 3)
+
+    def test_the_signals_are_exactly_term_hup_int_for_run_and_up(self):
+        self.assertEqual(set(lab.INTERRUPT_SIGNALS),
+                         {signal.SIGTERM, signal.SIGHUP, signal.SIGINT})
+        self.assertEqual(lab.INTERRUPT_VERBS, ("run", "up"))
+
+
+class InterruptMainTest(ProtCase):
+    def installed(self):
+        return [(int(sig), handler) for sig, handler in self.set_signal_calls]
+
+    def test_run_installs_the_handlers_and_restores_them(self):
+        seen = []
+
+        def fake_run(*args, **kwargs):
+            seen.append(len(self.set_signal_calls))     # installed while it runs
+            return 0, {}
+        with mock.patch.object(lab, "run", fake_run):
+            code, _out, err = self.main("run", "x.toml")
+        self.assertEqual((code, seen), (0, [3]), err)
+        calls = self.installed()
+        self.assertEqual(calls[:3], [(int(s), lab.request_interrupt)
+                                     for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)])
+        self.assertEqual(sorted(calls[3:]), sorted((int(s), f"old-{int(s)}")
+                                                   for s in lab.INTERRUPT_SIGNALS))
+
+    def test_up_installs_the_handlers_and_restores_them(self):
+        handle = types.SimpleNamespace(vm_id="up-1", port=10022)
+        with mock.patch.object(lab, "up", lambda *a, **k: handle):
+            code, out, err = self.main("up", "x.toml")
+        self.assertEqual((code, out), (0, "vm up-1 port 10022\n"), err)
+        self.assertEqual(len(self.set_signal_calls), 6)
+        self.assertEqual({sig for sig, _h in self.installed()[:3]},
+                         {int(s) for s in lab.INTERRUPT_SIGNALS})
+
+    def test_no_other_verb_installs_a_handler(self):
+        for argv in (("list",), ("destroy", "--stale"), ("doctor",), ("report",),
+                     ("verify", "--bases"), ("apply", "--dry-run"), ("fetch",),
+                     ("destroy", "vm1"), ("list", "vms")):
+            with self.subTest(argv=argv):
+                self.main(*argv)
+                self.assertEqual(self.set_signal_calls, [])
+
+    def test_handlers_are_restored_when_the_verb_fails(self):
+        with mock.patch.object(lab, "up", side_effect=lab.LabError(2, "bad scenario")):
+            code, _out, err = self.main("up", "x.toml")
+        self.assertEqual(code, 2)
+        self.assertEqual(len(self.set_signal_calls), 6)
+
+    def test_interrupted_up_is_exit_1_with_a_line_and_releases_the_own_lock(self):
+        self.paths.cache.mkdir(parents=True, exist_ok=True)
+        self.paths.registered_lock.write_text(f"up-1 {os.getpid()}\n")
+
+        def up(*args, **kwargs):
+            lab.request_interrupt(signal.SIGTERM)
+            lab.check_interrupt()
+        with mock.patch.object(lab, "up", up):
+            code, out, err = self.main("up", "x.toml")
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("lab: interrupted: signal SIGTERM", err)
+        self.assertFalse(self.paths.registered_lock.exists())
+        self.assertEqual(len(self.set_signal_calls), 6)
+        self.assertIsNone(lab.interrupted())
+
+    def test_a_lock_of_another_process_is_left_alone(self):
+        self.paths.registered_lock.write_text("up-1 1\n")
+        self.assertFalse(lab.release_own_lock(self.root))
+        self.assertEqual(self.paths.registered_lock.read_text(), "up-1 1\n")
+        self.paths.registered_lock.write_text(f"up-2 {os.getpid()}\n")
+        self.assertTrue(lab.release_own_lock(self.root))
+        self.assertFalse(self.paths.registered_lock.exists())
+        self.assertFalse(lab.release_own_lock(self.root))           # none: nothing
+        self.paths.registered_lock.symlink_to(self.root / "nowhere")
+        self.assertFalse(lab.release_own_lock(self.root))           # a link is never followed
+
+
+class InterruptRunTest(RunLoopCase):
+    """The `run` loop after a stop signal: report, session file, exit code,
+    lock release and the order of the end of the run."""
+
+    def interrupting(self, signum=signal.SIGTERM, partial=None):
+        def act(path):
+            lab.request_interrupt(signum)
+            try:
+                lab.check_interrupt()
+            except lab.Interrupted as exc:
+                if partial is not None:
+                    exc.outcome = partial(path)
+                raise
+        return act
+
+    def stop_lines(self, text):
+        return [l for l in text.splitlines() if l.startswith(("FAIL", "STOP"))]
+
+    def test_report_session_and_exit_after_a_signal_in_a_scenario(self):
+        a, b, c = self.scen("aaa-card"), self.scen("bbb-card"), self.scen("ccc-card")
+        self.script = {"aaa-card": self.passing(),
+                       "bbb-card": self.interrupting(
+                           partial=lambda path: self.outcome(
+                               path, "bbb-card", [self.pair(1, "skipped", reason="interrupted",
+                                                            positive=False)])),
+                       "ccc-card": self.passing()}
+        code, session, out = self.run_lab(a, b, c)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.calls, ["aaa-card", "bbb-card"])      # ccc never starts
+        self.assertEqual(self.stop_lines(out)[0], "STOP interrupted: signal SIGTERM")
+        self.assertEqual(out.splitlines()[2], "STOP interrupted: signal SIGTERM")
+        self.assertIn("PASS  aaa-card row 2 deb13 run", out)
+        self.assertEqual(self.report_file().read_text(), out)
+        data = json.loads(self.session_file().read_text())
+        self.assertEqual(data["stop"]["kind"], "interrupted")
+        self.assertEqual(data["stop"]["reason"], "STOP interrupted: signal SIGTERM")
+        self.assertEqual([r["scenario"] for r in data["outcomes"]],
+                         ["dev/lab/scenarios/packages/aaa-card.toml",
+                          "dev/lab/scenarios/packages/bbb-card.toml"])
+        self.assertIsNotNone(data["finished"])
+        self.assertEqual(session["stop"]["kind"], "interrupted")
+        self.assertEqual(lab.run_exit({"outcomes": []}), 0)         # 0 without a stop
+        self.assertEqual(lab.run_exit(session), 1)
+
+    def test_signal_name_is_in_the_line(self):
+        for signum, name in ((signal.SIGHUP, "SIGHUP"), (signal.SIGINT, "SIGINT")):
+            with self.subTest(name=name):
+                lab.interrupt_reset()
+                self.script = {"aaa-card": self.interrupting(signum)}
+                code, session, out = self.run_lab(self.scen("aaa-card"))
+                self.assertEqual(code, 1)
+                self.assertIn(f"STOP interrupted: signal {name}\n", out)
+                for path in (self.paths.sessions, self.paths.reports):
+                    for f in path.iterdir():
+                        f.unlink()
+                self.calls.clear()
+
+    def test_signal_without_a_partial_outcome_still_reports(self):
+        self.script = {"aaa-card": self.interrupting()}
+        code, session, out = self.run_lab(self.scen("aaa-card"))
+        self.assertEqual(code, 1)
+        self.assertEqual(session["outcomes"], [])
+        self.assertIn("STOP interrupted: signal SIGTERM\n", out)
+
+    def test_a_signal_seen_between_scenarios_ends_the_loop(self):
+        a, b = self.scen("aaa-card"), self.scen("bbb-card")
+
+        def pass_then_signal(path):
+            lab.request_interrupt(signal.SIGTERM)       # arrives while it finishes
+            return self.passing()(path)
+        self.script = {"aaa-card": pass_then_signal, "bbb-card": self.passing()}
+        code, session, out = self.run_lab(a, b)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.calls, ["aaa-card"])
+        self.assertEqual(len(session["outcomes"]), 1)           # a's result is kept
+        self.assertEqual(self.stop_lines(out)[0], "STOP interrupted: signal SIGTERM")
+
+    def test_a_signal_before_the_first_scenario(self):
+        lab.request_interrupt(signal.SIGHUP)
+        self.script = {"aaa-card": self.passing()}
+        code, session, out = self.run_lab(self.scen("aaa-card"))
+        self.assertEqual((code, self.calls), (1, []))
+        self.assertIn("STOP interrupted: signal SIGHUP\n", out)
+
+    def test_order_lock_cleanup_session_report(self):
+        self.paths.registered_lock.write_text(f"vm1 {os.getpid()}\n")
+        order = []
+
+        def wrap(name):
+            real = getattr(lab, name)
+
+            def call(*args, **kwargs):
+                order.append(name)
+                return real(*args, **kwargs)
+            return mock.patch.object(lab, name, call)
+
+        with wrap("release_own_lock"), wrap("end_cleanup"), wrap("write_session"), \
+                wrap("render_report"):
+            self.script = {"aaa-card": self.interrupting()}
+            self.run_lab(self.scen("aaa-card"))
+        at = order.index("release_own_lock")
+        self.assertEqual(order[at:], ["release_own_lock", "end_cleanup", "write_session",
+                                      "render_report"])
+        self.assertFalse(self.paths.registered_lock.exists())
+
+    def test_a_lock_of_another_owner_survives_the_run(self):
+        self.paths.registered_lock.write_text("vm1 1\n")
+        self.script = {"aaa-card": self.interrupting()}
+        self.run_lab(self.scen("aaa-card"))
+        self.assertEqual(self.paths.registered_lock.read_text(), "vm1 1\n")
+
+    def test_a_second_signal_during_the_end_is_harmless(self):
+        real_cleanup = lab.end_cleanup
+        entered = []
+
+        def end_cleanup(paths, session):
+            entered.append(1)
+            lab.request_interrupt(signal.SIGINT)        # a second signal while cleaning
+            lab.check_interrupt()                       # a safe point inside: quiet
+            lab.request_interrupt(signal.SIGHUP)
+            return real_cleanup(paths, session)
+
+        self.script = {"aaa-card": self.interrupting(signal.SIGTERM)}
+        with mock.patch.object(lab, "end_cleanup", end_cleanup):
+            code, session, out = self.run_lab(self.scen("aaa-card"))
+        self.assertEqual((code, entered), (1, [1]))     # one cleanup, one report
+        self.assertEqual(out.count("lab report "), 1)
+        self.assertEqual(out.count("STOP interrupted"), 1)
+        self.assertIn("STOP interrupted: signal SIGTERM\n", out)      # the first signal
+        self.assertEqual(lab._INT.count, 3)
+        self.assertEqual(self.report_file().read_text(), out)
+
+    def test_apply_is_skipped_after_a_signal(self):
+        called = []
+        a, b = self.scen("aaa-card"), self.scen("bbb-card")
+
+        def pass_with_run(path):
+            out = self.passing()(path)
+            out.pairs[0].written = Path("x")
+            return out
+        self.script = {"aaa-card": pass_with_run, "bbb-card": self.interrupting()}
+        with mock.patch.object(lab, "apply_cards", lambda *a, **k: called.append(1)):
+            code, session, out = self.run_lab(a, b, apply=True)
+        self.assertEqual((code, called), (1, []))
+        self.assertIn("NOTE  apply: skipped after a stop signal", out)
+
+    def test_no_signal_changes_nothing(self):
+        a = self.scen("aaa-card")
+        self.script = {"aaa-card": self.passing()}
+        code, session, out = self.run_lab(a)
+        self.assertEqual(code, 0)
+        self.assertNotIn("interrupted", out)
+        self.assertIsNone(session["stop"])
+
+    def test_the_report_text_of_an_interrupted_run_is_stable(self):
+        self.script = {"aaa-card": self.interrupting()}
+        _code, session, out = self.run_lab(self.scen("aaa-card"))
+        self.assertEqual(lab.render_report(session), out)
+        self.assertEqual(out.splitlines()[1], "STOP interrupted: signal SIGTERM")
 
 
 if __name__ == "__main__":
