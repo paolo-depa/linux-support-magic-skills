@@ -38,6 +38,8 @@ TITLE_MAX = 80
 SKILL_BODY_WARN, SKILL_BODY_ERROR = 1000, 1500
 DESC_WARN = 300
 CONFIRM = "CONFIRM WITH HUMAN:"
+# Folder of lab result files (dev/lab.md 6); tests point it at a temporary one.
+LAB_RESULTS = lib.LAB_RESULTS
 
 # Lints (dev/card-spec.md T011). Each one warns and never errors.
 PLACEHOLDER_RE = re.compile(r"<[A-Z][A-Z0-9_]*>")
@@ -214,7 +216,78 @@ def check_confirms(rep, where, section):
                             "line before it (heuristic, check)")
 
 
-def check_commands(rep, where, section, fm, tags_used):
+def lab_record_ids(rep, where, fm):
+    """Check the `lab_record` list rule (dev/lab.md 7a); return the
+    well-formed run ids, each once, in order."""
+    value = fm["lab_record"]
+    if not isinstance(value, list):
+        rep.error(where, "`lab_record` must be an inline list of run ids, "
+                         "`[YYYYMMDD-xxxxxxxx, ...]`")
+        return []
+    if not value:
+        rep.error(where, "`lab_record` must not be empty; drop the key when no row is `lab`")
+        return []
+    ids, seen = [], set()
+    for item in value:
+        if not lib.RUN_ID_RE.match(str(item)):
+            rep.error(where, f"`lab_record` item `{item}` is not a run id "
+                             "(YYYYMMDD- and 8 lowercase hex)")
+        elif item in seen:
+            rep.error(where, f"`lab_record` repeats run id `{item}`")
+        else:
+            seen.add(item)
+            ids.append(item)
+    return ids
+
+
+def check_lab(rep, where, fm, lab_rows):
+    """Every `lab` row must be covered by results named in `lab_record`
+    (dev/lab.md 7, ADR 0014). `lab_rows` holds (family, command) cells."""
+    if "lab_record" not in fm:
+        return
+    ids = lab_record_ids(rep, where, fm)
+    if not lab_rows:
+        rep.warn(where, "`lab_record` is present but no row is tagged `lab`")
+        return
+    refresh = "run `tools/lab apply --refresh`"
+    card_id = fm.get("id")
+    results = {}
+    for run_id in ids:
+        try:
+            data = lib.load_lab_result(run_id, LAB_RESULTS)
+        except lib.LabResultError as exc:
+            rep.error(where, f"`lab_record` run `{run_id}`: {exc}; {refresh}")
+            continue
+        if data.get("card") != card_id:
+            rep.error(where, f"`lab_record` run `{run_id}` is a result for card "
+                             f"`{data.get('card')}`, not this card; {refresh}")
+            continue
+        results[run_id] = data
+    releases = fm.get("releases") if isinstance(fm.get("releases"), list) else []
+    used = set()
+    for family, command in lab_rows:
+        row = f"`lab` row `{family}` `{command}`"
+        fingerprint = lib.row_fingerprint(family, command)
+        cover = lib.lab_coverage(releases, family, command, list(results.values()), card_id)
+        for run_id, data in results.items():
+            if lib.lab_coverage(releases, family, command, [data], card_id)["newest"]:
+                used.add(run_id)
+        if cover["covered"]:
+            continue
+        if not any((d.get("row") or {}).get("fingerprint") == fingerprint
+                   for d in results.values()):
+            rep.error(where, f"{row}: no result in `lab_record` carries this row's "
+                             f"fingerprint (the row text changed or was never run); {refresh}")
+        else:
+            missing = ", ".join(cover["missing"]) or family
+            rep.error(where, f"{row}: lab coverage lost, no passing result for "
+                             f"{missing} within the card's `releases`; {refresh}")
+    for run_id in results:
+        if run_id not in used:
+            rep.warn(where, f"`lab_record` run `{run_id}` is used by no `lab` row")
+
+
+def check_commands(rep, where, section, fm, tags_used, lab_rows=None):
     rows = table_rows(section)
     if not rows:
         rep.error(where, f"`## Commands` needs a `| Family | Command | Verified |` table")
@@ -248,6 +321,8 @@ def check_commands(rep, where, section, fm, tags_used):
             continue
         tags_used.add(tag)
         families.add(family)
+        if tag == "lab" and lab_rows is not None:
+            lab_rows.append((family, command))
         command_key = command.strip(" `")
         if tag == "man" and (PATH_TOKEN_RE.search(command_key)
                              or any(m in command_key for m in SESSION_MARKERS)):
@@ -336,9 +411,6 @@ def check_card(rep, card, card_ids):
             rep.error(where, "`sources` must be a non-empty list of https:// URLs")
         elif not all(str(s).startswith("https://") for s in sources):
             rep.error(where, "`sources` items must be https:// URLs")
-    if "lab_record" in fm and not isinstance(fm["lab_record"], str):
-        rep.error(where, "`lab_record` must be one line of human-recorded evidence")
-
     body = card.body
     lines = [line for line in body.split("\n") if line.strip()]
     if not lines or lines[0].strip() != f"# {title}":
@@ -358,9 +430,9 @@ def check_card(rep, card, card_ids):
         elif not sections[name].strip():
             rep.error(where, f"`## {name}` is empty")
 
-    tags_used = set()
+    tags_used, lab_rows = set(), []
     if "Commands" in sections:
-        check_commands(rep, where, sections["Commands"], fm, tags_used)
+        check_commands(rep, where, sections["Commands"], fm, tags_used, lab_rows)
         check_confirms(rep, where, sections["Commands"])
     check_placeholders(rep, where, body)
     if tags_used:
@@ -368,9 +440,11 @@ def check_card(rep, card, card_ids):
         if fm["verified"] != lowest:
             rep.error(where, f"`verified: {fm['verified']}` must equal the lowest tag used (`{lowest}`)")
         if "lab" in tags_used and "lab_record" not in fm:
-            rep.error(where, "`lab` tags require `lab_record` in front matter")
+            rep.error(where, "`lab` tags require `lab_record` in front matter; "
+                             "run `tools/lab apply --refresh`")
     elif fm["verified"] != "none":
         rep.error(where, "`verified` must be `none` when the card has no command rows")
+    check_lab(rep, where, fm, lab_rows)
 
     if "Related" in sections:
         for line in sections["Related"].split("\n"):

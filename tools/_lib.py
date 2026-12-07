@@ -1,6 +1,8 @@
 """Shared helpers and the deck vocabulary. Standard library only."""
 
 import fnmatch
+import hashlib
+import json
 import math
 import re
 import unicodedata
@@ -190,3 +192,183 @@ def sections(body):
         elif current is not None:
             result[current].append(line)
     return {k: "\n".join(v).strip("\n") for k, v in result.items()}
+
+
+# --- Lab helpers (dev/lab.md sections 6 and 7). tools/lab and tools/validate.py
+# both call these, so the tool and the validator cannot disagree.
+
+RUN_ID_RE = re.compile(r"^[0-9]{8}-[0-9a-f]{8}$")
+LAB_RESULTS = ROOT / "dev" / "lab" / "results"
+LAB_FP_PREFIX = "lab-fp1\n"
+# Coverage minimum: passing releases needed per needed family (dev/lab.md 7a).
+# Requiring every release of a family is deferred; it changes only this value.
+LAB_RELEASES_PER_FAMILY = 1
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def normalize_command(cell):
+    """Command cell for comparison: NFC, every backtick removed, whitespace
+    runs collapsed to one space, ends trimmed."""
+    text = unicodedata.normalize("NFC", cell).replace("`", "")
+    return " ".join(text.split())
+
+
+def command_text(cell):
+    """Command cell as it is executed: trimmed, one surrounding backtick pair
+    removed, nothing else changed."""
+    text = cell.strip()
+    if len(text) >= 2 and text[0] == "`" and text[-1] == "`":
+        text = text[1:-1]
+    return text
+
+
+def row_fingerprint(family_cell, command_cell):
+    """sha256 hex of the lab fingerprint of one Commands row (dev/lab.md 7)."""
+    data = (LAB_FP_PREFIX + family_cell.strip().lower() + "\n"
+            + normalize_command(command_cell))
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+class LabResultError(ValueError):
+    """A result file is missing, unreadable or breaks the schema."""
+
+
+def _lab_need(cell, release):
+    """The needed-family key that a result on `release` satisfies for a row
+    with family cell `cell`, or None when the release does not fit the cell.
+    Keys: rhel, sles, debian for `all` and family cells (ubuntu releases do not
+    count as debian), the release itself for a release cell, `ubuntu` for the
+    ubuntu cell."""
+    cell = cell.strip().lower()
+    family = RELEASES.get(release)
+    if family is None:
+        return None
+    ubuntu = release.startswith("ubuntu")
+    if cell == "all":
+        return None if ubuntu else family
+    if cell in FAMILIES:
+        return cell if family == cell and not ubuntu else None
+    if cell == "ubuntu":
+        return "ubuntu" if ubuntu else None
+    if cell in RELEASES:
+        return cell if release == cell else None
+    return None
+
+
+def _lab_needed(cell):
+    cell = cell.strip().lower()
+    if cell == "all":
+        return list(FAMILIES)
+    if cell in FAMILIES or cell in RELEASES or cell == "ubuntu":
+        return [cell]
+    return []
+
+
+def _check_lab_result(data, run_id):
+    """Errors of the fields the validator relies on (dev/lab.md 6)."""
+    if not isinstance(data, dict):
+        return ["not a JSON object"]
+    errors = []
+
+    def need(cond, msg):
+        if not cond:
+            errors.append(msg)
+
+    schema = data.get("schema")
+    need(schema == 1 and not isinstance(schema, bool), "schema must be 1")
+    need(data.get("run_id") == run_id,
+         f"run_id {data.get('run_id')!r} does not equal the file name {run_id!r}")
+    need(data.get("mode") in ("lab", "hand"), "mode must be lab or hand")
+    goal = data.get("goal")
+    need(goal in ("command", "claim"), "goal must be command or claim")
+    card = data.get("card")
+    need(isinstance(card, str) and bool(ID_RE.match(card)), "card must be a card id")
+    if goal == "claim":
+        claim = data.get("claim")
+        need(isinstance(claim, dict) and isinstance(claim.get("statement"), str)
+             and isinstance(claim.get("sha256"), str)
+             and bool(_HEX64_RE.match(claim.get("sha256"))),
+             "a claim result needs claim.statement and claim.sha256")
+    else:
+        row = data.get("row")
+        need(isinstance(row, dict) and isinstance(row.get("fingerprint"), str)
+             and bool(_HEX64_RE.match(row.get("fingerprint"))),
+             "row.fingerprint must be 64 hex characters")
+    target = data.get("target")
+    if not isinstance(target, dict):
+        errors.append("target must be an object")
+    else:
+        release = target.get("release")
+        need(release in RELEASES, f"target.release {release!r} is not a supported release")
+        need(target.get("family") in FAMILIES
+             and RELEASES.get(release, target.get("family")) == target.get("family"),
+             f"target.family {target.get('family')!r} does not match the release")
+    need(data.get("outcome") in ("pass", "fail"), "outcome must be pass or fail")
+    eligible = data.get("tag_eligible")
+    need(isinstance(eligible, bool), "tag_eligible must be true or false")
+    need(not (eligible is True and data.get("outcome") != "pass"),
+         "tag_eligible is true but outcome is not pass")
+    need(data.get("previous_tag") in TAGS, "previous_tag must be a command tag")
+    return errors
+
+
+def load_lab_result(run_id, results_dir=None):
+    """Read dev/lab/results/<run_id>.json and return the parsed result.
+
+    Raises LabResultError naming the file for a bad id, a missing or
+    unreadable file, bad JSON or a schema field the validator needs."""
+    if not isinstance(run_id, str) or not RUN_ID_RE.match(run_id):
+        raise LabResultError(f"malformed run id {run_id!r}")
+    path = Path(results_dir or LAB_RESULTS) / f"{run_id}.json"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise LabResultError(f"{path}: result file missing") from None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise LabResultError(f"{path}: unreadable: {exc}") from None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise LabResultError(f"{path}: bad JSON: {exc}") from None
+    errors = _check_lab_result(data, run_id)
+    if errors:
+        raise LabResultError(f"{path}: " + "; ".join(errors))
+    return data
+
+
+def lab_coverage(card_releases, family_cell, command_cell, results, card_id=None):
+    """Coverage of one Commands row by lab results (dev/lab.md 7a).
+
+    `card_releases` is the card's `releases` list; `results` are parsed
+    results. Returns a dict: `covered` (bool), `needed` (family keys),
+    `newest` ({key: newest counting result}), `missing` (keys not covered)."""
+    fingerprint = row_fingerprint(family_cell, command_cell)
+    any_release = list(card_releases or []) == ["all"]
+    needed = _lab_needed(family_cell)
+    counting = {key: [] for key in needed}
+    for result in results:
+        target = result.get("target") or {}
+        release = target.get("release")
+        if card_id is not None and result.get("card") != card_id:
+            continue
+        if ((result.get("row") or {}).get("fingerprint") != fingerprint
+                or result.get("goal") != "command"
+                or result.get("outcome") != "pass"
+                or result.get("tag_eligible") is not True):
+            continue
+        if not any_release and release not in (card_releases or []):
+            continue
+        key = _lab_need(family_cell, release or "")
+        if key in counting:
+            counting[key].append(result)
+    newest, missing = {}, []
+    for key in needed:
+        found = counting[key]
+        if found:
+            newest[key] = max(found, key=lambda r: (str(r.get("started", "")),
+                                                     str(r.get("run_id", ""))))
+        releases = {(r.get("target") or {}).get("release") for r in found}
+        if len(releases) < LAB_RELEASES_PER_FAMILY:
+            missing.append(key)
+    return {"covered": bool(needed) and not missing, "needed": needed,
+            "newest": newest, "missing": missing}

@@ -323,5 +323,237 @@ This card exists only to prove that the validator accepts the topic named in its
         self.assertIn("command may change state", result.stdout)
 
 
+LAB_CARD = """---
+id: lab-sample-card
+title: A sample card for the lab tag rules
+topic: packages
+type: howto
+families: [all]
+releases: {releases}
+arch: [x86_64]
+tools: [rpm]
+artifacts: [live]
+symptoms: [one sample, a second sample]
+verified: {verified}
+risk: read-only
+updated: 2026-12-05
+{lab_record}---
+
+# A sample card for the lab tag rules
+
+## Summary
+This card exists only to exercise the validator rules for the `lab` tag: every row tagged `lab` must rest on result files named in `lab_record` that match the row text and cover the families the row names.
+
+## Details
+- The fingerprint of a row joins its family cell and its normalized command cell.
+- if the command cell changes -> the fingerprint changes and the tag loses its evidence.
+- if a family has no passing result -> the row is no longer covered.
+
+## Commands
+| Family | Command | Verified |
+| - | - | - |
+{rows}
+"""
+
+
+class LabRecordTest(unittest.TestCase):
+    """The `lab` tag rules of dev/lab.md 7 (a)(b), run in process against a
+    temporary card and a temporary results folder."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import _lib
+            import validate
+        finally:
+            sys.path.remove(str(TOOLS))
+        cls.lib, cls.validate = _lib, validate
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="validate-lab-")
+        self.root = Path(self.tmp.name)
+        self.results = self.root / "results"
+        self.results.mkdir()
+        self.saved = self.validate.LAB_RESULTS
+        self.validate.LAB_RESULTS = self.results
+        self.serial = 0
+
+    def tearDown(self):
+        self.validate.LAB_RESULTS = self.saved
+        self.tmp.cleanup()
+
+    def result(self, family_cell, command_cell, release, card="lab-sample-card",
+               started="2026-12-06T01:00:00Z", **extra):
+        """Write one passing result file and return its run id."""
+        import json
+        self.serial += 1
+        run_id = f"20261206-{self.serial:08x}"
+        data = {
+            "schema": 1, "run_id": run_id, "mode": "lab", "goal": "command",
+            "card": card,
+            "row": {"family": family_cell, "command": command_cell,
+                    "fingerprint": self.lib.row_fingerprint(family_cell, command_cell)},
+            "target": {"name": "t", "kind": "container",
+                       "family": self.lib.RELEASES[release], "release": release,
+                       "image": "img", "image_digest": "sha256:" + "b" * 64,
+                       "stand_in": True, "stand_in_for": release},
+            "started": started, "outcome": "pass", "class": None,
+            "tag_eligible": True, "previous_tag": "man",
+        }
+        data.update(extra)
+        (self.results / f"{run_id}.json").write_text(json.dumps(data), encoding="utf-8")
+        return run_id
+
+    def check(self, rows, ids=None, releases="[all]", verified="lab"):
+        lab_record = "" if ids is None else f"lab_record: [{', '.join(ids)}]\n"
+        text = LAB_CARD.format(releases=releases, verified=verified,
+                               lab_record=lab_record, rows="\n".join(rows))
+        path = self.root / "packages" / "lab-sample-card.md"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        rep = self.validate.Report()
+        card = self.lib.load_card(path)
+        self.validate.check_card(rep, card, {card.id})
+        return rep
+
+    def three(self, family="all", command="`rpm -qf /bin/sh`"):
+        return [self.result(family, command, rel) for rel in ("rhel9", "sles15sp7", "debian13")]
+
+    def assert_clean(self, rep):
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(rep.warnings, [])
+
+    def assert_error(self, rep, needle):
+        self.assertTrue(any(needle in e for e in rep.errors), rep.errors)
+        for err in rep.errors:
+            self.assertTrue(err.endswith("run `tools/lab apply --refresh`"), err)
+
+    def test_good_card(self):
+        self.assert_clean(self.check(["| all | `rpm -qf /bin/sh` | lab |"], self.three()))
+
+    def test_changed_command_cell(self):
+        ids = self.three()
+        rep = self.check(["| all | `rpm -qf /bin/bash` | lab |"], ids)
+        self.assert_error(rep, "no result in `lab_record` carries this row's fingerprint")
+        self.assertEqual(len(rep.warnings), 3, rep.warnings)
+
+    def test_check_man_kept_lab_but_row_changed(self):
+        # tools/check-man keeps an existing `lab` tag when it rewrites a row;
+        # the validator still catches the changed text.
+        ids = self.three()
+        rep = self.check(["| all | `rpm -qf  /bin/sh --whatprovides` | lab |"], ids)
+        self.assert_error(rep, "fingerprint")
+
+    def test_formatting_only_change_keeps_coverage(self):
+        self.assert_clean(self.check(["| all | rpm  -qf `/bin/sh` | lab |"], self.three()))
+
+    def test_hand_set_lab_without_result_file(self):
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ["20261206-deadbeef"])
+        self.assert_error(rep, "result file missing")
+
+    def test_hand_set_lab_without_lab_record(self):
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"])
+        self.assert_error(rep, "`lab` tags require `lab_record`")
+
+    def test_bad_json_and_schema(self):
+        bad = "20261206-0000abcd"
+        (self.results / f"{bad}.json").write_text("{not json", encoding="utf-8")
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], self.three() + [bad])
+        self.assert_error(rep, "bad JSON")
+        schema = self.result("all", "`rpm -qf /bin/sh`", "rhel9", previous_tag="bogus")
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], self.three() + [schema])
+        self.assert_error(rep, "previous_tag must be a command tag")
+
+    def test_result_for_another_card(self):
+        ids = self.three()
+        other = self.result("all", "`rpm -qf /bin/sh`", "rhel9", card="other-card")
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids + [other])
+        self.assert_error(rep, "is a result for card `other-card`")
+
+    def test_result_with_another_fingerprint(self):
+        ids = [self.result("all", "`rpm -qa`", rel) for rel in ("rhel9", "sles15sp7", "debian13")]
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids)
+        self.assert_error(rep, "fingerprint")
+        self.assertTrue(all("is used by no `lab` row" in w for w in rep.warnings))
+
+    def test_stand_in_coverage_by_release(self):
+        alma = [self.result("rhel9", "`rpm -qf /bin/sh`", "rhel9")]
+        self.assert_clean(self.check(["| rhel9 | `rpm -qf /bin/sh` | lab |",
+                                      "| sles | `rpm -qa` | man |",
+                                      "| debian | `dpkg -l` | man |"],
+                                     alma, verified="man"))
+        alma = [self.result("rhel", "`rpm -qf /bin/sh`", "rhel9")]
+        self.assert_clean(self.check(["| rhel | `rpm -qf /bin/sh` | lab |",
+                                      "| sles | `rpm -qa` | man |",
+                                      "| debian | `dpkg -l` | man |"],
+                                     alma, verified="man"))
+        # The rhel9 result has the fingerprint of a `rhel` row, so it can
+        # never stand for a `sles` row.
+        rep = self.check(["| rhel | `rpm -qf /bin/sh` | man |",
+                          "| sles | `rpm -qf /bin/sh` | lab |",
+                          "| debian | `dpkg -S /bin/sh` | man |"], alma, verified="man")
+        self.assert_error(rep, "`lab` row `sles`")
+
+    def test_release_outside_card_releases(self):
+        ids = self.three()
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids,
+                         releases="[rhel8, sles15sp7, debian13]")
+        self.assert_error(rep, "lab coverage lost, no passing result for rhel")
+
+    def test_all_row_two_of_three_families(self):
+        ids = self.three()[:2]
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids)
+        self.assert_error(rep, "lab coverage lost, no passing result for debian")
+
+    def test_all_row_three_families(self):
+        self.assert_clean(self.check(["| all | `rpm -qf /bin/sh` | lab |"], self.three()))
+
+    def test_unused_run_id_warns(self):
+        extra = self.result("all", "`rpm -qa`", "rhel9")
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], self.three() + [extra])
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(len(rep.warnings), 1)
+        self.assertIn(f"`lab_record` run `{extra}` is used by no `lab` row", rep.warnings[0])
+
+    def test_malformed_run_id(self):
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], self.three() + ["2026-12-06"])
+        self.assertTrue(any("`lab_record` item `2026-12-06` is not a run id" in e
+                            for e in rep.errors), rep.errors)
+
+    def test_repeated_run_id(self):
+        ids = self.three()
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids + [ids[0]])
+        self.assertTrue(any(f"`lab_record` repeats run id `{ids[0]}`" in e
+                            for e in rep.errors), rep.errors)
+
+    def test_lab_record_not_a_list_or_empty(self):
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], None)
+        path = self.root / "packages" / "lab-sample-card.md"
+        for value, needle in (("one line of evidence", "must be an inline list"),
+                              ("[]", "must not be empty")):
+            text = path.read_text(encoding="utf-8").replace(
+                "updated: 2026-12-05\n", f"updated: 2026-12-05\nlab_record: {value}\n", 1)
+            path.write_text(text, encoding="utf-8")
+            rep = self.validate.Report()
+            card = self.lib.load_card(path)
+            self.validate.check_card(rep, card, {card.id})
+            self.assertTrue(any(needle in e for e in rep.errors), rep.errors)
+            path.write_text(text.replace(f"lab_record: {value}\n", ""), encoding="utf-8")
+
+    def test_lab_record_without_lab_row_warns(self):
+        ids = self.three()
+        rep = self.check(["| all | `rpm -qa` | man |"], ids, verified="man")
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(len(rep.warnings), 1)
+        self.assertIn("`lab_record` is present but no row is tagged `lab`", rep.warnings[0])
+
+    def test_verified_must_equal_lowest_tag(self):
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |",
+                          "| all | `rpm -qa` | man |"], self.three())
+        self.assertTrue(any("must equal the lowest tag used (`man`)" in e
+                            for e in rep.errors), rep.errors)
+
+
 if __name__ == "__main__":
     unittest.main()
