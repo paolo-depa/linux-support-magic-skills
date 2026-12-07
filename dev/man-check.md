@@ -6,7 +6,7 @@ Purpose: earn the `man` command tag with a script, so reviewers only look at wha
 
 - `man`: the tool exists in the family's release environment and every flag and subcommand in the row appears in that tool's man page or `--help` output there.
 - `unverified`: not confirmed by the script and not confirmed by a reviewer.
-- `lab`: a person ran it on a real host and recorded it in `lab_record`. The script never sets it.
+- `lab`: a lab run written by `tools/lab`, recorded as a run id in `lab_record`. The script never sets it and keeps an existing valid `lab` tag.
 
 A script result is evidence, not proof of behavior: it shows syntax is documented, not that the command does what the card says. Reviewers still judge meaning.
 
@@ -21,6 +21,8 @@ Upstream public repositories matching each release, run as containers (podman or
 | rhel8, rhel9, rhel10 | AlmaLinux 8, 9, 10 (CentOS Stream for 9 and 10 as a cross-check) | yes, a rebuild or upstream of RHEL |
 | sles15sp6, sles15sp7 | SLE BCI 15.6 and 15.7 from the public SUSE registry, else openSUSE Leap 15.6 | partly |
 | sles16 | openSUSE Leap 16.0 | yes |
+
+The man-check keeps its containers even though the lab runs kernel-dependent steps in VMs: it only reads manuals and help text (ADR 0014 decision 6).
 
 The report records the exact image and marks results from proxies as `proxy`. A `man` tag needs confirmation on the proxy of the same major version; a `proxy` flag stays in the report, not in the card.
 

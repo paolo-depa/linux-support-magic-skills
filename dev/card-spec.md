@@ -42,7 +42,7 @@ Restricted YAML: `key: value`, inline lists `[a, b]`, no nesting, no commas insi
 | `risk` | highest risk of any command: `read-only`, `intrusive`, `disruptive` |
 | `updated` | `YYYY-MM-DD` |
 | `sources` | optional list of URLs |
-| `lab_record` | optional; human only; required when any command is tagged `lab` |
+| `lab_record` | optional; written only by `tools/lab` (or by a person with a recorded run); holds the run id(s) of the lab run(s) whose result file is under `dev/lab/results/`; required when any command is tagged `lab`; the encoding for several rows is defined in `dev/lab.md` |
 
 ## Body
 
@@ -79,7 +79,7 @@ Log excerpts are normalised before scoring: timestamps, monotonic stamps, syslog
 
 ## Validator rules (T011)
 
-Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; Related id that does not exist; duplicate ids.
+Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; a `lab` row whose run id has no result file, or whose command fingerprint no longer matches (added by ADR 0014, implemented in task LB2-1); Related id that does not exist; duplicate ids.
 Warnings: no `symptoms`; a family row repeats the command of an `all` row; a placeholder used in `Commands` before it is defined; a row tagged `man` that names a path or a session; a state-changing command with no `CONFIRM WITH HUMAN:` line above it.
 
 ## Seeded defects for the T011 test (each must fail)

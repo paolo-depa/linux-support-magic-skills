@@ -5,7 +5,7 @@
 ## Checklist
 
 - [ ] Wording is original; no copied man page, vendor doc or kernel `Documentation/` text
-- [ ] Every command is real and tagged (`man` or `unverified`); I did not set `lab` or `lab_record`
+- [ ] Every command is real and tagged (`man` or `unverified`); I did not type `lab` or `lab_record` by hand (only `tools/lab` writes them, from a recorded lab run)
 - [ ] Rows cover `rhel`, `sles` and `debian` (or `all`, or `n/a: <reason>`), release differences checked
 - [ ] Version differences are in `Pitfalls` or per-release rows, not stated as universal
 - [ ] Steps that change state sit behind `CONFIRM WITH HUMAN:` and `risk` matches

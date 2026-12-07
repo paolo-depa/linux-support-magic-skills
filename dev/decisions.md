@@ -56,7 +56,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: a `lab` tag proves a person ran it on that family; only the human sets `lab` and `lab_record`.
    - Options: run lab on all three families, or leave the cards `unverified`.
    - Recommendation: none in the inputs.
-   - Status: open.
+   - Status: answered 2026-12-05 by ADR 0014: lab runs are done by the lab tool (tools/lab) in VMs; a person's hand-recorded run stays possible; the 13 cards of dev/lab-sheet.md are the first lab targets.
 
 8. Tooling follow-ups: the check-kmsg extractor gate (log-eval fix list B1 and B2) and check-man reading `env -u NAME cmd` as the tool `NAME`.
    - Context: both are small tool defects with tests needed.

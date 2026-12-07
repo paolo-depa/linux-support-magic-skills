@@ -65,19 +65,31 @@ A specific enterprise release the deck commits to covering: RHEL 8/9/10, SLES 15
 _Avoid_: Version, target
 
 **Command tag**:
-A per-command label stating how far the command was checked: `man` (tool and flags checked against that family's man page or `--help`), `unverified` (not checked), or `lab` (a person ran it, recorded in `lab_record`). The card-level `verified` value is the lowest tag used.
+A per-command label stating how far the command was checked: `man` (tool and flags checked against that family's man page or `--help`), `unverified` (not checked), or `lab` (a lab run: written by the lab tool from its own run, recorded as a run id in `lab_record`). The card-level `verified` value is the lowest tag used.
 _Avoid_: Confidence, status
 
 **Man-check**:
 The scripted check (`tools/check-man`) that runs in per-family container images and proposes `man` or `unverified` for each command. It shows that syntax is documented, not that the command behaves as the card says. Design: `man-check.md`.
 _Avoid_: Verification run, lab test
 
+**Lab**:
+The unattended local test lab where card commands are run: containers for read-only steps that do not depend on the kernel, virtual machines for the rest. It runs on the workstation, never in a public cloud.
+_Avoid_: Sandbox, test bench
+
+**Lab tool**:
+`tools/lab`, the only writer of the `lab` command tag. Design: `dev/lab.md`.
+_Avoid_: Test runner
+
+**Lab run**:
+One run of one command row by the lab tool, with a result file under `dev/lab/results/`.
+_Avoid_: Test run, sandbox run
+
 **Tier**:
 Effort class of a task: L (mechanical), M (bounded writing or coding from given inputs), H (design, version-sensitive facts, risk, review). Tiers are named by effort, never by model.
 _Avoid_: Level, model size
 
 **Review gate**:
-The rule that work from a weaker tier enters the deck only after the strongest tier logs `approved` or `fixed` in the task log. Cards carry no review marker.
+The rule that work from a weaker tier enters the deck only after the strongest tier logs `approved` or `fixed` in the task log. Cards carry no review marker. Lab tags written by the lab tool are the one exception (ADR 0014); edits of card text stay gated.
 _Avoid_: Sign-off flag, reviewed flag
 
 **Eval set**:

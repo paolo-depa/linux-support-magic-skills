@@ -11,7 +11,7 @@ Contributions by humans and agents follow the same rules. The authoritative rule
 ## Rules that reviewers enforce
 
 - **Original wording.** No pasted man pages, vendor docs, kernel `Documentation/`. Vendor error catalogs: paraphrase the codes you can verify, link the catalog, never copy tables.
-- **Every command has a tag.** `man` means the flags were checked for that family; `unverified` means not. Never set `lab` or `lab_record`; maintainers do, with a recorded run.
+- **Every command has a tag.** `man` means the flags were checked for that family; `unverified` means not. Never type `lab` or `lab_record` by hand; only `tools/lab` writes them, from a recorded lab run.
 - **All three families.** Give `rhel`, `sles` and `debian` rows, or one `all` row, or `n/a: <reason>`. Check release differences (kernel struct renames, cgroup v2, package names, tool availability).
 - **Version traps go in Pitfalls.** A message or path that differs by base kernel belongs in `Pitfalls` or a per-release row, never stated as universal.
 - **Safety.** Start read-only. A step that changes state goes behind `CONFIRM WITH HUMAN: <impact>` and raises `risk`.
