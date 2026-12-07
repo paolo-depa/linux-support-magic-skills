@@ -1,0 +1,30 @@
+# Lab source list (dev/lab.md section 4). Read by tools/lab; the tool never
+# writes this file. UTF-8, LF line ends. Lines starting with # and blank lines
+# are skipped. Every other line is one row of nine fields joined by a pipe:
+#
+#   kind | name | family | release | locator | digest | max_mib | stand_in | approved
+#
+# kind      image or package
+# name      image: unique, lowercase letters, digits, dot and dash, starting
+#           with a letter or digit; package: the distribution package name
+# family    rhel, sles or debian
+# release   image: a release of the supported list that this image claims;
+#           package: -
+# locator   image: https://... (a qcow2 file), oci://registry/path:tag (a
+#           container image) or manual:<file> (a file the human puts into
+#           downloads/; never fetched); package: distro (the family's own
+#           repositories inside the image, nothing else)
+# digest    sha256:<hex>, sha512:<hex>, sums:<https url>:<file name> (the
+#           publisher's checksum file) or none:<reason>; pin one when the
+#           publisher offers it
+# max_mib   size cap of the item in MiB, a positive integer (3072 is the
+#           usual value for an image)
+# stand_in  yes for a stand-in distribution (AlmaLinux, openSUSE Leap), else no
+# approved  yes or no
+#
+# Item names used in dev/lab/approvals.txt and dev/lab/requests.txt:
+# image:<name> and package:<family>:<name>.
+#
+# Allowed: a row exists and either approved is yes and the latest answer in
+# approvals.txt is not denied, or approved is no and the latest answer is
+# approved. An item without a row is never allowed.
