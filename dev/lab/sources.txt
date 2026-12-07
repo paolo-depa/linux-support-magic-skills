@@ -28,3 +28,23 @@
 # Allowed: a row exists and either approved is yes and the latest answer in
 # approvals.txt is not denied, or approved is no and the latest answer is
 # approved. An item without a row is never allowed.
+
+image | debian13-genericcloud | debian | debian13 | https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 | sums:https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS:debian-13-genericcloud-amd64.qcow2 | 3072 | no | yes
+image | alma9-genericcloud | rhel | rhel9 | https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2 | sums:https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/CHECKSUM:AlmaLinux-9-GenericCloud-latest.x86_64.qcow2 | 3072 | yes | yes
+image | debian13-container | debian | debian13 | oci://docker.io/library/debian:trixie-slim | none:floating tag; podman records the image digest at pull | 512 | no | yes
+image | alma9-container | rhel | rhel9 | oci://docker.io/library/almalinux:9 | none:floating tag; podman records the image digest at pull | 512 | yes | yes
+package | gcc | debian | - | distro | none:distro repository package | 512 | no | yes
+package | libc6-dev | debian | - | distro | none:distro repository package | 128 | no | yes
+package | gdb | debian | - | distro | none:distro repository package | 256 | no | yes
+package | strace | debian | - | distro | none:distro repository package | 64 | no | yes
+package | valgrind | debian | - | distro | none:distro repository package | 256 | no | yes
+package | binutils | debian | - | distro | none:distro repository package | 128 | no | yes
+package | psmisc | debian | - | distro | none:distro repository package | 64 | no | yes
+package | systemd-coredump | debian | - | distro | none:distro repository package | 64 | no | yes
+package | gcc | rhel | - | distro | none:distro repository package | 512 | yes | yes
+package | libasan | rhel | - | distro | none:distro repository package | 64 | yes | yes
+package | gdb | rhel | - | distro | none:distro repository package | 256 | yes | yes
+package | strace | rhel | - | distro | none:distro repository package | 64 | yes | yes
+package | valgrind | rhel | - | distro | none:distro repository package | 256 | yes | yes
+package | binutils | rhel | - | distro | none:distro repository package | 128 | yes | yes
+package | psmisc | rhel | - | distro | none:distro repository package | 64 | yes | yes

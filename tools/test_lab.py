@@ -750,8 +750,21 @@ class SourcesTest(LabFilesCase):
         self.write_sources(header="# only\n   # comments\n\n")
         self.assertEqual(lab.load_sources(self.paths.sources), {})
 
-    def test_repo_sources_file_has_no_rows(self):
-        self.assertEqual(lab.load_sources(HERE.parent / "dev" / "lab" / "sources.txt"), {})
+    def test_repo_sources_file_has_the_approved_rows(self):
+        rows = lab.load_sources(HERE.parent / "dev" / "lab" / "sources.txt")
+        self.assertEqual(len(rows), 19)
+        self.assertEqual(set(rows), {
+            "image:debian13-genericcloud", "image:alma9-genericcloud",
+            "image:debian13-container", "image:alma9-container",
+            "package:debian:gcc", "package:debian:libc6-dev", "package:debian:gdb",
+            "package:debian:strace", "package:debian:valgrind", "package:debian:binutils",
+            "package:debian:psmisc", "package:debian:systemd-coredump",
+            "package:rhel:gcc", "package:rhel:libasan", "package:rhel:gdb",
+            "package:rhel:strace", "package:rhel:valgrind", "package:rhel:binutils",
+            "package:rhel:psmisc",
+        })
+        for row in rows.values():
+            self.assertTrue(row["approved"])
 
     def test_each_rule_names_file_and_line(self):
         img = IMAGE_ROW.format(approved="yes").split(" | ")
