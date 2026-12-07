@@ -31,7 +31,7 @@ Containers: `podman run --rm --network=none --read-only --cap-drop=all` with pid
 | `fetch` | `NAME...` or `--all-approved` | `downloads/`, `downloads.log`, `requests.txt` | with guest package installs and `podman pull`, the only network use; 4 unlisted or unapproved; 3 over size cap; 1 digest mismatch (file deleted) |
 | `base` | `NAME --image SRC [--size 10G]`, `--register`, `--protect` | `bases/`, `protected.txt` | download to qcow2 base; 1 on a protected target |
 | `up` | `SCENARIO [--target T] [--keep]` | `vms/<vm>/` | boots an overlay, waits for ssh, prints vm id and port |
-| `run` | `SCENARIO...` or `--all [--max-hours N]` | results, session, logs | the unattended loop (section 9); 3 budget; 4 approval stop |
+| `run` | `SCENARIO...` or `--all [--max-hours N] [--apply]` | results, session, logs; with `--apply` also what `apply` writes | the unattended loop (section 9); 3 budget; 4 approval stop; `--apply` writes `lab` tags for rows whose results were written in this run, never refreshes or lowers, and is skipped after a host or protected stop |
 | `snapshot`, `revert` | `VM NAME` | the overlay | offline, section 8 |
 | `collect` | `VM` | `logs/<run>/` | pulls the target's `collect` files (at most 1 MiB each) |
 | `apply` | `[--dry-run] [--refresh] [CARD...]` | Verified cells, `verified`, `lab_record` | the only tag writer (7) |
@@ -89,7 +89,7 @@ Downloads use https only, a fixed `User-Agent` (`lab/1`), no cookies or credenti
 | Table | Keys |
 | - | - |
 | top | `schema = 1`, `card`, optional `alternatives` |
-| `[[target]]` | `name`, `family`, `release`, `image` (an approved image row), `network` (`off` default or `setup`), `packages` (approved package rows of the family), `setup` (guest scaffolding commands, never tagged) |
+| `[[target]]` | `name`, `family`, `release`, `image` (an approved image row), `network` (`off` default, or `setup` only with `packages`), `packages` (approved package rows of the family), `setup` (guest scaffolding commands, never tagged; they run offline, after the network phase) |
 | `[[row]]` (tag a row) | `family`, `command` (copied from the card), `targets`, `kind`, `changes_state`, `kernel_dependent`, `timeout_s` (default 60, max 600), `placeholders` (values match `^[A-Za-z0-9._/:+-]+$`), `pre` (fixture commands), `fixture` (`natural` or `injected`), `[[row.check]]` |
 | `[[claim]]` (check a Details line) | `statement` (copied from the card), `command` (free text), `targets`, the other keys of a row |
 
@@ -168,6 +168,7 @@ equals = "10"
 | `scenario` | `{path, sha256}`, null when `hand` |
 | `target` | `{name, kind, family, release, image, image_digest, stand_in, stand_in_for}` |
 | `guest`, `host` | `{kernel, os_release_id, version_id}`; `{kernel, qemu, tool}` |
+| `firmware` | `bios` or `uefi:<firmware file name>` for a VM target; null for a container; absent in older results |
 | `started`, `finished`, `duration_s` | UTC ISO times; seconds |
 | `network`, `fixture`, `snapshot` | `off`/`setup`; `natural`/`injected`; `{taken, reverted}` |
 | `steps` | `{index, phase (setup, pre, command), exit_code, duration_s, stdout_bytes, stdout_sha256, excerpt, truncated}` |
@@ -223,11 +224,15 @@ The tool and `tools/validate.py` call these functions and `lib.lab_coverage`, `l
 | whole `run` | `--max-hours`, default 8 |
 | `dev/cache/lab/` (112 GiB free; a base is 0.5 to 3 GB) | 20 GB |
 | per image download (cloud images are under 1.5 GB) | 3072 MiB or the row's `max_mib` |
-| overlay actual size (stops runaway writes) | 4 GiB |
+| overlay actual size (stops runaway writes): allocated bytes, `st_blocks` × 512 of `overlay.qcow2`, no link followed; checked after every step | 4 GiB |
 | console log | 16 MiB live, last 256 KiB kept |
-| step output | 64 KiB read, 512 bytes in the result |
+| step output | 64 KiB kept per stream; the rest is read, counted and dropped; 64 MiB read in all kills the command (`output cap`); 512 bytes in the result |
 | result file (tracked in git) | 16 KiB |
-| free disk, checked before each scenario (ADR decision 9) | 20 GB |
+| free disk, checked before each scenario (ADR decision 9) and after every step | 20 GB |
+
+**Reading a command's output.** Every process call reads stdout and stderr in chunks of at most 64 KiB, so a command that prints fast cannot fill memory. Each stream keeps its first bytes up to the call's cap: 64 KiB for a step (marked `truncated` when more came), 1 MiB for the tool's own calls (`qemu-img info` JSON, `podman image inspect`, and `collect`, which asks for 1 MiB plus one byte to see an oversize file); the rest is read, counted and dropped. The child runs in its own session. When the bytes read in all pass 64 MiB, or the step timeout passes (wall-clock from the start), the tool sends SIGKILL to the child's whole process group: at the ceiling the step fails with class `environment`, reason `output cap`, keeping the 64 KiB read so far and `truncated`; at the timeout the reason stays `step timeout`. For a container step the client is killed and then the container is killed and removed. The script on stdin is written without blocking, inside the same deadline.
+
+**Caps between steps.** After every step run_step (VM) and run_container_step (container) check the free-disk floor; a VM step also checks the overlay. The overlay over 4 GiB ends the scenario: class `environment`, reason `overlay cap`, the guest is stopped, no revert is made, and the cleanup below runs as usual. Free disk under the floor is a whole-run `STOP budget`: the guest is stopped first, then the cleanup, then the run ends. The cache cap is checked before each scenario.
 
 **Cleanup order**, at a cap or at the end: stale pid dirs and temp files; overlays and snapshots of finished runs; logs, oldest first; downloads already turned into a base, oldest first; unprotected bases unused for 14 days. Never removed: protected bases, the pristine copy, result files, anything outside `dev/cache/lab/`. Still over: exit 3.
 
@@ -245,11 +250,13 @@ The tool and `tools/validate.py` call these functions and `lib.lab_coverage`, `l
 
 **Boot.** `qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 2 -m 2048 -display none -no-reboot -serial file:console.log -pidfile pid`, the overlay as virtio disk, `seed.iso` as read-only CD, `-netdev user,id=n0,hostfwd=tcp:127.0.0.1:<port>-:22[,restrict=on]` with a virtio NIC. The port is a free loopback port; no other forward.
 
+**UEFI fallback** (human decision 2026-12-07). Every image boots BIOS first. Only when that boot fails because QEMU exited early or ssh never answered within its limit does the tool stop the VM, destroy its vm dir, and boot the same base once more on a new overlay (vm id `<vm>-uefi`) with `-bios` and the firmware file that the host's QEMU package already ships (`/usr/share/qemu/ovmf-x86_64-4m.bin`; `guarded_argv` accepts no other firmware path). No firmware file: `environment`, "no UEFI firmware file found; the human decides". A second failure: `environment`, "boot failed with BIOS and UEFI". Any other failure (cloud-init, setup, a step) is never retried. After a UEFI success the image name is appended to `dev/cache/lab/uefi-needed.txt`; an image listed there boots UEFI directly. The result field `firmware` records which firmware booted.
+
 **Seed.** `xorriso -as mkisofs -o seed.iso -V cidata -J -r user-data meta-data`. `user-data` is `#cloud-config`: user `lab`, passwordless sudo, the per-run public key, `ssh_pwauth: false`. `meta-data`: instance id and hostname. Nothing else.
 
 **Readiness and ssh.** Poll `ssh ... true` every 3 s for 180 s, then `cloud-init status --wait` (if present) for 120 s; failure is `environment`. Options: `-i <key> -p <port> -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 lab@127.0.0.1`. The key pair is made per run (`ssh-keygen -t ed25519 -N ""`, mode 0600) in the vm dir, used for nothing else, and deleted by `destroy`.
 
-**Network, honestly.** Phase 1 (setup), only when the target has `network = "setup"`, packages or setup commands: QEMU runs without `restrict`, so the guest reaches the internet. User-mode networking cannot filter by host name; the limit is policy plus logging (only approved package names, only the family's repositories, the package manager log kept). Phase 2 (steps): the tool shuts the VM down, takes `lab-base`, and boots again with `restrict=on`: no outbound path and no route to the host, enforced by QEMU; the ssh forward still works. A scenario without setup runs phase 2 only. This relies on QEMU leaving `hostfwd` rules alone under `restrict=on` (recalled, not checked here): LB1-4 reads the QEMU manual first; if it is wrong, phase 2 instead removes the guest default route and the result records `network = "route-cut"`.
+**Network, honestly.** Phase 1 (setup), only when the target has packages: QEMU runs without `restrict`, so the guest reaches the internet, and the only thing run is the fixed install script for the approved package names plus the package manager log read. User-mode networking cannot filter by host name; the limit is policy plus logging (only approved package names, only the family's repositories, the package manager log kept). Phase 2 (steps): the tool shuts the VM down, takes `lab-base`, and boots again with `restrict=on`: no outbound path and no route to the host, enforced by QEMU; the ssh forward still works. Setup commands run in phase 2, before the rows, never with network. A target without packages runs phase 2 only. This relies on QEMU leaving `hostfwd` rules alone under `restrict=on` (recalled, not checked here): LB1-4 reads the QEMU manual first; if it is wrong, phase 2 instead removes the guest default route and the result records `network = "route-cut"`.
 
 **Snapshots.** Offline, disk only: `snapshot` shuts the guest down (`systemctl poweroff` over ssh, SIGTERM after 60 s, SIGKILL 30 s later), runs `qemu-img snapshot -c <name> overlay.qcow2`, boots again; `revert` shuts down, runs `snapshot -a <name>`, boots. Reason: it restores exactly what the disk holds, needs no QMP code or vmstate compatibility, and costs one reboot. Names: `lab-base`, `pre-<row-index>`. State outside the disk is not restored (the ADR risk).
 
@@ -261,9 +268,9 @@ The tool and `tools/validate.py` call these functions and `lib.lab_coverage`, `l
 | - | - | - | - |
 | refusal, failed check, bad scenario | scenario | 1 | `FAIL  <card> row <n> <target>  class <class>  <reason>` |
 | unlisted or unapproved source | scenario | 4 | `STOP  <scenario>  needs approval: <item>` |
-| scenario over 30 minutes, step timeout, overlay cap | scenario | 3 | `FAIL ... class environment  time cap` |
+| scenario over 30 minutes, step timeout, step output past the read ceiling, overlay cap | scenario | 3 | `FAIL ... class environment  time cap`, `step timeout`, `output cap` or `overlay cap` |
 | qemu cannot start, `/dev/kvm` lost, spawn fails | whole run | 1 | `STOP host: <reason>` |
-| free disk under 20 GB, `--max-hours`, cache over cap | whole run | 3 | `STOP budget: <reason>` |
+| free disk under 20 GB (before each scenario and after every step), `--max-hours`, cache over cap | whole run | 3 | `STOP budget: <reason>` |
 | write to a protected path | whole run | 1 | `STOP protected: <path>` |
 
 Exit of `run`: the first of: 2; a whole-run stop (1 or 3); 4; scenario failures (1); else 0. Classes: **scenario bug** (bad scenario, placeholder without value, failed setup, a failed check with no sign of a card error); **card disagreement** (a contradicted claim, exit 127 or a rejected-option message, `changes_state` against a read-only card); **environment** (boot, ssh, qemu, caps); **refused** (classifier). The class is a heuristic: a human reads the log before a card changes.
@@ -280,14 +287,16 @@ ASSESS rows_with_check=12 rows_without_check=3 tag_drops=0 elapsed_s=2410
 --- lab: ran 15, pass 12, fail 3 (scenario bug 2, card disagreement 1, environment 0, refused 0), needs approval 1, tags written 4
 ```
 
+With `run --apply` the loop calls the `apply` code itself after the end-of-run cleanup and before the report, only for the cards that got a result file in this session, so the `TAGS` lines and `tags written <n>` show what it wrote; without the flag nothing is written to a card and the report says `tags written 0`. It never refreshes, so `tag_drops` stays 0. After a host or protected stop it writes nothing; after a budget stop it applies the results already written; each of these, and an error inside apply, is a `NOTE  apply: <reason>` line after the `TAGS` lines and never changes the exit code.
+
 Self-assessment inputs are the `ASSESS` counts: rows with a positive check versus without, tag drops (rows `--refresh` lowered), elapsed time.
 
 ## 10. Safety
 
-- Command text, card text, scenario text and guest output are **data**: never acted on, shown only through `lib.printable`; at most 64 KiB is read per step, the rest is cut and marked `truncated`.
+- Command text, card text, scenario text and guest output are **data**: never acted on, shown only through `lib.printable`; at most 64 KiB of each stream is kept per step; the rest is read and dropped up to a ceiling, and the step is marked `truncated` (see 7(f), *Reading a command's output*).
 - No secrets: the tool holds no credential, the key is throwaway, excerpts are masked, the registration console has no log.
 - Temp files live in the vm dir, `dev/cache/lab/` or `/tmp/opencode/` and are removed at the end of the run. No bytecode (tests run with `-B`).
-- Crash safety: every QEMU runs with `-pidfile` in its own session beside an `owner.pid`; the tool kills its children on exit, SIGINT and SIGTERM. After SIGKILL or power loss, `destroy --stale` (also run first by `up` and `run`) finds vm dirs whose owner is dead, checks that the pid's command line contains the vm dir (an unrelated process is never killed), kills it and removes the dir. `--dry-run` never starts a process.
+- Crash safety: every QEMU runs with `-pidfile` in its own session beside an `owner.pid`. **Ownership before visibility:** a vm or ct dir is made as `vms/.new-<pid>-<name>`, a name `destroy --stale` never lists, gets its `owner.pid` (exclusive create, no link followed) inside, and is renamed to its final name last (the name must not exist), so a second tool process can never see a dir without its owner; a `.new-` dir left by a process that died is removed by `destroy --stale` once the pid in its name is dead. **Signals:** `run` and `up` (no other verb) install handlers for SIGTERM, SIGHUP and SIGINT. A handler only records the first signal; the main flow raises `Interrupted` once at its next safe point (between rows and scenarios, in the wait loops, and at least once a second in the read loop of every child process, which kills that child's process group), and the existing cleanups run as for any failure: the guest is stopped (`stop_vm`, no revert boot), the container killed and removed, the console copied, the vm dir destroyed, `registered.lock` of this process released. Then the session file is written with what finished and the report is printed and written with `STOP interrupted: signal <NAME>` first in the failed section; exit 1 (`up`: a line on stderr, exit 1; `run --apply` applies nothing). A later signal only counts: it starts no second cleanup and cuts none short. The old handlers come back at exit. **Stale cleanup:** after SIGKILL or power loss, `destroy --stale` (also run first by `up` and `run`) finds vm dirs whose owner is dead, kills the QEMU only when the `pid` file holds its pid, argv[0] of its command line is `qemu-system-x86_64` (alone or after a directory) and an argument holds the vm dir path followed by `/` (at the start of the argument or after `=`, `:` or `,`; any other process, a shell or `sleep` that merely mentions the dir, is never signalled), and removes the dir. `--dry-run` never starts a process.
 
 ## 11. Test plan and task split
 
@@ -332,3 +341,4 @@ Self-assessment inputs are the `ASSESS` counts: rows with a positive check versu
 4. **CONFIRM is per section**, not per row, so the cross-check is conservative: such a card has no container rows.
 5. **"Snapshot" of the registered state** is a read-only file copy, because the base must never be written.
 6. **`validate.py` today** requires `lab_record` to be a string; LB2-1 changes it to the list form.
+7. **Setup commands run offline** (human decision 2026-12-07): phase 1 is only for packages, so `setup` cannot bypass the source list.
