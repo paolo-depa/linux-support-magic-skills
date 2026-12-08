@@ -21,7 +21,7 @@ Design for `tools/lab`, the lab tool of ADR 0014 (`adr/0014-lab-runs-and-lab-tag
 
 The backstop is evaluated on the rendered command, the card text with each `<NAME>` filled from the row's `placeholders`, which is the text the tool executes (section 5, Execution). A raw `<NAME>` token would always hit the `>` entry, and a placeholder value that renders a backstop word is refused like any other.
 
-Containers: `podman run --rm --network=none --read-only --cap-drop=all` with pids and memory limits. The code has exactly two executors, `podman run` and an ssh call into a lab VM; a test checks every recorded argv (section 11).
+Containers: `podman run --rm --network=none --read-only --cap-drop=all` with a pids limit but no memory limit, because not every host's rootless cgroup v2 exposes the memory controller and a memory limit would fail container init there (LB3-2y). The code has exactly two executors, `podman run` and an ssh call into a lab VM; a test checks every recorded argv (section 11).
 
 ## 2. Verbs
 

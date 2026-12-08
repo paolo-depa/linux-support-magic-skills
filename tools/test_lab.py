@@ -6524,7 +6524,7 @@ class ContainerCase(LabFilesCase):
 
     def golden_step(self, image=None):
         return ["podman", "run", "--rm", "--network=none", "--read-only", "--cap-drop=all",
-                "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=512m",
+                "--security-opt=no-new-privileges", "--pids-limit=256",
                 "--tmpfs", "/tmp:rw,size=64m", "--name", f"lab-ct-{CT_TOKEN}",
                 "-v", f"{self.script_path()}:/lab-step.sh:ro,Z",
                 image or self.IMAGE, "bash", "/lab-step.sh"]
@@ -7526,7 +7526,7 @@ class RunScenarioTest(ProtCase):
         argvs = self.ct.argvs()
         script = self.paths.vms / f"ct-{CT_TOKEN}" / "step.sh"
         golden = ["podman", "run", "--rm", "--network=none", "--read-only", "--cap-drop=all",
-                  "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=512m",
+                  "--security-opt=no-new-privileges", "--pids-limit=256",
                   "--tmpfs", "/tmp:rw,size=64m", "--name", f"lab-ct-{CT_TOKEN}",
                   "-v", f"{script}:/lab-step.sh:ro,Z", OCI_REF, "bash", "/lab-step.sh"]
         self.assertEqual(argvs[1], golden)              # the probe container

@@ -4220,8 +4220,10 @@ IMAGE_REF_RE = re.compile("^" + OCI_RE.pattern[len("^oci://"):])  # a ref as fet
 PREP_REF_RE = re.compile(r"^localhost/lab-prep-[0-9a-f]{8}:1\Z")  # only these are removed
 CT_SCRIPT_NAME = "step.sh"
 CT_SCRIPT_MOUNT = "/lab-step.sh"
+# No --memory: not every host's rootless cgroup v2 exposes the memory controller,
+# so a memory limit would fail container init there (LB3-2y).
 CT_ISOLATION = ("--rm", "--network=none", "--read-only", "--cap-drop=all",
-                "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=512m",
+                "--security-opt=no-new-privileges", "--pids-limit=256",
                 "--tmpfs", "/tmp:rw,size=64m")
 PODMAN_KINDS = ("step", "prep", "commit", "rm", "rmi", "kill", "exists", "pull", "inspect")
 PODMAN_FAILED_CODE = 125                 # podman run: the error is podman's own
