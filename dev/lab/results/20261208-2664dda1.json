@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261208-2664dda1",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-manager-lock-holder-before-any-delete",
+ "row": {
+  "family": "all",
+  "command": "ls -l <LOCKFILE>",
+  "fingerprint": "6caf45f2cc1808ec9f58738a19842a10028482b5f923ff85c62c63844179ca35"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-manager-lock-holder-before-any-delete.toml",
+  "sha256": "a1dcb032160136ef200272cf8f4c19186a87de7f05d54d13f4732cd32edf7743"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "container",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-container",
+  "image_digest": null,
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": null,
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": null,
+  "tool": "lab/1"
+ },
+ "firmware": null,
+ "started": "2026-12-08T14:10:33Z",
+ "finished": "2026-12-08T14:10:33Z",
+ "duration_s": 0,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 57,
+   "stdout_sha256": "99e44d1e9149417a59fffe03f437da388a19ccdddfd395634c18fa3d7ecb6ec4",
+   "excerpt": "-rw-r----- 1 root root 0 Dec  8 14:10 /var/lib/dpkg/lock ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^-[rwxsStT-]{9}",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

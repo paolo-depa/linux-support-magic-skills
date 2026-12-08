@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261208-8e078543",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-manager-lock-holder-before-any-delete",
+ "row": {
+  "family": "all",
+  "command": "ls -l <LOCKFILE>",
+  "fingerprint": "6caf45f2cc1808ec9f58738a19842a10028482b5f923ff85c62c63844179ca35"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-manager-lock-holder-before-any-delete.toml",
+  "sha256": "a1dcb032160136ef200272cf8f4c19186a87de7f05d54d13f4732cd32edf7743"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "container",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-container",
+  "image_digest": null,
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": null,
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": null,
+  "tool": "lab/1"
+ },
+ "firmware": null,
+ "started": "2026-12-08T14:10:43Z",
+ "finished": "2026-12-08T14:10:43Z",
+ "duration_s": 0,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 61,
+   "stdout_sha256": "a5c926c440b82c5734c34fc128483df28a53fc9ae744fb71b5f045bfda9d6967",
+   "excerpt": "-rw-r--r-- 1 root root 0 Nov 16 17:57 /var/lib/rpm/.rpm.lock ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^-[rwxsStT-]{9}",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

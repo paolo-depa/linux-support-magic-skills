@@ -1,0 +1,65 @@
+schema = 1
+card = "core-dump-gates-rlimit-and-core-pattern"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+
+[[row]]
+family = "all"
+command = "cat /proc/sys/kernel/core_pattern"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+[[row.check]]
+# Details: "`<PATTERN>` is the content of `/proc/sys/kernel/core_pattern`; core(5) names `core` as the kernel default, a host may differ."
+# The card claims only that a pattern is present; any non-empty line is accepted.
+form = "regex"
+pattern = '^.+$'
+
+[[row]]
+family = "all"
+command = "cat /proc/sys/kernel/core_uses_pid"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+[[row.check]]
+# Details: "Name limit 128 bytes; trailing `%` or unknown `%x` dropped; `core_uses_pid` nonzero and no `%p` -> `.PID` appended."
+form = "field"
+pattern = '^(?P<v>[0-9]+)$'
+int_min = 0
+
+[[row]]
+family = "all"
+command = "cat /proc/sys/kernel/core_pipe_limit"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+[[row.check]]
+# Details: "`core_pipe_limit`: parallel piped crashes; 0 = unlimited, no wait; above a nonzero limit cores are skipped and logged."
+form = "field"
+pattern = '^(?P<v>[0-9]+)$'
+int_min = 0
+
+[[row]]
+family = "all"
+command = "bash -c 'ulimit -c'"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+[[row.check]]
+# Details: "RLIMIT_CORE: `ulimit -c` in bash (1024-byte blocks, 512 in POSIX mode), `LimitCORE=` in systemd.exec(5) (bytes); not enforced for a pipe."
+form = "regex"
+pattern = '^(?:[0-9]+|unlimited)$'

@@ -1,0 +1,80 @@
+schema = 1
+card = "package-manager-lock-holder-before-any-delete"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-container"
+packages = ["psmisc"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-container"
+packages = ["psmisc"]
+
+# Card row 1 on deb13. On a free lock fuser prints nothing and exits 1
+# (man fuser); the exit_code check declares that expectation. exit_code is
+# not a positive check, so the row stays tag-ineligible ("no output check").
+[[row]]
+family = "all"
+command = "fuser -v <LOCKFILE>"
+targets = ["deb13"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+placeholders = { LOCKFILE = "/var/lib/dpkg/lock" }
+
+[[row.check]]
+form = "exit_code"
+equals = 1
+
+# Card row 1 on alma9. On a free lock fuser prints nothing and exits 1
+# (man fuser); same expectation as the deb13 row.
+[[row]]
+family = "all"
+command = "fuser -v <LOCKFILE>"
+targets = ["alma9"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+placeholders = { LOCKFILE = "/var/lib/rpm/.rpm.lock" }
+
+[[row.check]]
+form = "exit_code"
+equals = 1
+
+# Card row 2 on deb13. Grounding (card Details): "A file that exists is not
+# a held lock: on one host `/run/zypp.pid` was present, 0 bytes, ...".
+# The claim is only that the lock file exists, so the check asks for a
+# regular-file line; the exact mode is not asserted.
+[[row]]
+family = "all"
+command = "ls -l <LOCKFILE>"
+targets = ["deb13"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+placeholders = { LOCKFILE = "/var/lib/dpkg/lock" }
+
+[[row.check]]
+form = "regex"
+pattern = '^-[rwxsStT-]{9}'
+
+# Card row 2 on alma9. Grounding (card Details): "A file that exists is not
+# a held lock: on one host `/run/zypp.pid` was present, 0 bytes, ...".
+# Same regular-file-line check; the exact mode is not asserted.
+[[row]]
+family = "all"
+command = "ls -l <LOCKFILE>"
+targets = ["alma9"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+placeholders = { LOCKFILE = "/var/lib/rpm/.rpm.lock" }
+
+[[row.check]]
+form = "regex"
+pattern = '^-[rwxsStT-]{9}'
