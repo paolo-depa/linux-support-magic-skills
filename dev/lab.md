@@ -33,6 +33,7 @@ Containers: `podman run --rm --network=none --read-only --cap-drop=all` with a p
 | `fetch` | `NAME...` or `--all-approved` | `downloads/`, `downloads.log`, `requests.txt` | with guest package installs and `podman pull`, the only network use; 4 unlisted or unapproved; 3 over size cap; 1 digest mismatch (file deleted) |
 | `base` | `NAME --image SRC [--size 10G]`, `--register`, `--protect` | `bases/`, `protected.txt` | download to qcow2 base; 1 on a protected target |
 | `up` | `SCENARIO [--target T] [--keep]` | `vms/<vm>/` | boots an overlay, waits for ssh, prints vm id and port |
+| `down` | `VM` | nothing | stops the guest of a running VM (the section 8 ordered shutdown); the vm dir stays; exit 0 also when the VM is not running |
 | `run` | `SCENARIO...` or `--all [--max-hours N] [--apply]` | results, session, logs; with `--apply` also what `apply` writes | the unattended loop (section 9); 3 budget; 4 approval stop; `--apply` writes `lab` tags for rows whose results were written in this run, never refreshes or lowers, and is skipped after a host or protected stop |
 | `snapshot`, `revert` | `VM NAME` | the overlay | offline, section 8 |
 | `collect` | `VM` | `logs/<run>/` | pulls the target's `collect` files (at most 1 MiB each) |
@@ -262,7 +263,7 @@ The tool and `tools/validate.py` call these functions and `lib.lab_coverage`, `l
 
 **Snapshots.** Offline, disk only: `snapshot` shuts the guest down (`systemctl poweroff` over ssh, SIGTERM after 60 s, SIGKILL 30 s later), runs `qemu-img snapshot -c <name> overlay.qcow2`, boots again; `revert` shuts down, runs `snapshot -a <name>`, boots. Reason: it restores exactly what the disk holds, needs no QMP code or vmstate compatibility, and costs one reboot. Names: `lab-base`, `pre-<row-index>`. State outside the disk is not restored (the ADR risk).
 
-**Shutdown and cleanup.** After a scenario (also a failed one) the VM is stopped as above, `destroy` removes the vm dir, and `console.log` moves to `logs/<run>/`. **Registered SLES.** `base NAME --register` boots the staging file with the guest console on the human's terminal: no ssh, no log, refused without a terminal, no credential passed. The human registers inside and powers off; `base NAME --protect` hashes, sets `0444`, writes the registry and the pristine copy. The tool never reads or stores a registration code. The staging file is the only base path the tool writes, only in `--register`, only before it is in `protected.txt`.
+**Shutdown and cleanup.** After a scenario (also a failed one) the VM is stopped as above, `destroy` removes the vm dir, and `console.log` moves to `logs/<run>/`. `up --keep` writes a `keep` file so no cleanup removes the dir: `down VM` stops the guest (the ordered shutdown above) and `destroy VM` then removes the dir. **Registered SLES.** `base NAME --register` boots the staging file with the guest console on the human's terminal: no ssh, no log, refused without a terminal, no credential passed. The human registers inside and powers off; `base NAME --protect` hashes, sets `0444`, writes the registry and the pristine copy. The tool never reads or stores a registration code. The staging file is the only base path the tool writes, only in `--register`, only before it is in `protected.txt`.
 
 ## 9. Stop rules and the morning report
 

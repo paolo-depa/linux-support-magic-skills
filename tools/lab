@@ -6105,6 +6105,21 @@ def lab_qemu_pid(vdir):
     return pid
 
 
+def down(vm, root=None):
+    """Stop the guest of one VM with the section 8 ordered shutdown (stop_vm on
+    handle_of the vm dir). The vm dir is NOT removed (`destroy` removes it):
+    this is the teardown of a VM kept with `up --keep`. Returns `not-running`
+    when lab_qemu_pid finds no QEMU (no `pid` file, a dead pid, or a pid of
+    another program; nothing is signalled or touched), else `clean`,
+    `sigterm` or `sigkill`."""
+    vp = vm_paths(root, vm)
+    if not os.path.isdir(vp.dir):
+        raise LabError(1, f"no such vm: {vm}")
+    if lab_qemu_pid(vp.dir) is None:
+        return "not-running"
+    return stop_vm(handle_of(vp.dir))
+
+
 STALE_TERM_S = 30               # destroy --stale: wait after SIGTERM before SIGKILL
 STALE_KILL_S = 10               # wait after SIGKILL before giving up
 StaleScan = namedtuple("StaleScan", "stale skipped")
@@ -6235,6 +6250,15 @@ def cmd_destroy(args):
     for path in destroy_vm(args.vm):
         print(lib.printable(f"removed  {display(path)}"))
     print(lib.printable(f"destroyed  {args.vm}"))
+    return 0
+
+
+def cmd_down(args):
+    how = down(args.vm)
+    if how == "not-running":
+        print(lib.printable(f"not running  {args.vm}"))
+    else:
+        print(lib.printable(f"stopped  {args.vm} ({how})"))
     return 0
 
 
@@ -7343,13 +7367,20 @@ def build_parser():
                    "the VM running (`run` manages its own VMs). It first runs "
                    "`destroy --stale`. Without --keep the VM counts as stale once `up` "
                    "exits (its owner pid is gone), so the next `up`, `run` or "
-                   "`destroy --stale` removes it: use --keep to keep a VM. Exit 4 when "
+                   "`destroy --stale` removes it: use --keep to keep a VM (a kept VM is "
+                   "stopped with `down VM` and then removed with `destroy VM`). Exit 4 when "
                    "the image or a package is not approved; 1 after SIGTERM, SIGHUP or "
                    "SIGINT (the guest is stopped first)", cmd_up)
     p.add_argument("scenario", metavar="SCENARIO")
     p.add_argument("--target", metavar="T", help="target name (default: the only one)")
     p.add_argument("--keep", action="store_true",
                    help="write a `keep` file in the vm dir so cleanup keeps it")
+    p = verb("down", "stop the guest of one VM (the section 8 ordered shutdown: ssh "
+                     "poweroff, then SIGTERM, then SIGKILL); the vm dir stays (`destroy` "
+                     "removes it). Use it to stop a VM kept with `up --keep`. Exit 0 also "
+                     "when the VM is not running; 1 when the vm is missing or the stop "
+                     "fails", cmd_down)
+    p.add_argument("vm", metavar="VM")
     p = verb("run", "the unattended run loop (section 9): runs `destroy --stale` first, "
                     "then each scenario in turn; before each one it checks free disk, the "
                     "cache cap (after cleanup), --max-hours and the protected registry. "

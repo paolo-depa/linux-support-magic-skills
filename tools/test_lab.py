@@ -5821,6 +5821,74 @@ class VmLifeTest(ProtCase):
         self.assertEqual(lab.stop_vm(handle), "clean")      # already off: no ssh
         self.assertEqual(self.kinds(), ["poweroff"])
 
+    # down (LB3-G1): the ordered stop of a VM kept by another process
+    def kept(self, vm="vm1"):
+        """A running VM booted by another tool process (`up --keep`)."""
+        handle = self.start(vm=vm)
+        (handle.vm_dir / "keep").write_text("")
+        lab._LIVE.clear()
+        self.events.clear()
+        self.run.calls.clear()
+        return handle
+
+    def test_down_missing_vm_is_exit_1(self):
+        err = self.code(lab.down, "vm9", self.root)
+        self.assertEqual(err.code, 1)
+        self.assertIn("no such vm", err.message)
+        self.assertEqual((self.signals, self.run.calls), ([], []))
+
+    def test_down_running_kept_vm_is_a_clean_ordered_stop(self):
+        handle = self.kept()
+        before = set(os.listdir(handle.vm_dir))
+        self.assertEqual(lab.down("vm1", self.root), "clean")
+        self.assertEqual(self.kinds(), ["poweroff"])
+        self.assertEqual(self.run.argvs()[-1],
+                         lab.ssh_argv(handle.vm_dir, handle.port, [lab.REMOTE_POWEROFF]))
+        self.assertEqual(self.signals, [])
+        self.assertTrue(handle.vm_dir.is_dir())
+        self.assertEqual(set(os.listdir(handle.vm_dir)), before - {"pid"})
+        self.assertIn("keep", before)
+
+    def test_down_guest_ignoring_poweroff_gets_sigterm(self):
+        handle = self.kept()
+        pid = handle.process.pid
+        self.run.poweroff = "ignore"
+        self.on_signal[signal.SIGTERM] = True
+        self.assertEqual(lab.down("vm1", self.root), "sigterm")
+        self.assertEqual([(p, s) for p, s, _w in self.signals], [(pid, signal.SIGTERM)])
+        self.assertFalse((handle.vm_dir / "pid").exists())
+        self.assertTrue((handle.vm_dir / "meta.json").exists())
+
+    def test_down_not_running_touches_nothing(self):
+        handle = self.kept()
+        handle.process.code = 0                         # dead pid
+        listing = sorted(os.listdir(handle.vm_dir))
+        self.assertEqual(lab.down("vm1", self.root), "not-running")
+        self.assertEqual(sorted(os.listdir(handle.vm_dir)), listing)
+        (handle.vm_dir / "pid").unlink()                # no pid file
+        listing = sorted(os.listdir(handle.vm_dir))
+        self.assertEqual(lab.down("vm1", self.root), "not-running")
+        self.assertEqual(sorted(os.listdir(handle.vm_dir)), listing)
+        self.assertEqual((self.signals, self.run.calls), ([], []))
+
+    def test_down_foreign_pid_is_not_running_and_never_signalled(self):
+        handle = self.kept()
+        self.foreign.add(handle.process.pid)
+        self.assertEqual(lab.down("vm1", self.root), "not-running")
+        self.assertTrue((handle.vm_dir / "pid").exists())
+        self.assertEqual((self.signals, self.run.calls), ([], []))
+
+    def test_cmd_down_exit_codes_and_lines(self):
+        self.kept()
+        args = types.SimpleNamespace(vm="vm1")
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(lab.cmd_down(args), 0)
+            self.assertEqual(lab.cmd_down(args), 0)
+        self.assertEqual(out.getvalue().splitlines(),
+                         ["stopped  vm1 (clean)", "not running  vm1"])
+        with mock.patch("sys.stderr", new_callable=io.StringIO):
+            self.assertEqual(lab.main(["down", "vm9"]), 1)
+
     def test_every_ssh_call_has_no_agent_in_its_environment(self):
         self.scenario_file('collect = ["/var/log/messages"]')
         with mock.patch.dict(os.environ, {"SSH_AUTH_SOCK": "/tmp/agent.1",
