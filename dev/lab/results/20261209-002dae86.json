@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261209-002dae86",
+ "mode": "lab",
+ "goal": "command",
+ "card": "livepatch-state-sysfs-directory-modules-and-taint",
+ "row": {
+  "family": "all",
+  "command": "cat /proc/sys/kernel/tainted",
+  "fingerprint": "d0c6b27d1da99f29f89dbaa96bc23842d3e40379dd07dcc0f6004025992a94e8"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/livepatch-state-sysfs-directory-modules-and-taint.toml",
+  "sha256": "71731250bc76fb130e323e9c2d780c47574dedd32a18f7be6a656f52be92ffee"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-09T07:27:20Z",
+ "finished": "2026-12-09T07:27:20Z",
+ "duration_s": 0,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 2,
+   "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+   "excerpt": "0 ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "field",
+   "spec": "^(?P<v>[0-9]+)$ int_min 0",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

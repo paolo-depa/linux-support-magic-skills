@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261209-cd3a44cc",
+ "mode": "lab",
+ "goal": "command",
+ "card": "valgrind-memcheck-report-decode",
+ "row": {
+  "family": "all",
+  "command": "valgrind -q --leak-check=full --track-origins=yes --error-exitcode=9 ./<BIN>",
+  "fingerprint": "8fab391ec9d6f177af65eb4aa5ab3e836a27bd5c2df7487f5a60e1f83ff2291c"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/valgrind-memcheck-report-decode.toml",
+  "sha256": "463e93f6ef071d3f1ae5339fa04ba26615afb677ac1c3cd5f9101d9c255e2644"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-09T07:45:07Z",
+ "finished": "2026-12-09T07:45:09Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 23,
+   "stdout_bytes": 33481,
+   "stdout_sha256": "e40a7a6637d50645ea586e43f369df01cad8db4e8d6a010d7b4f47a45bfaa4da",
+   "excerpt": "AlmaLinux 9 - AppStream                         8.1 MB/s |  16 MB     00:01     AlmaLinux 9 - BaseOS                            7.7 MB/s |  11 MB     00:01     AlmaLinux 9 - Extras                             54 kB/s |  33 kB     00:00     Dependencies resolved. ================================================================================  Package                  Arch     Version                    Repository   Size ================================================================================ Install",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 6372,
+   "stdout_sha256": "5260644f7c0ab091e05d3f7815541d7d58c754c73ba329e4d027150a52ee9fc5",
+   "excerpt": "2026-12-09T07:44:35+0000 DDEBUG /var/cache/dnf/appstream-0a8174e0a3d29b90/packages/perl-Unicode-Normalize-1.27-461.el9.x86_64.rpm removed 2026-12-09T07:44:35+0000 DDEBUG /var/cache/dnf/appstream-0a8174e0a3d29b90/packages/valgrind-docs-3.27.1-2.el9_9.x86_64.rpm removed 2026-12-09T07:44:35+0000 DDEBUG /var/cache/dnf/appstream-0a8174e0a3d29b90/packages/perl-Term-Cap-1.17-460.el9.noarch.rpm removed 2026-12-09T07:44:35+0000 DDEBUG /var/cache/dnf/baseos-09b2e93483836b7c/packages/pkgconf-m4-1.7.3-10.el9.noarch.rpm",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 9,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 9",
+   "passed": true,
+   "detail": "exit code 9"
+  },
+  {
+   "form": "regex",
+   "spec": "definitely lost",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

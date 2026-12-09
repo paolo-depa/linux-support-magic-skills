@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "run_id": "20261209-2d2bf06b",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-last-syscalls-before-a-crash",
+ "row": {
+  "family": "all",
+  "command": "strace -c -o <SUMMARY_FILE> <PROG> <ARGS>",
+  "fingerprint": "e68296c082fd7439d63e146db2c27ec78657ed769d002fa690e50f73c8f583bf"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-last-syscalls-before-a-crash.toml",
+  "sha256": "790f40a147f43223297c39b59ff845ebddbba4d5426e826d355cc65304af1d98"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-09T07:40:16Z",
+ "finished": "2026-12-09T07:40:43Z",
+ "duration_s": 27,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": true,
+  "reverted": true
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 10,
+   "stdout_bytes": 1588,
+   "stdout_sha256": "d0f191e7ce063862a0268ffcc39ed2cd6c263c065dd31d4fa083537fa2a7494b",
+   "excerpt": "AlmaLinux 9 - AppStream                         8.8 MB/s |  16 MB     00:01     AlmaLinux 9 - BaseOS                            6.3 MB/s |  11 MB     00:01     AlmaLinux 9 - Extras                             55 kB/s |  33 kB     00:00     Dependencies resolved. ================================================================================  Package          Architecture     Version               Repository        Size ================================================================================ Install",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 3299,
+   "stdout_sha256": "dbe19b2c2aa1fe6af73253be5e63538e842f553b7978ca0682b573d796a9f915",
+   "excerpt": "2026-12-09T07:39:33+0000 DEBUG User-Agent: constructed: 'libdnf (AlmaLinux 9.9; generic; Linux.x86_64)' 2026-12-09T07:39:33+0000 DEBUG repo: downloading from remote: appstream 2026-12-09T07:39:33+0000 DEBUG countme: event triggered for appstream: bucket 1 2026-12-09T07:39:37+0000 DEBUG appstream: using metadata from Tue 08 Dec 2026 11:24:04 AM UTC. 2026-12-09T07:39:37+0000 DEBUG repo: downloading from remote: baseos 2026-12-09T07:39:37+0000 DEBUG countme: event triggered for baseos: bucket 1 2026-12-09T07:3",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}
