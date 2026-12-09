@@ -15,7 +15,7 @@ name = "alma9"
 family = "rhel"
 release = "rhel9"
 image = "alma9-genericcloud"
-packages = ["gcc"]
+packages = ["gcc", "libasan"]
 
 # Card row 1: build the reproducer. gcc is silent on success, so the only
 # check is exit_code (not positive); the row stays tag-ineligible on purpose

@@ -22,7 +22,9 @@ release = "rhel9"
 image = "alma9-genericcloud"
 
 # Card row 3 (rhel). Details: "`dnf check` looks for problems in the package
-# database ... (cache: dnf and dpkg help)". A clean database prints that line.
+# database ... (cache: dnf and dpkg help)". A clean dnf database prints nothing
+# on either stream (dnf 4.14.0 on the alma9 guest), so only the exit code is
+# checked: tag-ineligible on purpose.
 [[row]]
 family = "rhel"
 command = "dnf check"
@@ -32,8 +34,8 @@ changes_state = false
 kernel_dependent = false
 
 [[row.check]]
-form = "regex"
-pattern = '^No problems found'
+form = "exit_code"
+equals = 0
 
 # Card row 4 (debian). Details: "... and `dpkg --audit` for broken packages
 # (cache: dnf and dpkg help)". A clean dpkg database prints nothing, so only

@@ -26,9 +26,12 @@ packages = ["gcc"]
 
 # Card row 1. pre routes a real SIGSEGV core through the systemd-coredump pipe
 # on both images. deb13's stock core_pattern is the plain file `core`, so the
-# sysctl is needed there; on alma9 the pattern is already a systemd-coredump
-# pipe, so the same line is harmless. The trailing `; true` is there because
-# the crasher exits non-zero by design and a pre entry must exit 0.
+# sysctl is needed there; on alma9 the stock pipe has nine arguments and a
+# one-argument pipe is refused by systemd-coredump ("Not enough arguments
+# passed by the kernel (1, expected between 6 and 9)", captured on systemd 252
+# and 257), so the pre sets the full list on both images. The trailing `; true`
+# is there because the crasher exits non-zero by design and a pre entry must
+# exit 0.
 # Grounding (card Details): "`list` header on systemd 262: TIME PID UID GID SIG
 # COREFILE EXE SIZE."
 [[row]]
@@ -40,7 +43,7 @@ changes_state = false
 kernel_dependent = false
 pre = [
 "printf 'int main(void){volatile int*p=(int*)0;return*p;}\\n' > /tmp/crash.c",
-"sysctl -w 'kernel.core_pattern=|/usr/lib/systemd/systemd-coredump %P' ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/crash /tmp/crash.c; /tmp/crash; true'",
+"sysctl -w 'kernel.core_pattern=|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h %d %F' ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/crash /tmp/crash.c; /tmp/crash; true'",
 ]
 [[row.check]]
 form = "regex"

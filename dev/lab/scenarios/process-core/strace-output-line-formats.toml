@@ -4,11 +4,13 @@ card = "strace-output-line-formats"
 # The greps are read-only, but the fixture runs strace in the guest and the
 # trace is a kernel-adjacent artifact, so every row runs in a VM.
 #
-# Every row re-creates the same fixture in its pre: a real strace trace that
-# holds all three line shapes. `cat` of a missing file yields an
-# `= -1 ENOENT` line; the SIGTERM from `timeout` yields a `--- SIGTERM ... ---`
-# line and a `+++ killed by SIGTERM +++` line. The traced tree is killed, so
-# the pre ends with `; true`.
+# Each row re-creates its fixture in its pre. Rows 1 and 2 use a trace without
+# a pid and time prefix (no `-f`, no `-tt`, no `-y`) because their card
+# commands anchor at the line start (`^--- `, `^+++ `); row 3 keeps the
+# `-f -o -tt -y` trace. `cat` of a missing file yields an `= -1 ENOENT` line;
+# in rows 1 and 2 the traced shell ends itself with SIGTERM (`kill -TERM $$`),
+# which yields a `--- SIGTERM ... ---` line and a `+++ killed by SIGTERM +++`
+# line. The pre ends with `; true` because the shell exits on the signal.
 #
 # fixture = injected on every row: the matched content comes from the
 # scenario's own trace, so these rows are reported but skipped by apply until
@@ -39,7 +41,7 @@ kind = "vm"
 changes_state = false
 kernel_dependent = false
 placeholders = { TRACE = "/tmp/trace.out" }
-pre = ["strace -f -o /tmp/trace.out -tt -y timeout 2 sh -c 'cat /does-not-exist-xyz; sleep 60' ; true"]
+pre = ["strace -o /tmp/trace.out sh -c 'cat /does-not-exist-xyz; kill -TERM $$' ; true"]
 fixture = "injected"
 
 [[row.check]]
@@ -57,7 +59,7 @@ kind = "vm"
 changes_state = false
 kernel_dependent = false
 placeholders = { TRACE = "/tmp/trace.out" }
-pre = ["strace -f -o /tmp/trace.out -tt -y timeout 2 sh -c 'cat /does-not-exist-xyz; sleep 60' ; true"]
+pre = ["strace -o /tmp/trace.out sh -c 'cat /does-not-exist-xyz; kill -TERM $$' ; true"]
 fixture = "injected"
 
 [[row.check]]

@@ -49,9 +49,11 @@ kernel_dependent = true
 placeholders = { CORE_DIR = "/tmp" }
 [[row.check]]
 # Details: "if `<CORE_DIR>` is missing, not writable, full, out of inodes, read-only, or over quota -> the write fails."
-# The df line for /tmp ends with its mount point.
+# The df line ends with the mount point of the file system that holds
+# <CORE_DIR>; the guest images differ in whether /tmp is a mount (deb13: tmpfs
+# on /tmp; alma9: /tmp is on / , xfs).
 form = "regex"
-pattern = ' /tmp$'
+pattern = ' /\S*$'
 
 [[row]]
 family = "all"
@@ -63,6 +65,8 @@ kernel_dependent = true
 placeholders = { CORE_DIR = "/tmp" }
 [[row.check]]
 # Details: "if `<CORE_DIR>` is missing, not writable, full, out of inodes, read-only, or over quota -> the write fails."
-# The df -i line for /tmp ends with its mount point.
+# The df line ends with the mount point of the file system that holds
+# <CORE_DIR>; the guest images differ in whether /tmp is a mount (deb13: tmpfs
+# on /tmp; alma9: /tmp is on / , xfs).
 form = "regex"
-pattern = ' /tmp$'
+pattern = ' /\S*$'

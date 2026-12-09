@@ -1,8 +1,10 @@
 schema = 1
 card = "package-history-sources-rpm-zypp-dnf-and-dpkg"
 
-# Package queries with no kernel dependence: container rows. rpm, dnf, dpkg
-# and grep ship in the base images, so no packages are installed.
+# Package queries with no kernel dependence: row 1 is a container row and
+# rows 4 and 5 need package history and run on VM targets (alma9-vm,
+# deb13-vm). rpm, dnf, dpkg and grep ship in the base images; deb13-vm
+# installs one package (strace) in phase 1, which creates /var/log/dpkg.log.
 #
 # Skipped card rows (no SLES target in this scenario):
 # - sles `rpm -qa --last`
@@ -20,6 +22,19 @@ family = "rhel"
 release = "rhel9"
 image = "alma9-container"
 
+[[target]]
+name = "alma9-vm"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+
+[[target]]
+name = "deb13-vm"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["strace"]
+
 # Card row 1 (rhel). Details: "`rpm -qa --last` orders the package listing by
 # install time, latest first (man rpm)." glibc is always installed.
 [[row]]
@@ -35,29 +50,32 @@ form = "regex"
 pattern = '^glibc-'
 
 # Card row 4 (rhel). Details: "`dnf history` displays or uses the transaction
-# history (cache: almalinux_9 dnf help)." A slim image has no history; a
-# populated history is a legitimate alternative outcome the real run will show.
+# history (cache: almalinux_9 dnf help)." On the alma9 VM image the history is
+# empty and dnf prints only the table header (exit 0); a populated history
+# keeps the same header.
 [[row]]
 family = "rhel"
 command = "dnf history"
-targets = ["alma9"]
-kind = "container"
+targets = ["alma9-vm"]
+kind = "vm"
 changes_state = false
 kernel_dependent = false
 
 [[row.check]]
 form = "regex"
-pattern = '^No transaction history'
+stream = "stdout"
+pattern = '^ID +\| Command line +\| Date and time'
 
 # Card row 5 (debian). Details: "dpkg logs to `/var/log/dpkg.log` by default
 # ... Install actions read `date time install pkg installed-version
-# available-version`". If the slim image has no dpkg.log the row fails, and
-# that is the finding.
+# available-version`". The deb13 genericcloud image ships no /var/log/dpkg.log
+# (captured); the deb13-vm target installs one package in phase 1, which
+# creates the log with an install line.
 [[row]]
 family = "debian"
 command = 'grep " install " /var/log/dpkg.log'
-targets = ["deb13"]
-kind = "container"
+targets = ["deb13-vm"]
+kind = "vm"
 changes_state = false
 kernel_dependent = false
 
