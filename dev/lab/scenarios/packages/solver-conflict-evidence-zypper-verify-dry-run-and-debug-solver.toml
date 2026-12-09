@@ -1,0 +1,51 @@
+schema = 1
+card = "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver"
+
+# The card has risk intrusive and a CONFIRM WITH HUMAN line, so every row is
+# VM-only.
+#
+# Skipped card rows (no SLES target in this scenario):
+# - sles `zypper verify --dry-run`
+# - sles `zypper verify --dry-run --debug-solver`
+# - sles `zypper verify`
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+
+# Card row 3 (rhel). Details: "`dnf check` looks for problems in the package
+# database ... (cache: dnf and dpkg help)". A clean database prints that line.
+[[row]]
+family = "rhel"
+command = "dnf check"
+targets = ["alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+
+[[row.check]]
+form = "regex"
+pattern = '^No problems found'
+
+# Card row 4 (debian). Details: "... and `dpkg --audit` for broken packages
+# (cache: dnf and dpkg help)". A clean dpkg database prints nothing, so only
+# the exit code is checked: tag-ineligible on purpose.
+[[row]]
+family = "debian"
+command = "dpkg --audit"
+targets = ["deb13"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+
+[[row.check]]
+form = "exit_code"
+equals = 0

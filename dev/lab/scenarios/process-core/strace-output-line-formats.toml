@@ -1,0 +1,83 @@
+schema = 1
+card = "strace-output-line-formats"
+
+# The greps are read-only, but the fixture runs strace in the guest and the
+# trace is a kernel-adjacent artifact, so every row runs in a VM.
+#
+# Every row re-creates the same fixture in its pre: a real strace trace that
+# holds all three line shapes. `cat` of a missing file yields an
+# `= -1 ENOENT` line; the SIGTERM from `timeout` yields a `--- SIGTERM ... ---`
+# line and a `+++ killed by SIGTERM +++` line. The traced tree is killed, so
+# the pre ends with `; true`.
+#
+# fixture = injected on every row: the matched content comes from the
+# scenario's own trace, so these rows are reported but skipped by apply until
+# a human decides.
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["strace"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["strace"]
+
+# Card row 1. Details: "a signal line is `--- SIGSEGV {si_signo=SIGSEGV,
+# si_code=SEGV_MAPERR, si_addr=NULL} ---`, the siginfo the process received."
+# fixture = injected (see the top comment).
+[[row]]
+family = "all"
+command = 'grep -n "^--- " <TRACE>'
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+placeholders = { TRACE = "/tmp/trace.out" }
+pre = ["strace -f -o /tmp/trace.out -tt -y timeout 2 sh -c 'cat /does-not-exist-xyz; sleep 60' ; true"]
+fixture = "injected"
+
+[[row.check]]
+form = "regex"
+pattern = '--- SIGTERM'
+
+# Card row 2. Details: "the closing line is `+++ exited with <N> +++`, or
+# `+++ killed by <SIG> +++` with `(core dumped)` when the kernel flagged a
+# core dump". fixture = injected (see the top comment).
+[[row]]
+family = "all"
+command = 'grep -n "^+++ " <TRACE>'
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+placeholders = { TRACE = "/tmp/trace.out" }
+pre = ["strace -f -o /tmp/trace.out -tt -y timeout 2 sh -c 'cat /does-not-exist-xyz; sleep 60' ; true"]
+fixture = "injected"
+
+[[row.check]]
+form = "regex"
+pattern = 'killed by SIGTERM'
+
+# Card row 3. Details: "a failure appends the errno and its text, as in
+# `openat(...) = -1 ENOENT (No such file or directory)`".
+# fixture = injected (see the top comment).
+[[row]]
+family = "all"
+command = 'grep -n "= -1 " <TRACE>'
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+placeholders = { TRACE = "/tmp/trace.out" }
+pre = ["strace -f -o /tmp/trace.out -tt -y timeout 2 sh -c 'cat /does-not-exist-xyz; sleep 60' ; true"]
+fixture = "injected"
+
+[[row.check]]
+form = "regex"
+pattern = 'ENOENT'

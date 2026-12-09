@@ -1,0 +1,47 @@
+# Authoring finding (design gap: dynamic placeholders; logged for a later step):
+# only card row 1 (`coredumpctl list`) is authorable. Card rows 2-4
+# (`coredumpctl info <PID>`, `coredumpctl debug <PID>`,
+# `coredumpctl dump -o <FILE> <PID>`) take the <PID> of a stored core, but
+# placeholder values are static strings and the crasher's PID is dynamic, so
+# those rows cannot be authored with the current scenario format.
+#
+# VM-only: the card has risk intrusive and a CONFIRM WITH HUMAN line.
+
+schema = 1
+card = "coredumpctl-find-and-extract-a-core"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "systemd-coredump"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc"]
+
+# Card row 1. pre routes a real SIGSEGV core through the systemd-coredump pipe
+# on both images. deb13's stock core_pattern is the plain file `core`, so the
+# sysctl is needed there; on alma9 the pattern is already a systemd-coredump
+# pipe, so the same line is harmless. The trailing `; true` is there because
+# the crasher exits non-zero by design and a pre entry must exit 0.
+# Grounding (card Details): "`list` header on systemd 262: TIME PID UID GID SIG
+# COREFILE EXE SIZE."
+[[row]]
+family = "all"
+command = "coredumpctl list"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+pre = [
+"printf 'int main(void){volatile int*p=(int*)0;return*p;}\\n' > /tmp/crash.c",
+"sysctl -w 'kernel.core_pattern=|/usr/lib/systemd/systemd-coredump %P' ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/crash /tmp/crash.c; /tmp/crash; true'",
+]
+[[row.check]]
+form = "regex"
+pattern = '^TIME +PID +UID'

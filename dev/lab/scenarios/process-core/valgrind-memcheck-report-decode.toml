@@ -1,0 +1,48 @@
+schema = 1
+card = "valgrind-memcheck-report-decode"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "valgrind"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc", "valgrind"]
+
+[[row]]
+family = "all"
+command = "valgrind -q --leak-check=full --track-origins=yes --error-exitcode=9 ./<BIN>"
+targets = ["deb13", "alma9"]
+kind = "vm"
+# valgrind runs the reproducer; nothing persistent is written, so no snapshot.
+changes_state = false
+kernel_dependent = false
+# The rendered command is `./leak`, a local file in the guest's working directory (BIN is a bare name; the pre builds it at that same relative path).
+placeholders = { BIN = "leak" }
+pre = [
+'''cat > /tmp/leak.c <<'EOF'
+#include <stdlib.h>
+int main(void){char *p=malloc(64);return 0;}
+EOF
+''',
+"gcc -g -O0 -o leak /tmp/leak.c",
+]
+[[row.check]]
+# Details: "`--error-exitcode=<N>` sets the exit status when errors were found (9 in the test, also for a leak alone with `--leak-check=full`)."
+# The reproducer leaks 64 bytes (a definite leak), so memcheck must exit 9.
+form = "exit_code"
+equals = 9
+[[row.check]]
+# Details: "`40 bytes in 1 blocks are definitely lost in loss record 1 of 1` is a leak, printed with `--leak-check=full`"
+# The leak summary line holds "definitely lost". valgrind writes its report to its log
+# fd, which is stderr unless --log-fd is given (the card passes no such option), so the
+# check reads both streams instead of relying on the default stdout.
+form = "regex"
+pattern = 'definitely lost'
+stream = "both"

@@ -1,0 +1,109 @@
+# Skipped card rows: the five `sles` rows have no SLES target in this lab (no registered
+# SLES image). They are: `rpm --eval '%_dbpath %_db_backend'`, `cp -a <DBDIR> <COPY>`,
+# `rpmdb --verifydb --dbpath <COPY>`, `rpm --dbpath <COPY> -qa` and `rpmdb --rebuilddb`.
+#
+# Snapshot cost: target alma9 has two state-changing rows (cp -a, rebuilddb), so two
+# snapshot/revert cycles (two reboots) inside the 30-minute scenario cap; deb13 has none.
+# Each revert removes what the row created, so later rows re-create the copy in `pre`.
+schema = 1
+card = "rpm-database-check-on-a-copy-before-rebuild"
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+
+[[row]]
+family = "rhel"
+command = "rpm --eval '%_dbpath %_db_backend'"
+targets = ["alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+[[row.check]]
+# Details: "rpm(8) names the default path `/var/lib/rpm`; `rpm --eval '%_dbpath %_db_backend'` printed `/usr/lib/sysimage/rpm ndb` on one host"
+# The card reads path and backend from rpm's config; on rhel9 the path is the rpm(8) default.
+form = "regex"
+pattern = '^/var/lib/rpm'
+
+[[row]]
+family = "rhel"
+command = "cp -a <DBDIR> <COPY>"
+targets = ["alma9"]
+kind = "vm"
+# Copies the live database directory; the revert after the row removes the copy.
+changes_state = true
+kernel_dependent = false
+placeholders = { DBDIR = "/var/lib/rpm", COPY = "/tmp/rpmdb.copy" }
+[[row.check]]
+# cp prints nothing on success: only the exit code is checked, so the row is
+# tag-ineligible on purpose (reported "no output check").
+form = "exit_code"
+equals = 0
+
+[[row]]
+family = "rhel"
+command = "rpmdb --verifydb --dbpath <COPY>"
+targets = ["alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+placeholders = { COPY = "/tmp/rpmdb.copy" }
+# The previous row's revert removed the copy, so it is made again here.
+pre = ["cp -a /var/lib/rpm /tmp/rpmdb.copy"]
+[[row.check]]
+# Details: "if `--verifydb` exits 0 with no output -> it reported no integrity error on that directory."
+# A healthy database verifies silently: only the exit code is checked, tag-ineligible on purpose.
+form = "exit_code"
+equals = 0
+
+[[row]]
+family = "rhel"
+command = "rpm --dbpath <COPY> -qa"
+targets = ["alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+placeholders = { COPY = "/tmp/rpmdb.copy" }
+# Row 3 (verifydb) is not state-changing, so its copy persists; the rm makes this re-copy idempotent (no nested /tmp/rpmdb.copy/rpm).
+pre = ["rm -rf /tmp/rpmdb.copy && cp -a /var/lib/rpm /tmp/rpmdb.copy"]
+[[row.check]]
+# Details: "if the copy lists fewer packages than the live database -> copy again"
+# The row lists the packages of the copy; glibc is always installed on a rhel9 guest.
+form = "regex"
+pattern = '^glibc-'
+
+[[row]]
+family = "rhel"
+command = "rpmdb --rebuilddb"
+targets = ["alma9"]
+kind = "vm"
+# Rebuilds the indices of the LIVE database: the card's most disruptive row (hence
+# "check a copy first"). The snapshot revert after the row restores the live database.
+changes_state = true
+kernel_dependent = false
+[[row.check]]
+# Details: "`--rebuilddb` rebuilds the indices from the installed package headers (man rpmdb)."
+# A successful rebuild is silent: only the exit code is checked, tag-ineligible on purpose.
+form = "exit_code"
+equals = 0
+
+[[row]]
+family = "debian"
+command = "dpkg --audit"
+targets = ["deb13"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+[[row.check]]
+# Pitfalls: "`dpkg --audit` checks for broken packages"
+# A clean dpkg database prints nothing: only the exit code is checked, tag-ineligible on purpose.
+form = "exit_code"
+equals = 0

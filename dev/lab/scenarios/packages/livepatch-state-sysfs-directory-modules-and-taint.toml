@@ -1,0 +1,67 @@
+schema = 1
+card = "livepatch-state-sysfs-directory-modules-and-taint"
+
+# The rows read /sys and /proc, so every row runs in a VM. The two n/a rows
+# (rhel kpatch, debian canonical-livepatch) have no command and no scenario row.
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+
+# Card row 1. Details: "`/sys/kernel/livepatch` existed on one host (kernel
+# 7.3.5) and was empty; what its entries mean is not checked."
+# A stock kernel has no livepatch directory, so the expected real outcome is
+# an ls error (exit 2); the checks record that finding.
+[[row]]
+family = "all"
+command = "ls -la /sys/kernel/livepatch"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+
+[[row.check]]
+form = "exit_code"
+equals = 2
+
+[[row.check]]
+form = "regex"
+stream = "stderr"
+pattern = "^ls: cannot access '/sys/kernel/livepatch'"
+
+# Card row 2. Details: "`lsmod` shows the loaded modules with size and use
+# count (man lsmod)". The check matches the lsmod header line.
+[[row]]
+family = "all"
+command = "lsmod"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+
+[[row.check]]
+form = "regex"
+pattern = '^Module'
+
+# Card row 3. Details: "`cat /proc/sys/kernel/tainted` prints the numeric
+# mask; it printed 0 on that host." 0 means untainted.
+[[row]]
+family = "all"
+command = "cat /proc/sys/kernel/tainted"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+
+[[row.check]]
+form = "field"
+pattern = '^(?P<v>[0-9]+)$'
+int_min = 0

@@ -1,0 +1,75 @@
+schema = 1
+card = "strace-last-syscalls-before-a-crash"
+
+# The card has risk intrusive and a CONFIRM WITH HUMAN line, so every row
+# is VM-only. The two strace rows come first, the tail row last.
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["strace"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["strace"]
+
+# Card row 2. Details: "`-c` counts calls, time and errors per syscall
+# (aggregate totals under `-f`) and cannot be combined with `-ff`."
+# With `-o` the summary goes to <SUMMARY_FILE> and stdout stays empty, so
+# only the exit code is checked: tag-ineligible on purpose.
+[[row]]
+family = "all"
+command = "strace -c -o <SUMMARY_FILE> <PROG> <ARGS>"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = true
+kernel_dependent = false
+placeholders = { SUMMARY_FILE = "/tmp/summary.out", PROG = "/usr/bin/sleep", ARGS = "1" }
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 3. Details: "on capture `-ff` follows forks and writes one file
+# per process (`<PREFIX>.<PID>`), `-tt` adds time stamps, `-y` descriptor paths."
+# Output goes to the per-PID files and stdout stays empty, so only the exit
+# code is checked: tag-ineligible on purpose.
+[[row]]
+family = "all"
+command = "strace -ff -o <PREFIX> -tt -y <PROG> <ARGS>"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = true
+kernel_dependent = false
+placeholders = { PREFIX = "/tmp/trace", PROG = "/usr/bin/sleep", ARGS = "1" }
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 1. Summary: "Read a saved trace from its end: the closing line
+# gives the exit status or the signal, and the lines above it are the
+# program's last calls." Here the end of the trace is the `-c` syscall
+# summary of the traced program. Row 1's snapshot revert removed
+# /tmp/summary.out, so the pre re-creates it. The fixture is a real strace
+# run of the same program, so fixture stays natural.
+[[row]]
+family = "all"
+command = "tail -n 30 <TRACE>"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+placeholders = { TRACE = "/tmp/summary.out" }
+pre = ["strace -c -o /tmp/summary.out /usr/bin/sleep 1 ; true"]
+fixture = "natural"
+
+[[row.check]]
+# The header line of the `-c` summary table.
+form = "regex"
+pattern = '^percent'

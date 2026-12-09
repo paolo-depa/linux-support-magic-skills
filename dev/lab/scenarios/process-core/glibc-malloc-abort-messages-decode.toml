@@ -1,0 +1,44 @@
+schema = 1
+card = "glibc-malloc-abort-messages-decode"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-container"
+packages = ["binutils"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-container"
+packages = ["binutils"]
+
+# Card row 1 on deb13; the libc path differs per image, so one scenario row per target.
+# Grounding (card Commands): "It holds 24 such messages here; filter for `free():`,
+# `malloc():`, `munmap_chunk():` or `realloc():`. Listed does not mean printed."
+[[row]]
+family = "all"
+command = "strings -a <LIBC>"
+targets = ["deb13"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+placeholders = { LIBC = "/lib/x86_64-linux-gnu/libc.so.6" }
+[[row.check]]
+form = "regex"
+pattern = '^free\(\): '
+
+# Card row 1 on alma9; same grounding and check as the deb13 row.
+[[row]]
+family = "all"
+command = "strings -a <LIBC>"
+targets = ["alma9"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+placeholders = { LIBC = "/lib64/libc.so.6" }
+[[row.check]]
+form = "regex"
+pattern = '^free\(\): '

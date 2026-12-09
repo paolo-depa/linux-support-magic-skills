@@ -1,0 +1,66 @@
+schema = 1
+card = "package-history-sources-rpm-zypp-dnf-and-dpkg"
+
+# Package queries with no kernel dependence: container rows. rpm, dnf, dpkg
+# and grep ship in the base images, so no packages are installed.
+#
+# Skipped card rows (no SLES target in this scenario):
+# - sles `rpm -qa --last`
+# - sles `zypper-log`
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-container"
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-container"
+
+# Card row 1 (rhel). Details: "`rpm -qa --last` orders the package listing by
+# install time, latest first (man rpm)." glibc is always installed.
+[[row]]
+family = "rhel"
+command = "rpm -qa --last"
+targets = ["alma9"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+
+[[row.check]]
+form = "regex"
+pattern = '^glibc-'
+
+# Card row 4 (rhel). Details: "`dnf history` displays or uses the transaction
+# history (cache: almalinux_9 dnf help)." A slim image has no history; a
+# populated history is a legitimate alternative outcome the real run will show.
+[[row]]
+family = "rhel"
+command = "dnf history"
+targets = ["alma9"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+
+[[row.check]]
+form = "regex"
+pattern = '^No transaction history'
+
+# Card row 5 (debian). Details: "dpkg logs to `/var/log/dpkg.log` by default
+# ... Install actions read `date time install pkg installed-version
+# available-version`". If the slim image has no dpkg.log the row fails, and
+# that is the finding.
+[[row]]
+family = "debian"
+command = 'grep " install " /var/log/dpkg.log'
+targets = ["deb13"]
+kind = "container"
+changes_state = false
+kernel_dependent = false
+
+[[row.check]]
+form = "regex"
+pattern = ' install '

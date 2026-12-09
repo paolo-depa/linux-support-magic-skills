@@ -1,0 +1,68 @@
+schema = 1
+card = "core-file-not-written-checklist"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+
+[[row]]
+family = "all"
+command = "bash -c 'ulimit -c'"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+[[row.check]]
+# Details: "if `ulimit -c` or the service's `LimitCORE=` is 0, or RLIMIT_FSIZE is 0 -> no core."
+# RLIMIT_CORE is printed in 1024-byte blocks, or `unlimited`.
+form = "regex"
+pattern = '^(?:[0-9]+|unlimited)$'
+
+[[row]]
+family = "all"
+command = "cat /proc/sys/kernel/core_pattern"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+[[row.check]]
+# Details: "if `core_pattern` is empty and `core_uses_pid` is 0 -> no core."
+# The card claims only that a pattern is present; a host may differ, so any non-empty line is accepted.
+form = "regex"
+pattern = '^.+$'
+
+[[row]]
+family = "all"
+command = "df -h <CORE_DIR>"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { CORE_DIR = "/tmp" }
+[[row.check]]
+# Details: "if `<CORE_DIR>` is missing, not writable, full, out of inodes, read-only, or over quota -> the write fails."
+# The df line for /tmp ends with its mount point.
+form = "regex"
+pattern = ' /tmp$'
+
+[[row]]
+family = "all"
+command = "df -i <CORE_DIR>"
+targets = ["deb13", "alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { CORE_DIR = "/tmp" }
+[[row.check]]
+# Details: "if `<CORE_DIR>` is missing, not writable, full, out of inodes, read-only, or over quota -> the write fails."
+# The df -i line for /tmp ends with its mount point.
+form = "regex"
+pattern = ' /tmp$'
