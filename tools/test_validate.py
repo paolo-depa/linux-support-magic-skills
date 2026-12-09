@@ -33,6 +33,9 @@ class ValidatorTest(unittest.TestCase):
         for name in TOOL_FILES:
             shutil.copyfile(TOOLS / name, self.root / "tools" / name)
         shutil.copytree(ROOT / "deck" / "cards", self.root / "deck" / "cards")
+        results = ROOT / "dev" / "lab" / "results"
+        if results.is_dir():
+            shutil.copytree(results, self.root / "dev" / "lab" / "results")
 
     def tearDown(self):
         self.tmp.cleanup()
