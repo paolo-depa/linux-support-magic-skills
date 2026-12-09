@@ -12,6 +12,7 @@ symptoms: [rpmdb damaged, cannot open Packages database, rpmdb corrupted]
 verified: unverified
 risk: disruptive
 updated: 2026-12-02
+lab_record: [20261209-33acecf7, 20261209-f602b9aa]
 ---
 
 # Check an rpm database copy before a rebuild
@@ -31,13 +32,13 @@ CONFIRM WITH HUMAN: `rpmdb --rebuilddb` rebuilds the indices of the live databas
 
 | Family | Command | Verified |
 | - | - | - |
-| rhel | `rpm --eval '%_dbpath %_db_backend'` | unverified |
+| rhel | `rpm --eval '%_dbpath %_db_backend'` | lab |
 | sles | `rpm --eval '%_dbpath %_db_backend'` | unverified |
 | rhel | `cp -a <DBDIR> <COPY>` | unverified |
 | sles | `cp -a <DBDIR> <COPY>` | unverified |
 | rhel | `rpmdb --verifydb --dbpath <COPY>` | unverified |
 | sles | `rpmdb --verifydb --dbpath <COPY>` | unverified |
-| rhel | `rpm --dbpath <COPY> -qa` | unverified |
+| rhel | `rpm --dbpath <COPY> -qa` | lab |
 | sles | `rpm --dbpath <COPY> -qa` | unverified |
 | debian | `dpkg --audit` | man |
 | rhel | `rpmdb --rebuilddb` | unverified |

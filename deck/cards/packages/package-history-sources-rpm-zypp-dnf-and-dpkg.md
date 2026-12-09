@@ -12,6 +12,7 @@ symptoms: [package installed when, package history log, dnf history, dpkg.log]
 verified: unverified
 risk: read-only
 updated: 2026-12-02
+lab_record: [20261209-3523ffb7, 20261209-b521293d, 20261209-e7cc4e6b]
 ---
 
 # Package install history sources for rpm zypp dnf dpkg
@@ -31,11 +32,11 @@ Each package tool keeps its own install record. Read the log of the tool that ra
 ## Commands
 | Family | Command | Verified |
 | - | - | - |
-| rhel | `rpm -qa --last` | unverified |
+| rhel | `rpm -qa --last` | lab |
 | sles | `rpm -qa --last` | unverified |
 | sles | `zypper-log` | unverified |
-| rhel | `dnf history` | unverified |
-| debian | `grep " install " /var/log/dpkg.log` | unverified |
+| rhel | `dnf history` | lab |
+| debian | `grep " install " /var/log/dpkg.log` | lab |
 
 ## Pitfalls
 - A non-root listing of `/var/log/zypp` was denied on one host; run as root there. Access to the other paths is not checked.
