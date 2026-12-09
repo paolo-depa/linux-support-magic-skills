@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261209-bbaafd85",
+ "mode": "lab",
+ "goal": "command",
+ "card": "glibc-malloc-abort-messages-decode",
+ "row": {
+  "family": "all",
+  "command": "strings -a <LIBC>",
+  "fingerprint": "551e837ad83e9980b15cd991df82f197133717323f1761fe38fb8a0a1369fe67"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/glibc-malloc-abort-messages-decode.toml",
+  "sha256": "19e79a4c90256c0372bcc4f539ad80a81f619dd66ff66689b78586f9b2af40f8"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "container",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-container",
+  "image_digest": null,
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": null,
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": null,
+  "tool": "lab/1"
+ },
+ "firmware": null,
+ "started": "2026-12-09T10:08:41Z",
+ "finished": "2026-12-09T10:08:42Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 65536,
+   "stdout_sha256": "e5c615558b1d7e50cc32c179f66ce8f0e1e68af1af9f35b564a9d3dc18d13657",
+   "excerpt": "|z#~E V<- N $ ($ @h & lA@1 *0\"  b\"R$ h Pt@ @T@r WDH\",b  %;@ @@!B gT DA  RPU B 0T;8B N@I$ *v$&t !@ d ],/> .-7w &#Wq^( -j\"% O$sRAM oKbYwfe 'l\"6 # C] n#K} 0*Ok ^LO# VBZp ez|e n1j  g^VI' K.0  JEK]Gy ,cr(    ZX0Q &D+] n]ZYY R/N= \"p.c GnbUt( -|H|t ~iz~- blB^ I+`^ q?t< #~\"+ Z;P]_ DuxJF g]WF% b w9 &!gi ?`[#U~ $|0` 8PKm0X1 Fj[G N72h v*3= &~mO 9fII\" b`3f [R@d #QE7 r~%b/?fIo %V6d qM`qT *\"kD Jbx- |BfK };>20[ lW>\"Ym\\ ;K=G \\o]3aoT &0!^ Vfcv $ZJZ Z1Nz ,Ky4 ,4|L; kmt\"x k~q& Uym] 5: , 4Btu ry8! zd*: U($)~  G@H@ 8#&W3 $Ahy $",
+   "truncated": true
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

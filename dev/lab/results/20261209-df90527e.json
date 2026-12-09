@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "run_id": "20261209-df90527e",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-last-syscalls-before-a-crash",
+ "row": {
+  "family": "all",
+  "command": "tail -n 30 <TRACE>",
+  "fingerprint": "7f78fbe1306a53fd71cf72943c304e5704cf6f08ecd9e2994d43dc6283fed1b2"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-last-syscalls-before-a-crash.toml",
+  "sha256": "b15b3db773a63139e0368d30a6d152264b2cc022b06b6e27ac74e6e4a7c6b9d4"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-09T10:12:00Z",
+ "finished": "2026-12-09T10:12:01Z",
+ "duration_s": 2,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 8,
+   "stdout_bytes": 1588,
+   "stdout_sha256": "f8a56f0873c99fa60dead56360454e8b82fd0f91795a66f42b2ac6a50787696f",
+   "excerpt": "AlmaLinux 9 - AppStream                          17 MB/s |  16 MB     00:00     AlmaLinux 9 - BaseOS                             12 MB/s |  11 MB     00:00     AlmaLinux 9 - Extras                             40 kB/s |  33 kB     00:00     Dependencies resolved. ================================================================================  Package          Architecture     Version               Repository        Size ================================================================================ Install",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 3299,
+   "stdout_sha256": "931a9f46016daa78e5101aaa5fff83f90cd77e6e7ccc15ecee3a90298cae9ed6",
+   "excerpt": "2026-12-09T10:10:26+0000 DEBUG User-Agent: constructed: 'libdnf (AlmaLinux 9.9; generic; Linux.x86_64)' 2026-12-09T10:10:26+0000 DEBUG repo: downloading from remote: appstream 2026-12-09T10:10:26+0000 DEBUG countme: event triggered for appstream: bucket 1 2026-12-09T10:10:29+0000 DEBUG appstream: using metadata from Tue 08 Dec 2026 11:24:04 AM UTC. 2026-12-09T10:10:29+0000 DEBUG repo: downloading from remote: baseos 2026-12-09T10:10:29+0000 DEBUG countme: event triggered for baseos: bucket 1 2026-12-09T10:1",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 1382,
+   "stdout_sha256": "2e4bec52d93ebf87af75e239fcb0a9b26795ed644e2676bfc72a5489b42de306",
+   "excerpt": "% time     seconds  usecs/call     calls    errors syscall ------ ----------- ----------- --------- --------- ----------------   0.00    0.000000           0         3           read   0.00    0.000000           0        19           close   0.00    0.000000           0        17           fstat   0.00    0.000000           0        21           mmap   0.00    0.000000           0         3           mprotect   0.00    0.000000           0         1           munmap   0.00    0.000000           0         3 ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^% time +seconds +usecs/call +calls +errors +syscall$",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}
