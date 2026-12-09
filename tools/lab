@@ -5119,6 +5119,7 @@ class PairResult:
         self.outcome = self.cls = self.run_id = self.written = None
         self.reason = ""
         self.tag_eligible = False
+        self.failed_step = None     # bounded record of the last step of a failed pair
 
     @property
     def label(self):
@@ -5338,6 +5339,14 @@ def _build(pair, card, scenario, scenario_path, rtarget, started, steps, evaluat
     return result
 
 
+def _failed_step(step):
+    """The bounded record of a failed pair's last step (task LB3-G3): no raw
+    output, only the masked excerpt the step machinery already computed."""
+    return {"phase": _p(step["phase"]), "exit_code": step["exit_code"],
+            "stdout_bytes": step["stdout_bytes"], "truncated": bool(step["truncated"]),
+            "excerpt": _p(step["excerpt"])}
+
+
 def _run_pair(ctx, pair, runner, handle=None):
     """Pre fixtures, the command, the checks; the result file when section 6
     asks for one. A failed step decides the pair; an exception from the
@@ -5369,6 +5378,7 @@ def _run_pair(ctx, pair, runner, handle=None):
     snapshot["reverted"] = changes
     if decided is not None:
         pair.fail(decided[1], decided[2])
+        pair.failed_step = _failed_step(done.step)
         return
     evaluation = evaluate(pair.step["check"], _text(done.stdout), _text(done.stderr),
                           done.step["exit_code"])
@@ -5379,6 +5389,7 @@ def _run_pair(ctx, pair, runner, handle=None):
     else:
         cls, why = _check_failure_class(pair, done)
         pair.fail(cls, why or _failed_checks(evaluation, done.step["exit_code"]))
+        pair.failed_step = _failed_step(done.step)
     result = _build(pair, ctx.card, ctx.scenario, ctx.label, ctx.rtarget, started, steps,
                     evaluation, cls, ctx.network, snapshot, guest=ctx.guest, qemu=ctx.qemu,
                     firmware=getattr(ctx, "firmware", None))
@@ -5391,6 +5402,7 @@ def _run_pair(ctx, pair, runner, handle=None):
             pair.written = write_result(result, ctx.results_dir)
         except LabError as exc:         # the run happened; its evidence could not be kept
             pair.fail(exc.cls or "environment", f"result not written: {exc.message}")
+            pair.failed_step = _failed_step(done.step)
 
 
 # --- Guest and host identity of a result (task LB1b-6; section 6 `guest`, `host`).
@@ -6475,6 +6487,15 @@ def _alternatives(path):
     return lib.printable(value).strip() or None
 
 
+def _failed_step_record(step):
+    """The session form of PairResult.failed_step: None, or its five keys."""
+    if step is None:
+        return None
+    return {"phase": _p(step.get("phase")), "exit_code": step.get("exit_code"),
+            "stdout_bytes": step.get("stdout_bytes"),
+            "truncated": bool(step.get("truncated")), "excerpt": _p(step.get("excerpt"))}
+
+
 def outcome_record(label, outcome, alternatives=None):
     """The session data of one ScenarioOutcome; every text through lib.printable."""
     pairs = []
@@ -6484,7 +6505,8 @@ def outcome_record(label, outcome, alternatives=None):
                       "outcome": _p(pair.outcome), "class": _p(pair.cls),
                       "reason": _p(pair.reason), "run_id": _p(pair.run_id),
                       "positive": bool(pair.positive),
-                      "line": _p(pair.line(outcome.card))})
+                      "line": _p(pair.line(outcome.card)),
+                      "failed_step": _failed_step_record(getattr(pair, "failed_step", None))})
     return {"scenario": _p(label), "card": _p(outcome.card), "error": None,
             "stop": _p(outcome.stop), "stop_item": _p(outcome.stop_item),
             "stop_reason": _p(outcome.stop_reason), "time_cap": bool(outcome.time_cap),

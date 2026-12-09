@@ -7369,6 +7369,61 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(self.run.scripts, ["#!/bin/bash\necho fake > /dev/kmsg\n"])
         self.assertEqual(self.results_files(), [])
 
+    # LB3-G3: a failed pair keeps a bounded record of its last step in the session
+    def session_pairs(self, out):
+        return lab.outcome_record(self.SCEN, out)["pairs"]
+
+    def test_check_failed_pair_records_its_command_step(self):
+        self.run.answers = [("-qf /bin/sh", (1, b"nothing here\n", b""), 1)]
+        out = self.go(step_toml())
+        (record,) = self.session_pairs(out)
+        self.assertEqual(record["outcome"], "fail")
+        self.assertEqual(record["failed_step"], {
+            "phase": "command", "exit_code": 1, "stdout_bytes": 13,
+            "truncated": False, "excerpt": "nothing here "})
+        self.assertEqual(record["line"], "FAIL  test-card row 1 alma9  class scenario bug  "
+                                         "check regex no match")
+
+    def test_failed_pre_step_is_the_recorded_step(self):
+        self.run.answers = [("kmsg", (1, b"denied\n", b""), 1)]
+        out = self.go(step_toml(extra='pre = ["echo fake > /dev/kmsg"]'))
+        (record,) = self.session_pairs(out)
+        self.assertEqual(record["failed_step"], {
+            "phase": "pre", "exit_code": 1, "stdout_bytes": 7,
+            "truncated": False, "excerpt": "denied "})
+
+    def test_passing_and_skipped_pairs_have_no_failed_step(self):
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        self.assertIsNone(self.session_pairs(out)[0]["failed_step"])
+        out = self.go(step_toml(), target_extra='packages = ["pciutils"]')
+        self.assertEqual(out.pairs[0].outcome, "skipped")
+        self.assertIsNone(self.session_pairs(out)[0]["failed_step"])
+
+    def test_refused_pair_has_no_failed_step(self):
+        out = self.go(step_toml(kind="container", kernel="true"))
+        self.assertEqual(out.pairs[0].cls, "refused")
+        self.assertIsNone(self.session_pairs(out)[0]["failed_step"])
+
+    def test_failed_step_excerpt_is_masked(self):
+        raw = b"login token=s3cr3tVALUE ok\n"
+        self.run.answers = [("-qf /bin/sh", (1, raw, b""), 1)]
+        out = self.go(step_toml())
+        step = self.session_pairs(out)[0]["failed_step"]
+        self.assertEqual(step["excerpt"], "login token=*** ok ")
+        self.assertEqual(step["stdout_bytes"], len(raw))
+        self.assertNotIn("s3cr3tVALUE", json.dumps(self.session_pairs(out)))
+
+    def test_truncated_failed_step_is_bounded(self):
+        raw = b"x" * (lab.STEP_READ_MAX_BYTES + 100)
+        self.run.answers = [("-qf /bin/sh", (1, raw, b""), 1)]
+        out = self.go(step_toml())
+        step = self.session_pairs(out)[0]["failed_step"]
+        self.assertEqual((step["phase"], step["truncated"], step["stdout_bytes"]),
+                         ("command", True, lab.STEP_READ_MAX_BYTES))
+        self.assertEqual(step["excerpt"], "x" * lab.EXCERPT_MAX_BYTES)
+
     CURL_SETUP = "curl -fsS -o /tmp/lab-x https://example.invalid/x"
 
     def record_phases(self):
