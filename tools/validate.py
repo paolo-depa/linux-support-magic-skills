@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as lib  # noqa: E402
 import build  # noqa: E402
+import export  # noqa: E402
 
 # The generated parts of a SKILL.md are checked by tools/skeleton (T173). It is
 # loaded on demand: a repository without an opted-in skill never needs it.
@@ -518,6 +519,20 @@ def check_skill_copies(rep):
             rep.error(rel, "differs from its source card; run tools/build.py")
 
 
+def check_index(rep, root=None):
+    """deck/index.jsonl must be byte-identical to what tools/export.py writes."""
+    root = Path(root) if root is not None else lib.ROOT
+    index = root / "deck" / "index.jsonl"
+    try:
+        _, content = export.render(str(root / "deck" / "cards"))
+    except export.ExportError:
+        return  # the card errors behind it are reported by check_card
+    if not index.is_file():
+        rep.error("deck/index.jsonl", "missing; run tools/export.py")
+    elif index.read_bytes() != content.encode("utf-8"):
+        rep.error("deck/index.jsonl", "out of date; run tools/export.py")
+
+
 def load_skeleton():
     """The tools/skeleton module, loaded once per run."""
     global _skeleton
@@ -588,6 +603,7 @@ def main():
             check_skill(rep, sd, known)
             check_skeleton(rep, sd)
         check_skill_copies(rep)
+        check_index(rep)
 
     for line in rep.errors + ([] if args.q else rep.warnings):
         print(line)
