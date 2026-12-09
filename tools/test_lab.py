@@ -223,7 +223,8 @@ class LabCase(unittest.TestCase):
 
     def result(self, card=None, card_row=None, stdout=b"bash-5.2.26-4.el9\n",
                started=T0, checks=None, release="rhel9", family="rhel",
-               name="alma9", stand_in=True):
+               name="alma9", stand_in=True,
+               guest={"kernel": None, "os_release_id": "almalinux", "version_id": "9.4"}):
         card = card or self.card()
         card_row = card_row or lab.card_rows(card)[0]
         checks = checks if checks is not None else [
@@ -237,7 +238,7 @@ class LabCase(unittest.TestCase):
         return lab.build_result(card_id=card.id, card_row=card_row, target=target,
                                 started=started, finished=started + datetime.timedelta(seconds=1),
                                 steps=[step], evaluation=evaluation,
-                                previous_tag=card_row["tag"], scenario=scen)
+                                previous_tag=card_row["tag"], scenario=scen, guest=guest)
 
 
 class FingerprintTest(unittest.TestCase):
@@ -6083,7 +6084,7 @@ class VmLifeTest(ProtCase):
                 self.assertEqual(self.kinds()[-1], "poweroff")
                 self.assertTrue(all(p.code is not None for p in self.processes))
                 self.assertFalse(self.paths.registered_lock.exists())
-                self.assertEqual(len(self.set_signal_calls) % 6, 0)     # restored each time
+                self.assertEqual(len(self.set_signal_calls) % 7, 0)     # restored each time
                 self.paths.registered_lock.write_text(f"up-x {os.getpid()}\n")
                 for vm in os.listdir(self.paths.vms):       # owner gone: stale for the next run
                     lab._drop_owner_pid(self.paths.vms / vm)
@@ -7453,6 +7454,7 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(result["guest"], {"kernel": "5.14.0-427.13.1.el9_4.x86_64",
                                            "os_release_id": "almalinux", "version_id": "9.4"})
         self.assertEqual(result["host"]["qemu"], "9.2.0")
+        self.assertTrue(result["tag_eligible"])         # a proven release stays eligible
         self.assertEqual([s["phase"] for s in result["steps"]], ["command"])  # no probe step
         self.assertEqual(self.run.probes, 1)
         self.assertNotIn(lab.PROBE_VM_SCRIPT, "".join(self.run.scripts))
@@ -7470,6 +7472,9 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(result["guest"], {"kernel": None, "os_release_id": None,
                                            "version_id": "9.4"})
         self.assertTrue(any("cross-check skipped" in n for n in out.notes))
+        self.assertFalse(result["tag_eligible"])        # finding 22: id null, never a tag
+        self.assertFalse(out.pairs[0].tag_eligible)
+        self.assertEqual(lab.check_result(result), [])
 
     def test_missing_os_release_gives_nulls_and_a_note(self):
         self.run.probe = (0, b"5.14.0-427.el9.x86_64\n\n\n",
@@ -7481,6 +7486,46 @@ class RunScenarioTest(ProtCase):
         self.assertEqual(result["guest"], {"kernel": "5.14.0-427.el9.x86_64",
                                            "os_release_id": None, "version_id": None})
         self.assertTrue(any("guest probe of alma9" in n and "skipped" in n for n in out.notes))
+        self.assertEqual(result["outcome"], "pass")     # the run went on, the evidence is kept
+        self.assertFalse(result["tag_eligible"])        # finding 22: id null, never a tag
+        self.assertFalse(out.pairs[0].tag_eligible)
+        self.assertEqual(lab.check_result(result), [])
+
+    def test_null_version_id_with_a_known_id_is_not_tag_eligible(self):
+        self.run.probe = (0, b"5.14.0-427.el9.x86_64\nalmalinux\n\n", b"")
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
+        out = self.go(step_toml())
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        (result,) = self.results_files()
+        self.assertEqual(result["guest"], {"kernel": "5.14.0-427.el9.x86_64",
+                                           "os_release_id": "almalinux", "version_id": None})
+        self.assertTrue(any("of the version skipped" in n for n in out.notes))
+        self.assertFalse(result["tag_eligible"])
+        self.assertFalse(out.pairs[0].tag_eligible)
+        self.assertEqual(lab.check_result(result), [])
+
+    def test_container_probe_without_os_release_is_not_tag_eligible(self):
+        self.ct = ContainerStub(self.clock, [(0, b"", b""), (0, b"\n\n", b""),
+                                             (0, b"bash-5.2.37-1\n", b"")])
+        out = self.go(step_toml(kind="container", target="deb13"), image="deb13-oci",
+                      name="deb13", family="debian", release="debian13")
+        self.assertEqual(out.pairs[0].outcome, "pass")
+        (result,) = self.results_files()
+        self.assertEqual(result["guest"], {"kernel": None, "os_release_id": None,
+                                           "version_id": None})
+        self.assertFalse(result["tag_eligible"])
+        self.assertTrue(any("guest probe of deb13" in n and "skipped" in n for n in out.notes))
+
+    def test_a_forced_tag_eligible_with_null_guest_id_is_refused_by_check_result(self):
+        card = self.card()
+        for guest in ({"kernel": None, "os_release_id": None, "version_id": "9.4"},
+                      {"kernel": None, "os_release_id": "almalinux", "version_id": None}):
+            with self.subTest(guest=guest):
+                result = self.result(card=card, guest=guest)
+                self.assertTrue(result["tag_eligible"])     # build_result does not decide
+                self.assertTrue(any("guest.os_release_id is null" in e
+                                    or "guest.version_id is null" in e
+                                    for e in lab.check_result(result)))
 
     def test_probe_ssh_failure_is_environment_guest_probe_failed(self):
         self.run.probe = (255, b"", b"Connection closed\n")
@@ -9374,9 +9419,10 @@ class InterruptStateTest(LabCase):
             lab.request_interrupt(signal.SIGTERM)
         self.assertEqual([(int(sig), h) for sig, h in installed],
                          [(int(signal.SIGTERM), lab.request_interrupt),
+                          (int(signal.SIGHUP), signal.SIG_IGN),         # the probe
                           (int(signal.SIGHUP), lab.request_interrupt),
                           (int(signal.SIGINT), lab.request_interrupt)])
-        restored = self.set_signal_calls[3:]
+        restored = self.set_signal_calls[4:]
         self.assertEqual(sorted((int(s), h) for s, h in restored),
                          sorted((int(s), f"old-{int(s)}") for s in lab.INTERRUPT_SIGNALS))
         self.assertIsNone(lab.interrupted())            # the record is cleared at exit
@@ -9391,7 +9437,57 @@ class InterruptStateTest(LabCase):
             with self.assertRaises(KeyError):
                 with lab.interrupt_handlers():
                     raise KeyError("x")
-        self.assertEqual([h for _s, h in calls[3:]], [signal.SIG_DFL] * 3)
+        self.assertEqual([h for _s, h in calls[4:]], [signal.SIG_DFL] * 3)
+
+    def test_a_sighup_inherited_as_ignored_is_kept_ignored(self):
+        # nohup: SIGHUP arrives as SIG_IGN; a terminal close must not stop the run.
+        calls = []
+
+        def set_signal(sig, handler):
+            calls.append((int(sig), handler))
+            return signal.SIG_IGN if sig == signal.SIGHUP else f"old-{int(sig)}"
+        with mock.patch.object(lab, "SET_SIGNAL", set_signal):
+            with lab.interrupt_handlers():
+                during = list(calls)
+                lab.request_interrupt(signal.SIGTERM)
+        self.assertIn((int(signal.SIGTERM), lab.request_interrupt), during)
+        self.assertIn((int(signal.SIGINT), lab.request_interrupt), during)
+        self.assertNotIn((int(signal.SIGHUP), lab.request_interrupt), calls)
+        self.assertEqual([h for s, h in calls if s == int(signal.SIGHUP)],
+                         [signal.SIG_IGN])      # only the no-op probe: never installed or restored
+        self.assertEqual(sorted(calls[len(during):]),
+                         sorted((int(s), f"old-{int(s)}")
+                                for s in (signal.SIGTERM, signal.SIGINT)))
+        self.assertIsNone(lab.interrupted())
+
+    def test_sigterm_and_sigint_are_handled_whatever_they_were_inherited_as(self):
+        calls = []
+
+        def set_signal(sig, handler):
+            calls.append((int(sig), handler))
+            return signal.SIG_IGN                       # every signal inherited ignored
+        with mock.patch.object(lab, "SET_SIGNAL", set_signal):
+            with lab.interrupt_handlers():
+                pass
+        self.assertEqual(calls,
+                         [(int(signal.SIGTERM), lab.request_interrupt),
+                          (int(signal.SIGHUP), signal.SIG_IGN),
+                          (int(signal.SIGINT), lab.request_interrupt),
+                          (int(signal.SIGINT), signal.SIG_IGN),
+                          (int(signal.SIGTERM), signal.SIG_IGN)])   # restored to the old
+
+    def test_a_sighup_with_another_old_handler_is_installed_and_restored(self):
+        calls = []
+        old_hup = object()
+
+        def set_signal(sig, handler):
+            calls.append((int(sig), handler))
+            return old_hup if sig == signal.SIGHUP else signal.SIG_DFL
+        with mock.patch.object(lab, "SET_SIGNAL", set_signal):
+            with lab.interrupt_handlers():
+                during = list(calls)
+        self.assertIn((int(signal.SIGHUP), lab.request_interrupt), during)
+        self.assertEqual(calls[-2], (int(signal.SIGHUP), old_hup))
 
     def test_the_signals_are_exactly_term_hup_int_for_run_and_up(self):
         self.assertEqual(set(lab.INTERRUPT_SIGNALS),
@@ -9411,11 +9507,13 @@ class InterruptMainTest(ProtCase):
             return 0, {}
         with mock.patch.object(lab, "run", fake_run):
             code, _out, err = self.main("run", "x.toml")
-        self.assertEqual((code, seen), (0, [3]), err)
+        self.assertEqual((code, seen), (0, [4]), err)
         calls = self.installed()
-        self.assertEqual(calls[:3], [(int(s), lab.request_interrupt)
-                                     for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)])
-        self.assertEqual(sorted(calls[3:]), sorted((int(s), f"old-{int(s)}")
+        self.assertEqual(calls[:4], [(int(signal.SIGTERM), lab.request_interrupt),
+                                     (int(signal.SIGHUP), signal.SIG_IGN),      # the probe
+                                     (int(signal.SIGHUP), lab.request_interrupt),
+                                     (int(signal.SIGINT), lab.request_interrupt)])
+        self.assertEqual(sorted(calls[4:]), sorted((int(s), f"old-{int(s)}")
                                                    for s in lab.INTERRUPT_SIGNALS))
 
     def test_up_installs_the_handlers_and_restores_them(self):
@@ -9423,8 +9521,8 @@ class InterruptMainTest(ProtCase):
         with mock.patch.object(lab, "up", lambda *a, **k: handle):
             code, out, err = self.main("up", "x.toml")
         self.assertEqual((code, out), (0, "vm up-1 port 10022\n"), err)
-        self.assertEqual(len(self.set_signal_calls), 6)
-        self.assertEqual({sig for sig, _h in self.installed()[:3]},
+        self.assertEqual(len(self.set_signal_calls), 7)
+        self.assertEqual({sig for sig, _h in self.installed()[:4]},
                          {int(s) for s in lab.INTERRUPT_SIGNALS})
 
     def test_no_other_verb_installs_a_handler(self):
@@ -9439,7 +9537,7 @@ class InterruptMainTest(ProtCase):
         with mock.patch.object(lab, "up", side_effect=lab.LabError(2, "bad scenario")):
             code, _out, err = self.main("up", "x.toml")
         self.assertEqual(code, 2)
-        self.assertEqual(len(self.set_signal_calls), 6)
+        self.assertEqual(len(self.set_signal_calls), 7)
 
     def test_interrupted_up_is_exit_1_with_a_line_and_releases_the_own_lock(self):
         self.paths.cache.mkdir(parents=True, exist_ok=True)
@@ -9454,7 +9552,7 @@ class InterruptMainTest(ProtCase):
         self.assertEqual(out, "")
         self.assertIn("lab: interrupted: signal SIGTERM", err)
         self.assertFalse(self.paths.registered_lock.exists())
-        self.assertEqual(len(self.set_signal_calls), 6)
+        self.assertEqual(len(self.set_signal_calls), 7)
         self.assertIsNone(lab.interrupted())
 
     def test_a_lock_of_another_process_is_left_alone(self):

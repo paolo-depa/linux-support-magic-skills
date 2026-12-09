@@ -399,6 +399,7 @@ class LabRecordTest(unittest.TestCase):
                        "image": "img", "image_digest": "sha256:" + "b" * 64,
                        "stand_in": True, "stand_in_for": release},
             "scenario": {"path": "packages/lab-sample-card.toml", "sha256": "c" * 64},
+            "guest": {"kernel": None, "os_release_id": "almalinux", "version_id": "9.4"},
             "started": started, "network": "off", "fixture": "natural",
             "checks": [{"form": "regex", "spec": "^bash-[0-9]", "passed": True,
                         "detail": "line 1"}],
@@ -634,6 +635,61 @@ class LabRecordTest(unittest.TestCase):
             broken = [dict(good[0], **bad)] + good[1:]
             cov = self.lib.lab_coverage(["all"], family, command, broken, "lab-sample-card")
             self.assertEqual(cov["missing"], ["rhel"], bad)
+
+    NULL_GUESTS = (
+        {"kernel": None, "os_release_id": None, "version_id": "9.4"},
+        {"kernel": None, "os_release_id": None, "version_id": None},
+        {"kernel": None, "os_release_id": "almalinux", "version_id": None},
+        {"kernel": None},
+        {},
+        None,
+    )
+
+    def test_eligible_null_guest_identity_rejected(self):
+        for guest in self.NULL_GUESTS:
+            with self.subTest(guest=guest):
+                needle = ("guest.version_id is null" if guest and guest.get("os_release_id")
+                          else "guest.os_release_id is null")
+                with self.assertRaises(self.lib.LabResultError) as ctx:
+                    self.load(guest=guest)
+                # a guest that is not an object fails the schema first; the others the guard
+                self.assertTrue("tag_eligible is true but " in str(ctx.exception)
+                                or "guest must be an object" in str(ctx.exception))
+                if isinstance(guest, dict):
+                    self.assertIn(needle, str(ctx.exception))
+
+    def test_not_eligible_with_null_guest_identity_is_fine(self):
+        for guest in self.NULL_GUESTS[:3]:
+            data = self.load(tag_eligible=False, guest=guest)
+            self.assertFalse(data["tag_eligible"])
+
+    def test_hand_result_null_guest_identity_is_unaffected(self):
+        guest = {"kernel": "5.14.0-427.el9.x86_64", "os_release_id": None, "version_id": None}
+        data = self.load(guest=guest, **self.hand("x" * 25))
+        self.assertEqual((data["mode"], data["tag_eligible"]), ("hand", True))
+        self.assertEqual(self.lib._check_lab_eligible(dict(data)), [])
+
+    def test_coverage_ignores_result_with_null_guest_identity(self):
+        import json
+        family, command = self.ROW
+        good = [json.loads((self.results / f"{i}.json").read_text(encoding="utf-8"))
+                for i in self.three()]
+        for guest in self.NULL_GUESTS[:3] + self.NULL_GUESTS[4:]:
+            broken = [dict(good[0], guest=guest)] + good[1:]
+            self.assertTrue(self.lib._check_lab_eligible(broken[0]), guest)
+            cov = self.lib.lab_coverage(["all"], family, command, broken, "lab-sample-card")
+            self.assertEqual(cov["missing"], ["rhel"], guest)
+        broken = [{k: v for k, v in good[0].items() if k != "guest"}] + good[1:]
+        cov = self.lib.lab_coverage(["all"], family, command, broken, "lab-sample-card")
+        self.assertEqual(cov["missing"], ["rhel"])
+
+    def test_validator_rejects_eligible_result_with_null_guest_id(self):
+        ids = self.three()
+        bad = self.result(*self.ROW, "rhel9",
+                          guest={"kernel": None, "os_release_id": None, "version_id": "9.4"})
+        rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids[1:] + [bad])
+        self.assert_error(rep, "tag_eligible is true but guest.os_release_id is null")
+        self.assert_error(rep, "lab coverage lost, no passing result for rhel")
 
     def test_validator_reports_eligibility_error(self):
         ids = self.three()

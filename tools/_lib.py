@@ -347,6 +347,10 @@ def _check_lab_eligible(data):
                  "tag_eligible is true but a check in checks did not pass")
         need(data.get("fixture") != "injected", "tag_eligible is true but fixture is injected")
         need(data.get("goal") == "command", "tag_eligible is true but goal is not command")
+        guest = data.get("guest")
+        guest = guest if isinstance(guest, dict) else {}
+        for key in ("os_release_id", "version_id"):     # the declared release must be proven
+            need(guest.get(key) is not None, f"tag_eligible is true but guest.{key} is null")
         # outcome pass is the general rule in _check_lab_result
     elif mode == "hand":
         spec = checks[0].get("spec") if good_list and len(checks) == 1 else None

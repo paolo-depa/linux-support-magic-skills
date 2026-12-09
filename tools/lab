@@ -487,12 +487,22 @@ def cleanup_scope():
 @contextlib.contextmanager
 def interrupt_handlers():
     """Install request_interrupt for INTERRUPT_SIGNALS (through SET_SIGNAL),
-    start with a clean record, restore the old handlers on exit."""
+    start with a clean record, restore the old handlers on exit. SIGHUP
+    inherited as SIG_IGN (nohup) is left ignored: it is probed by setting
+    SIG_IGN (a no-op when already ignored), and request_interrupt is installed
+    only when the old disposition was something else."""
     interrupt_reset()
     saved = []
     try:
         for sig in INTERRUPT_SIGNALS:
-            saved.append((sig, SET_SIGNAL(sig, request_interrupt)))
+            if sig == signal.SIGHUP:
+                old = SET_SIGNAL(sig, signal.SIG_IGN)
+                if old == signal.SIG_IGN:
+                    continue            # inherited ignored: untouched, not restored
+                saved.append((sig, old))
+                SET_SIGNAL(sig, request_interrupt)
+            else:
+                saved.append((sig, SET_SIGNAL(sig, request_interrupt)))
         yield
     finally:
         for sig, old in reversed(saved):
@@ -5300,6 +5310,8 @@ def _build(pair, card, scenario, scenario_path, rtarget, started, steps, evaluat
     fixture = pair.step["fixture"]
     if fixture == "injected" or pair.goal == "claim":
         evaluation["tag_eligible"] = False      # injected rows and claims earn no tag
+    if guest is None or guest.get("os_release_id") is None or guest.get("version_id") is None:
+        evaluation["tag_eligible"] = False      # the declared release is unproven: no tag
     if pair.goal == "command":
         card_row, previous = pair.card_row, pair.card_row["tag"]
     else:
