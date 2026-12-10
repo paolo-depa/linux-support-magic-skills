@@ -793,16 +793,20 @@ class SourcesTest(LabFilesCase):
 
     def test_repo_sources_file_has_the_approved_rows(self):
         rows = lab.load_sources(HERE.parent / "dev" / "lab" / "sources.txt")
-        self.assertEqual(len(rows), 19)
+        self.assertEqual(len(rows), 27)
         self.assertEqual(set(rows), {
             "image:debian13-genericcloud", "image:alma9-genericcloud",
             "image:debian13-container", "image:alma9-container",
+            "image:sles15sp7-minimal-cloud", "image:sles16-minimal-cloud",
             "package:debian:gcc", "package:debian:libc6-dev", "package:debian:gdb",
             "package:debian:strace", "package:debian:valgrind", "package:debian:binutils",
             "package:debian:psmisc", "package:debian:systemd-coredump",
             "package:rhel:gcc", "package:rhel:libasan", "package:rhel:gdb",
             "package:rhel:strace", "package:rhel:valgrind", "package:rhel:binutils",
             "package:rhel:psmisc",
+            "package:sles:gcc", "package:sles:binutils", "package:sles:strace",
+            "package:sles:psmisc", "package:sles:valgrind",
+            "package:sles:systemd-coredump",
         })
         for row in rows.values():
             self.assertTrue(row["approved"])
