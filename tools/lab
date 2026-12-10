@@ -371,6 +371,15 @@ def _spawn(argv):
                             stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+def _spawn_console(argv):
+    """Start `argv` (the registration console of `base --register`) in the
+    tool's own session with the inherited descriptors 0, 1 and 2: no pipe, no
+    DEVNULL, no capture. The tool never holds a descriptor that could carry a
+    byte of the guest console. Returns the Popen object (pid, wait)."""
+    import subprocess
+    return subprocess.Popen(argv, stdin=None, stdout=None, stderr=None)
+
+
 def _popen(argv, **kwargs):
     """The one process creation of `_run` (a test replaces POPEN)."""
     import subprocess
@@ -392,6 +401,7 @@ def _proc_cmdline(pid):
 
 RUN = _run
 SPAWN = _spawn
+SPAWN_CONSOLE = _spawn_console  # (argv); only register_base, inherited descriptors
 POPEN = _popen                # (argv, **Popen keywords); only `_run` calls it
 KILLPG = os.killpg            # (pgid, sig); only `_run`, on the group it started
 PID_ALIVE = _pid_alive
@@ -2237,7 +2247,8 @@ def cmd_fetch(args):
 # in the kernel as well.
 
 SRC, DST, BACKING, DRIVE = "src", "dst", "backing", "drive"   # path roles
-ROLES = (SRC, DST, BACKING, DRIVE)
+STAGING = "staging"            # the one drive of the registration console (base --register)
+ROLES = (SRC, DST, BACKING, DRIVE, STAGING)
 QEMU_IMG = "qemu-img"
 QEMU_SYSTEM = "qemu-system-x86_64"
 QEMU_VERSION_FLAG = "--version"     # the one qemu-system argv without a VM: host.qemu
@@ -2518,19 +2529,50 @@ def _check_qemu_system(resolved, guard):
             _refuse(f"{QEMU_SYSTEM} {QEMU_VERSION_FLAG} takes no other argument")
         return
     _check_firmware(resolved, guard)
+    console = any(isinstance(item, Arg) and item.role == STAGING
+                  for item, _real, _entry in resolved)
+    if console:
+        _check_register_console(resolved, guard)
     for item, real, _entry in resolved:
         if not isinstance(item, Arg):
             continue
         if item.role == BACKING:
             _refuse("qemu-system takes no backing role")
+        if item.role == STAGING:
+            continue                    # checked by _check_register_console
         if item.role == DRIVE:
             _overlay_path(real, guard)
         elif item.role == DST:
             _require_target(item, real, guard, must_exist=None)
-            if not _inside(guard.paths.vms, real):
+            if not console and not _inside(guard.paths.vms, real):
                 _refuse(f"qemu write target {display(real)} is outside vms/")
         elif not _inside(guard.paths.cache, real):
             _refuse(f"qemu source {display(real)} is outside dev/cache/lab/")
+
+
+def _check_register_console(resolved, guard):
+    """The argv of `base --register`: one `staging` item, a
+    bases/<name>.staging.qcow2 that exists and is no symbolic link; no
+    `drive` or `src` role beside it; no -netdev, -net or hostfwd; and the one
+    `dst` is <cache>/register-<name>.pid."""
+    args = [(item, real) for item, real, _entry in resolved if isinstance(item, Arg)]
+    stagings = [(item, real) for item, real in args if item.role == STAGING]
+    if len(stagings) != 1:
+        _refuse("qemu-system takes at most one staging file")
+    item, real = stagings[0]
+    _require_target(item, real, guard, must_exist=True)
+    _staging_path(real, guard)
+    if any(other.role in (DRIVE, SRC) for other, _real in args):
+        _refuse("the staging file boots alone: no drive or src role beside it")
+    for word, _real, _entry in resolved:
+        if isinstance(word, str) and (word.lstrip("-") in ("netdev", "net")
+                                      or "hostfwd" in word):
+            _refuse("the registration console takes no -netdev, -net or hostfwd")
+    stem = Path(real).name[:-len(STAGING_SUFFIX)]
+    want = Path(os.path.realpath(guard.paths.cache)) / f"register-{stem}.pid"
+    targets = [Path(r) for other, r in args if other.role == DST]
+    if targets != [want]:
+        _refuse(f"the registration console writes only {display(want)}")
 
 
 def _check_firmware(resolved, guard):
@@ -2841,6 +2883,10 @@ def protect_base(name, root=None):
         raise LabError(1, f"{display(names.pristine)} exists; the pristine copy is made "
                           "once and never replaced")
     guard = open_guard(paths)
+    pid = settle_register_pid(paths, guard, name)
+    if pid is not None:
+        raise LabError(1, f"a registration console for {name} is still running (pid {pid}); "
+                          "power the guest off before --protect")
     if guard.hit(names.final):
         raise LabError(1, f"{display(names.final)} is already protected")
     staged, placed = os.path.lexists(names.staging), os.path.lexists(names.final)
@@ -2857,6 +2903,111 @@ def protect_base(name, root=None):
     pristine = make_pristine(paths, names.final, digest)
     lines.append(f"pristine  {name}  {display(pristine)}  0444  never deleted")
     return lines
+
+
+def register_pid_path(paths, name):
+    """The -pidfile of the registration console: <cache>/register-<name>.pid."""
+    return paths.cache / f"register-{name}.pid"
+
+
+def register_argv(paths, name, guard):
+    """The argv of `base NAME --register`, built by guarded_argv: the machine
+    of qemu_argv, the staging file as the only drive (read-write, no
+    backing), the guest serial console on the tool's stdin and stdout, no
+    monitor, no reboot, outbound user-mode network only (no forward), BIOS."""
+    names = base_paths(paths, name)
+    items = ["-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "2", "-m", "2048",
+             "-display", "none", "-monitor", "none", "-no-reboot", "-serial", "stdio",
+             "-pidfile", dst(register_pid_path(paths, name)),
+             "-drive", arg(STAGING, names.staging, "file={},if=virtio,format=qcow2"),
+             "-nic", "user,model=virtio-net-pci"]
+    return guarded_argv(QEMU_SYSTEM, items, guard)
+
+
+def _is_register_qemu(pid, staging):
+    """argv[0] of /proc/<pid>/cmdline is `qemu-system-x86_64` and an argument
+    starts with `file=<real staging>,`: the registration console of that file."""
+    argv = _cmdline_argv(PROC_CMDLINE(pid) or b"")
+    if not argv or not _is_qemu_argv0(argv[0]):
+        return False
+    needle = b"file=" + os.fsencode(os.path.realpath(staging)) + b","
+    return any(item.startswith(needle) for item in argv[1:])
+
+
+def settle_register_pid(paths, guard, name):
+    """The pid of a live registration console of NAME (its pid file names a
+    live qemu-system-x86_64 on the staging file), else None. A pid file of a
+    dead pid or of another program (a reused pid) is removed; nothing is
+    signalled."""
+    pidfile = register_pid_path(paths, name)
+    pid = _dir_pid(paths.cache, pidfile.name)
+    if pid is None:
+        return None
+    if pid > 1 and PID_ALIVE(pid) and _is_register_qemu(pid, base_paths(paths, name).staging):
+        return pid
+    delete_file(paths, guard, pidfile)
+    return None
+
+
+def _wait_console(process):
+    """process.wait(), again after a KeyboardInterrupt: the same Ctrl-C ended
+    QEMU, and the tool returns only after QEMU restored the terminal."""
+    while True:
+        try:
+            return process.wait()
+        except KeyboardInterrupt:
+            continue
+
+
+def register_base(name, root=None):
+    """`base NAME --register`: boot bases/NAME.staging.qcow2 with the guest
+    serial console on this terminal so a person registers SLES inside. The
+    tool never reads the console, keeps no log and passes no credential.
+    Returns the report lines once QEMU ended."""
+    if not (sys.stdin is not None and sys.stdout is not None
+            and ISATTY(sys.stdin) and ISATTY(sys.stdout)):
+        raise LabError(1, "base --register needs a person at a terminal (stdin and stdout); "
+                          "refused")
+    paths = lab_paths(root)
+    names = base_paths(paths, name)
+    try:
+        info = os.lstat(names.staging)
+    except OSError:
+        raise LabError(1, f"{display(names.staging)} is missing; run "
+                          f"`lab base {name} --image <sles-row>` first") from None
+    if not stat.S_ISREG(info.st_mode):
+        raise LabError(1, f"{display(names.staging)} is not a regular file")
+    for sealed in (names.final, names.pristine):
+        if os.path.lexists(sealed):
+            raise LabError(1, f"{display(sealed)} exists; {name} is already protected, "
+                              "registration is done once")
+    pid = settle_register_pid(paths, load_guard(paths), name)
+    if pid is not None:
+        raise LabError(1, f"a registration console for {name} is already running (pid {pid}); "
+                          "power the guest off or stop that qemu first", "environment")
+    guard = open_guard(paths)
+    if guard.hit(names.staging):
+        raise ProtectedStop(names.staging, "register", "the staging file is protected")
+    argv = register_argv(paths, name, guard)
+    pidfile = register_pid_path(paths, name)
+    print(lib.printable(f"lab: console of {name} on this terminal; run `poweroff` in the "
+                        "guest when done (Ctrl-C ends QEMU at once)"), file=sys.stderr)
+    try:
+        try:
+            process = SPAWN_CONSOLE(argv)
+        except OSError as exc:
+            raise LabError(1, f"cannot start {QEMU_SYSTEM}: {exc.strerror or exc}",
+                           "environment") from None
+        rc = _wait_console(process)
+    finally:
+        if os.path.lexists(pidfile):
+            delete_file(paths, guard, pidfile)
+    if rc != 0:
+        raise LabError(1, f"qemu exited with status {rc}; {display(names.staging)} is kept",
+                       "environment")
+    return [f"console ended  {name}  {display(names.staging)}",
+            f"next: `lab base {name} --protect` once the guest is registered and powered off; "
+            "run `--register` again to continue"]
 
 
 def reserve_room(paths, extra_bytes):
@@ -2878,8 +3029,8 @@ def cmd_base(args):
     if args.size is not None and args.image is None:
         raise LabError(2, "--size goes with --image")
     if args.register:
-        raise LabError(2, "base --register: not implemented in this slice")
-    if args.protect:
+        lines = register_base(args.name)
+    elif args.protect:
         lines = protect_base(args.name)
     else:
         lines = make_base(args.name, args.image, args.size)
@@ -7373,15 +7524,21 @@ def build_parser():
                      "with qemu-img into bases/NAME.staging.qcow2, then seals it 0444 and "
                      "writes protected.txt (a manual: SLES row stays staged for "
                      "--register). --protect hashes the registered staging file, makes it "
-                     "0444, registers it and makes the one pristine copy. --register is "
-                     "not implemented in this slice. Exit 1 on a protected target, "
-                     "4 not approved, 3 over a cap",
+                     "0444, registers it and makes the one pristine copy. --register boots "
+                     "that staging file with its serial console on your terminal (outbound "
+                     "user-mode network, no ssh, no log; refused without a terminal): "
+                     "register the guest, power it off, then run --protect. Exit 1 on a "
+                     "protected target or a refusal (no terminal, no staging file, already "
+                     "protected, console running), 4 not approved, 3 over a cap",
              cmd_base)
     p.add_argument("name", metavar="NAME", help="base name (lowercase letters, digits, . and -)")
     p.add_argument("--image", metavar="SRC", help="image row name of sources.txt")
     p.add_argument("--size", metavar="SIZE", default=None,
                    help="grow the staging file first (like 10G); default: no resize")
-    p.add_argument("--register", action="store_true", help="not implemented in this slice")
+    p.add_argument("--register", action="store_true",
+                   help="boot bases/NAME.staging.qcow2 with the guest console on this "
+                        "terminal so a person registers SLES inside; no log, the tool never "
+                        "sees the code")
     p.add_argument("--protect", action="store_true")
     p = verb("up", "boot a VM target of a scenario on a new overlay, run phase 1 "
                    "(packages, setup) when the target has it, take lab-base and boot "

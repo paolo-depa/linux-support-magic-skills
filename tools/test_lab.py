@@ -728,14 +728,6 @@ class VerifyTest(LabCase):
         self.assertEqual(self.verify()[0], 2)
         self.assertEqual(self.verify("--bases")[0], 0)   # no protected.txt: nothing to check
 
-    def test_other_verbs_not_implemented(self):
-        for argv in (["base", "x", "--register"],):
-            with self.subTest(argv=argv):
-                err = io.StringIO()
-                with contextlib.redirect_stderr(err):
-                    self.assertEqual(lab.main(argv), 2)
-                self.assertIn("not implemented in this slice", err.getvalue())
-
     def test_no_process_or_socket(self):
         result = self.result()
         lab.write_result(result, self.results)
@@ -2311,7 +2303,7 @@ class StaticInvariantTest(unittest.TestCase):
                     where["max_bytes"].add(func.name)
         self.assertEqual(where["POPEN"], {"_run"})
         self.assertEqual(where["KILLPG"], {"_kill_group"})
-        self.assertEqual(where["Popen"], {"_popen", "_spawn"})
+        self.assertEqual(where["Popen"], {"_popen", "_spawn", "_spawn_console"})
         self.assertEqual(where["run"], set())              # no subprocess.run, no unbounded capture
         # the call sites that read more than the 64 KiB default say so
         self.assertEqual(where["max_bytes"], {"run_checked", "collect_files"})
@@ -2569,14 +2561,6 @@ class BaseProtectTest(ProtCase):
                 err = self.code(lab.protect_base, name, self.root)
                 self.assertEqual(err.code, 2)
 
-    def test_register_is_a_stub(self):
-        before = self.tree()
-        code, out, err = self.main("base", "sles", "--register")
-        self.assertEqual(code, 2)
-        self.assertIn("not implemented in this slice", err)
-        self.assertEqual(self.tree(), before)
-        self.assertEqual(self.qemu.calls, [])
-
     def test_mode_selection(self):
         for argv in (["base", "x"], ["base", "x", "--protect", "--register"],
                      ["base", "x", "--protect", "--image", "y"],
@@ -2593,6 +2577,399 @@ class BaseProtectTest(ProtCase):
         self.assertTrue(staging.exists())
         self.assertEqual(stat_mode(staging), 0o644)
         self.assertFalse(self.paths.protected.exists())
+
+
+class ConsoleProcess:
+    """The stub QEMU of `base --register`: writes its -pidfile when asked,
+    `wait` raises KeyboardInterrupt once when asked, then `wait_error` or rc."""
+
+    def __init__(self, argv, rc=0, interrupt=False, write_pid=True, remove_pid=False,
+                 wait_error=None, pid=4242):
+        self.pid, self.rc, self.interrupt = pid, rc, interrupt
+        self.remove_pid, self.wait_error, self.waits = remove_pid, wait_error, 0
+        self.pidfile = Path(argv[argv.index("-pidfile") + 1])
+        if write_pid:
+            self.pidfile.write_text(f"{pid}\n")
+
+    def wait(self):
+        self.waits += 1
+        if self.interrupt:
+            self.interrupt = False
+            raise KeyboardInterrupt
+        if self.wait_error is not None:
+            raise self.wait_error
+        if self.remove_pid:
+            self.pidfile.unlink()
+        return self.rc
+
+
+class NoReadStdin:
+    """A stdin that fails on every read: the tool never reads the console."""
+
+    def _fail(self, *args, **kwargs):
+        raise AssertionError("stdin was read")
+
+    read = readline = readlines = fileno = __iter__ = __next__ = _fail
+
+
+class BaseRegisterTest(ProtCase):
+    """LB4-S2: `base NAME --register` (dev/lab/assessment/LB4-s1-register-design.md)."""
+
+    QEMU_PID = 777
+
+    def setUp(self):
+        super().setUp()
+        self.spawned, self.processes = [], []
+        self.options = {}
+        self.spawn_error = None
+        self.tty = {"stdin": True, "stdout": True}
+        self.cmdlines, self.alive = {}, set()
+        self.run_rec, self.spawn_rec, self.signal_rec = Recorder(), Recorder(), Recorder()
+
+        def spawn_console(*args, **kwargs):
+            self.spawned.append((args, kwargs))
+            if self.spawn_error is not None:
+                raise self.spawn_error
+            process = ConsoleProcess(args[0], **self.options)
+            self.processes.append(process)
+            return process
+
+        def isatty(stream):
+            return self.tty["stdin" if stream is sys.stdin else "stdout"]
+
+        patches = [mock.patch.object(lab, "SPAWN_CONSOLE", spawn_console),
+                   mock.patch.object(lab, "ISATTY", isatty),
+                   mock.patch.object(lab, "PROC_CMDLINE", lambda pid: self.cmdlines.get(pid, b"")),
+                   mock.patch.object(lab, "PID_ALIVE", lambda pid: pid in self.alive),
+                   mock.patch.object(lab, "RUN", self.run_rec),
+                   mock.patch.object(lab, "SPAWN", self.spawn_rec),
+                   mock.patch.object(lab, "SIGNAL", self.signal_rec),
+                   mock.patch.object(lab, "INPUT", side_effect=AssertionError("asked"))]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.pidfile = self.paths.cache / "register-sles.pid"
+
+    def tearDown(self):
+        self.assertEqual(self.run_rec.calls, [], "RUN was called")
+        self.assertEqual(self.spawn_rec.calls, [], "SPAWN was called")
+        self.assertEqual(self.signal_rec.calls, [], "SIGNAL was called")
+        self.assertEqual(self.qemu.calls, [])
+        super().tearDown()
+
+    stage = BaseProtectTest.stage
+
+    def staging_state(self, path):
+        info = os.lstat(path)
+        return path.read_bytes(), info.st_mtime_ns, info.st_ino, stat.S_IMODE(info.st_mode)
+
+    def result_lines(self, staging):
+        return [f"console ended  sles  {lab.display(staging)}",
+                "next: `lab base sles --protect` once the guest is registered and powered off; "
+                "run `--register` again to continue"]
+
+    def register(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            return lab.register_base("sles", self.root)
+
+    def live_console(self, staging, pid=QEMU_PID):
+        self.pidfile.write_text(f"{pid}\n")
+        self.alive.add(pid)
+        self.cmdlines[pid] = (b"/usr/bin/qemu-system-x86_64\0-pidfile\0" + os.fsencode(self.pidfile)
+                              + b"\0-drive\0file=" + os.fsencode(real(staging))
+                              + b",if=virtio,format=qcow2\0")
+
+    # (a)
+    def test_refused_without_a_terminal(self):
+        staging = self.stage()
+        before = self.staging_state(staging)
+        for stdin, stdout in ((False, True), (True, False), (False, False)):
+            with self.subTest(stdin=stdin, stdout=stdout):
+                self.tty.update(stdin=stdin, stdout=stdout)
+                code, out, err = self.main("base", "sles", "--register")
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertEqual(err, "lab: base --register needs a person at a terminal "
+                                      "(stdin and stdout); refused\n")
+                self.assertEqual(self.spawned, [])
+                self.assertEqual(self.staging_state(staging), before)
+                self.assertFalse(self.pidfile.exists())
+
+    def test_terminal_is_checked_before_any_file(self):
+        self.tty["stdin"] = False
+        code, _out, err = self.main("base", "sles", "--register")   # no staging file either
+        self.assertEqual(code, 1)
+        self.assertIn("needs a person at a terminal", err)
+        code, _out, err = self.main("base", "../x", "--register")   # nor a bad name
+        self.assertEqual(code, 1)
+        self.assertIn("needs a person at a terminal", err)
+
+    def test_bad_name_is_exit_2(self):
+        for name in ("../x", "A", "x.staging", "x/y"):
+            with self.subTest(name=name):
+                self.assertEqual(self.code(lab.register_base, name, self.root).code, 2)
+        self.assertEqual(self.spawned, [])
+
+    # (b)
+    def test_missing_or_linked_staging_is_refused(self):
+        code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("is missing", err)
+        self.assertIn("base sles --image", err)
+        outside = self.root / "outside.qcow2"
+        outside.write_bytes(BASE_DATA)
+        (self.paths.bases / "sles.staging.qcow2").symlink_to(outside)
+        code, _out, err = self.main("base", "sles", "--register")
+        self.assertEqual(code, 1)
+        self.assertIn("is not a regular file", err)
+        self.assertEqual(outside.read_bytes(), BASE_DATA)
+        self.assertEqual(stat_mode(outside), 0o644)
+        self.assertEqual(self.spawned, [])
+
+    # (c)
+    def test_already_protected_is_refused(self):
+        staging = self.stage()
+        for name in ("sles.pristine.qcow2", "sles.qcow2"):
+            with self.subTest(name=name):
+                sealed = self.paths.bases / name
+                sealed.write_bytes(b"sealed")
+                code, _out, err = self.main("base", "sles", "--register")
+                self.assertEqual(code, 1)
+                self.assertIn(f"{lab.display(sealed)} exists; sles is already protected, "
+                              "registration is done once", err)
+                self.assertEqual(self.spawned, [])
+                self.assertFalse(self.pidfile.exists())
+                self.assertEqual(staging.read_bytes(), BASE_DATA)
+                sealed.unlink()
+
+    # (d)
+    def test_argv_is_the_template(self):
+        staging = self.stage()
+        self.register()
+        self.assertEqual(len(self.spawned), 1)
+        args, kwargs = self.spawned[0]
+        self.assertEqual(kwargs, {})                    # inherited descriptors, no options
+        argv = args[0]
+        self.assertEqual(len(args), 1)
+        self.assertEqual(argv, [
+            "qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "2",
+            "-m", "2048", "-display", "none", "-monitor", "none", "-no-reboot",
+            "-serial", "stdio", "-pidfile", real(self.pidfile),
+            "-drive", f"file={real(staging)},if=virtio,format=qcow2",
+            "-nic", "user,model=virtio-net-pci"])
+        for word in ("-netdev", "-net", "-cdrom", "-bios", "-device"):
+            self.assertNotIn(word, argv)
+        self.assertFalse(any("hostfwd" in a or "readonly" in a or "restrict" in a
+                             for a in argv))
+        self.assertEqual(argv.count("-drive"), 1)
+        self.assertEqual(argv[argv.index("-serial") + 1], "stdio")
+        self.assertTrue(argv[argv.index("-pidfile") + 1].endswith("/register-sles.pid"))
+        self.assertEqual(argv[argv.index("-nic") + 1], "user,model=virtio-net-pci")
+
+    # (e)
+    def test_stdin_is_never_read_and_stdout_holds_only_the_result(self):
+        staging = self.stage()
+        with mock.patch.object(sys, "stdin", NoReadStdin()):
+            code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.splitlines(), self.result_lines(staging))
+        self.assertEqual(err, "lab: console of sles on this terminal; run `poweroff` in the "
+                              "guest when done (Ctrl-C ends QEMU at once)\n")
+
+    # (f)
+    def test_pidfile_is_removed_in_every_end(self):
+        self.stage()
+        cases = ({}, {"write_pid": False}, {"remove_pid": True}, {"rc": 1},
+                 {"wait_error": OSError(5, "boom")}, {"interrupt": True})
+        for options in cases:
+            with self.subTest(options=options):
+                self.options = options
+                code, _out, _err = self.main("base", "sles", "--register")
+                self.assertEqual(code, 1 if "rc" in options or "wait_error" in options else 0)
+                self.assertFalse(os.path.lexists(self.pidfile))
+                self.assertEqual(sorted(p.name for p in self.paths.cache.iterdir()
+                                        if p.name.startswith("register-")), [])
+
+    def test_wait_error_propagates_after_cleanup(self):
+        self.stage()
+        self.options = {"wait_error": OSError(5, "boom")}
+        with self.assertRaises(OSError):
+            self.register()
+        self.assertFalse(self.pidfile.exists())
+
+    # (g)
+    def test_exit_codes_and_interrupt(self):
+        staging = self.stage()
+        code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.splitlines(), self.result_lines(staging))
+        self.options = {"rc": 1}
+        code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("qemu exited with status 1", err)
+        self.assertIn(f"{lab.display(staging)} is kept", err)
+        self.assertEqual(staging.read_bytes(), BASE_DATA)
+        self.options = {"interrupt": True}
+        code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.processes[-1].waits, 2)
+        self.assertEqual(out.splitlines(), self.result_lines(staging))
+
+    # (h)
+    def test_nothing_but_qemu_touches_the_staging_file(self):
+        staging = self.stage()
+        before = self.staging_state(staging)
+        listing = sorted(p.name for p in self.paths.bases.iterdir())
+        for options in ({}, {"rc": 1}):
+            self.options = options
+            self.main("base", "sles", "--register")
+            self.assertEqual(self.staging_state(staging), before)
+            self.assertFalse(self.paths.protected.exists())
+            self.assertFalse(self.paths.registered_lock.exists())
+            self.assertFalse((self.paths.bases / "sles.qcow2.from").exists())
+            self.assertFalse((self.paths.bases / "sles.pristine.qcow2").exists())
+            self.assertEqual(sorted(p.name for p in self.paths.bases.iterdir()), listing)
+        self.assertEqual(self.run_rec.calls, [])
+
+    # (i)
+    def test_live_console_refuses_and_signals_nothing(self):
+        staging = self.stage()
+        self.live_console(staging)
+        code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn(f"a registration console for sles is already running "
+                      f"(pid {self.QEMU_PID})", err)
+        self.assertEqual(self.spawned, [])
+        self.assertEqual(self.pidfile.read_text(), f"{self.QEMU_PID}\n")
+
+    def test_dead_or_reused_pid_file_is_removed(self):
+        staging = self.stage()
+        seen = []
+        for case in ("dead", "sleep", "other qemu"):
+            with self.subTest(case=case):
+                self.pidfile.write_text("778\n")
+                self.alive.discard(778)
+                if case == "sleep":
+                    self.alive.add(778)
+                    self.cmdlines[778] = b"sleep\0" + os.fsencode(real(staging)) + b"\0"
+                elif case == "other qemu":
+                    self.alive.add(778)
+                    self.cmdlines[778] = (b"qemu-system-x86_64\0-drive\0file="
+                                          + os.fsencode(real(staging)) + b"x,if=virtio\0")
+                self.options = {"write_pid": False}
+                orig = lab.SPAWN_CONSOLE
+
+                def check(argv, orig=orig):
+                    seen.append(self.pidfile.exists())
+                    return orig(argv)
+                with mock.patch.object(lab, "SPAWN_CONSOLE", check):
+                    code, _out, err = self.main("base", "sles", "--register")
+                self.assertEqual(code, 0, err)
+                self.assertFalse(self.pidfile.exists())
+        self.assertEqual(seen, [False, False, False])     # removed before the boot
+
+    def test_protect_waits_for_the_console(self):
+        staging = self.stage()
+        self.live_console(staging)
+        before = self.staging_state(staging)
+        code, out, err = self.main("base", "sles", "--protect")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn(f"a registration console for sles is still running (pid {self.QEMU_PID}); "
+                      "power the guest off before --protect", err)
+        self.assertEqual(self.staging_state(staging), before)
+        self.assertFalse(self.paths.protected.exists())
+        self.alive.clear()                              # the console is gone: a dead pid file
+        code, _out, err = self.main("base", "sles", "--protect")
+        self.assertEqual(code, 0, err)
+        self.assertFalse(self.pidfile.exists())
+        self.assertTrue((self.paths.bases / "sles.pristine.qcow2").exists())
+        self.assertEqual(self.spawned, [])
+
+    # (j)
+    def test_spawn_failure_and_protected_staging(self):
+        self.stage()
+        self.spawn_error = FileNotFoundError(2, "No such file or directory")
+        code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("cannot start qemu-system-x86_64: No such file or directory", err)
+        self.assertFalse(self.pidfile.exists())
+        self.spawn_error = None
+        (self.paths.bases / "sles.staging.qcow2").unlink()
+        staging = self.protect_file("sles.staging.qcow2", kind="registered", mode=0o644)
+        code, out, err = self.main("base", "sles", "--register")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(err.splitlines()[0], f"STOP protected: {real(staging)} register")
+        self.assertEqual(len(self.spawned), 1)          # only the failed spawn above
+
+    # (k)
+    def refused(self, items, tool="qemu-system-x86_64"):
+        with self.assertRaises(lab.LabError) as ctx:
+            lab.guarded_argv(tool, items, self.guard())
+        self.assertNotIsInstance(ctx.exception, lab.ProtectedStop)
+        self.assertEqual((ctx.exception.code, ctx.exception.cls), (1, "refused"))
+
+    def console_items(self, staging, pid=None, extra=()):
+        return ["-pidfile", lab.dst(pid or self.pidfile),
+                "-drive", lab.arg(lab.STAGING, staging, "file={},if=virtio,format=qcow2"),
+                *extra]
+
+    def test_guard_staging_role(self):
+        staging = self.stage()
+        argv = lab.guarded_argv("qemu-system-x86_64", self.console_items(staging), self.guard())
+        self.assertIn(f"file={real(staging)},if=virtio,format=qcow2", argv)
+        overlay = self.vm("vm1") / "overlay.qcow2"
+        other = self.paths.downloads / "x.staging.qcow2"
+        other.write_bytes(b"x")
+        plain = self.paths.bases / "x.qcow2"
+        plain.write_bytes(b"x")
+        link = self.paths.bases / "l.staging.qcow2"
+        link.symlink_to(staging)
+        cases = {
+            "missing": self.console_items(self.paths.bases / "gone.staging.qcow2",
+                                          self.paths.cache / "register-gone.pid"),
+            "not bases": self.console_items(other, self.paths.cache / "register-x.pid"),
+            "not staging": [lab.dst(self.pidfile), lab.arg(lab.STAGING, plain)],
+            "symlink": self.console_items(link, self.paths.cache / "register-l.pid"),
+            "two": self.console_items(staging, extra=[lab.arg(lab.STAGING, staging)]),
+            "drive": self.console_items(staging, extra=["-drive", lab.drive(overlay)]),
+            "src": self.console_items(staging, extra=[lab.src(self.paths.downloads / "x")]),
+            "netdev": self.console_items(staging, extra=["-netdev", "user,id=n0"]),
+            "net": self.console_items(staging, extra=["-net", "user"]),
+            "hostfwd": self.console_items(staging, extra=[
+                "-nic", "user,hostfwd=tcp:127.0.0.1:2222-:22"]),
+            "vm pid": self.console_items(staging, self.paths.vms / "vm1" / "pid"),
+            "other pid": self.console_items(staging, self.paths.cache / "register-x.pid"),
+            "two dst": self.console_items(staging, extra=[lab.dst(self.paths.cache / "y")]),
+            "no dst": ["-drive", lab.arg(lab.STAGING, staging)],
+        }
+        for case, items in cases.items():
+            with self.subTest(case=case):
+                self.refused(items)
+
+    def test_guard_staging_role_never_in_qemu_img(self):
+        staging = self.stage()
+        for items in (["info", lab.arg(lab.STAGING, staging)],
+                      ["check", lab.arg(lab.STAGING, staging)],
+                      ["resize", lab.arg(lab.STAGING, staging), "10G"],
+                      ["snapshot", "-c", "x", lab.arg(lab.STAGING, staging)]):
+            with self.subTest(items=items):
+                self.refused(items, tool="qemu-img")
+
+    def test_guard_overlay_argv_still_needs_vms(self):
+        overlay = self.vm("vm1") / "overlay.qcow2"
+        self.refused(["-drive", lab.drive(overlay), "-pidfile", lab.dst(self.pidfile)])
+        argv = lab.guarded_argv("qemu-system-x86_64",
+                                ["-drive", lab.drive(overlay),
+                                 "-pidfile", lab.dst(self.paths.vms / "vm1" / "pid")],
+                                self.guard())
+        self.assertEqual(argv[-1], real(self.paths.vms / "vm1" / "pid"))
+
+    # (l)
+    def test_base_does_not_handle_signals(self):
+        self.assertEqual(lab.INTERRUPT_VERBS, ("run", "up"))
+        self.stage()
+        self.assertEqual(self.main("base", "sles", "--register")[0], 0)
+        self.assertEqual(self.set_signal_calls, [])
 
 
 def stat_mode(path):
