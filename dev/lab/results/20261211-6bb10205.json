@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "run_id": "20261211-6bb10205",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+ "row": {
+  "family": "sles",
+  "command": "rpm -qa --last",
+  "fingerprint": "ee2023a91603d9d030ccf994f9d25248a336e650eddd5bf86d38ef541f6b6b8b"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-history-sources-rpm-zypp-dnf-and-dpkg.toml",
+  "sha256": "c4ec6f1d0856a4fc24edb11a455390c384deaf329c2aef6cfb5dbfb026d71d5a"
+ },
+ "target": {
+  "name": "sles16",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles16",
+  "image": "sles16-minimal-cloud",
+  "image_digest": "sha256:cf8ee028ce30b60070da05c90cc19d8387944bcc6398526854b0a872b33b2019",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.0-160000.40-default",
+  "os_release_id": "sles",
+  "version_id": "16.0"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T10:47:07Z",
+ "finished": "2026-12-11T10:47:08Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 9,
+   "stdout_bytes": 1447,
+   "stdout_sha256": "8c1a779cf3586bee98415538115e173894fbdf86dc43fbc6e8299c29dda3c4be",
+   "excerpt": "Refreshing service 'SUSE_Linux_Enterprise_Server_16.0_x86_64'. Retrieving repository 'SLE-Product-SLES-16.0' metadata [... Looking for gpg keys in repository SLE-Product-SLES-16.0.   gpgkey=*** ..............done] Building repository 'SLE-Product-SLES-16.0' cache [....done] All repositories have been refreshed. Refreshing service 'SUSE_Linux_Enterprise_Server_16.0_x86_64'. Loading repository data... Reading installed packages... Resolving package dependencies...  The following NEW package is going to be ins",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 3274,
+   "stdout_sha256": "2008624c32446754cb4fa82a9b3753923c8506b8c7a0d71f8f0896e8376039dc",
+   "excerpt": "# Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: ",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 30303,
+   "stdout_sha256": "9dce7668097ce37f717fa67e073392abb4b6d92029c7be50b780ef6f771c7c66",
+   "excerpt": "zypper-log-1.14.101-160000.1.1.noarch         Fri 11 Dec 2026 10:46:43 AM UTC zypper-needs-restarting-1.14.101-160000.1.1.noarch Thu 10 Sep 2026 01:31:18 PM UTC zypper-lifecycle-plugin-0.6.1601367426.843fe7a-160000.2.2.noarch Thu 10 Sep 2026 01:31:18 PM UTC zypper-1.14.101-160000.1.1.x86_64             Thu 10 Sep 2026 01:31:18 PM UTC zstd-1.5.7-160000.2.2.x86_64                  Thu 10 Sep 2026 01:31:18 PM UTC xz-5.8.1-160000.3.1.x86_64                    Thu 10 Sep 2026 01:31:18 PM UTC xtables-plugins-1.8.",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^glibc-",
+   "passed": true,
+   "detail": "line 325"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}

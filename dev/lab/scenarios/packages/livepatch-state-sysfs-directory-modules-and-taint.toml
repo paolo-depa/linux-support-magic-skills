@@ -22,6 +22,12 @@ family = "sles"
 release = "sles15sp7"
 image = "sles15sp7-devtools"
 
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-minimal-cloud"
+
 # Card row 1. Details: "`/sys/kernel/livepatch` existed on one host (kernel
 # 7.3.5) and was empty; what its entries mean is not checked."
 # Both guest kernels (6.12.118+deb13-cloud-amd64 and 5.14.0-741.27.1.el9_9.x86_64)
@@ -30,7 +36,7 @@ image = "sles15sp7-devtools"
 [[row]]
 family = "all"
 command = "ls -la /sys/kernel/livepatch"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true
@@ -45,7 +51,7 @@ pattern = '^total [0-9]+$'
 [[row]]
 family = "all"
 command = "lsmod"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true
@@ -59,7 +65,7 @@ pattern = '^Module'
 [[row]]
 family = "all"
 command = "cat /proc/sys/kernel/tainted"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true

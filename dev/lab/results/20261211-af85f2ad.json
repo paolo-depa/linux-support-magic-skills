@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261211-af85f2ad",
+ "mode": "lab",
+ "goal": "command",
+ "card": "livepatch-state-sysfs-directory-modules-and-taint",
+ "row": {
+  "family": "all",
+  "command": "lsmod",
+  "fingerprint": "d98c5c708af8c919407ce5b3e4799c6d92a9dd745433ac6d41338c5325165ce9"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/livepatch-state-sysfs-directory-modules-and-taint.toml",
+  "sha256": "f8fb3a4113dba163ff2ccd67e962f535f5a48e1b0309787a43ab37ae15d1e057"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-devtools",
+  "image_digest": "sha256:239d0835b003036014848f673b9a73b5f44e463e0d019ddba341297ae34fe289",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T10:41:56Z",
+ "finished": "2026-12-11T10:41:56Z",
+ "duration_s": 1,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 1800,
+   "stdout_sha256": "c03574778f31381ea8bb07c427d8fd7255e5a26103dedd02f26f25d927511673",
+   "excerpt": "Module                  Size  Used by af_packet              65536  0 iscsi_ibft             12288  0 iscsi_boot_sysfs       20480  1 iscsi_ibft rfkill                 40960  3 isofs                  61440  0 nls_iso8859_1          12288  1 nls_cp437              16384  1 vfat                   24576  1 fat                   106496  1 vfat button                 24576  0 fuse                  204800  1 configfs               61440  1 dmi_sysfs              28672  0 ip_tables              36864  0 x_tables  ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^Module",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}

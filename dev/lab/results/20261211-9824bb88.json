@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "run_id": "20261211-9824bb88",
+ "mode": "lab",
+ "goal": "command",
+ "card": "rpm-database-check-on-a-copy-before-rebuild",
+ "row": {
+  "family": "sles",
+  "command": "rpm --dbpath <COPY> -qa",
+  "fingerprint": "04a48411a7d3e56dae7674492d6aa4a03d84c12fde467c2219003092b603329e"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/rpm-database-check-on-a-copy-before-rebuild.toml",
+  "sha256": "23ce79f713f727e06972b8cb7b8b9439a8ce8699297fd83d06d7767a8ddfdc1c"
+ },
+ "target": {
+  "name": "sles16",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles16",
+  "image": "sles16-minimal-cloud",
+  "image_digest": "sha256:cf8ee028ce30b60070da05c90cc19d8387944bcc6398526854b0a872b33b2019",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.0-160000.40-default",
+  "os_release_id": "sles",
+  "version_id": "16.0"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T10:56:35Z",
+ "finished": "2026-12-11T10:56:37Z",
+ "duration_s": 2,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 14570,
+   "stdout_sha256": "fcb5bc104652dca59e637f2f73642f63899c97fe37fab6d406238413e69a92f5",
+   "excerpt": "permissions-1699_20250120-160000.2.2.x86_64 hwdata-0.406-160000.1.1.noarch gpg-pubkey-09d9ea69-68595a8c branding-SLE-16-160000.2.2.x86_64 compat-usrmerge-tools-84.87-160000.2.2.x86_64 crypto-policies-20250714.cd6043a-160000.3.1.noarch libldap-data-2.6.13+157-160000.1.1.noarch system-user-root-20190513-160000.2.2.noarch filesystem-84.87-160000.2.2.x86_64 glibc-2.40-160000.7.1.x86_64 terminfo-base-6.5.20250531-160000.3.1.x86_64 libncurses6-6.5.20250531-160000.3.1.x86_64 libzstd1-1.5.7-160000.2.2.x86_64 libz1-",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^glibc-",
+   "passed": true,
+   "detail": "line 10"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}

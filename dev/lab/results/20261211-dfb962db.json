@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "run_id": "20261211-dfb962db",
+ "mode": "lab",
+ "goal": "command",
+ "card": "rpm-database-check-on-a-copy-before-rebuild",
+ "row": {
+  "family": "sles",
+  "command": "rpmdb --verifydb --dbpath <COPY>",
+  "fingerprint": "3ab9dd8bb8ca00be0c8d16857e5aa088b67e40cf571d00de300a9e38923a813c"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/rpm-database-check-on-a-copy-before-rebuild.toml",
+  "sha256": "23ce79f713f727e06972b8cb7b8b9439a8ce8699297fd83d06d7767a8ddfdc1c"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-devtools",
+  "image_digest": "sha256:239d0835b003036014848f673b9a73b5f44e463e0d019ddba341297ae34fe289",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T10:53:11Z",
+ "finished": "2026-12-11T10:53:13Z",
+ "duration_s": 1,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

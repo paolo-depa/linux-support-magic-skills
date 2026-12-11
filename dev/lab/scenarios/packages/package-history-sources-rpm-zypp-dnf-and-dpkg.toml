@@ -41,6 +41,13 @@ release = "sles15sp7"
 image = "sles15sp7-devtools"
 packages = ["zypper-log"]
 
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-minimal-cloud"
+packages = ["zypper-log"]
+
 # Card row 1 (rhel). Details: "`rpm -qa --last` orders the package listing by
 # install time, latest first (man rpm)." glibc is always installed.
 [[row]]
@@ -96,7 +103,7 @@ pattern = ' install '
 [[row]]
 family = "sles"
 command = "rpm -qa --last"
-targets = ["sles15sp7"]
+targets = ["sles15sp7", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = false
@@ -114,7 +121,7 @@ pattern = '^glibc-'
 [[row]]
 family = "sles"
 command = "zypper-log"
-targets = ["sles15sp7"]
+targets = ["sles15sp7", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = false

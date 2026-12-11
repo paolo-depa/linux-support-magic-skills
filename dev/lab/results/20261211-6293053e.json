@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "run_id": "20261211-6293053e",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+ "row": {
+  "family": "sles",
+  "command": "zypper-log",
+  "fingerprint": "5c848a0138a321f0a9897f957c0078e765d3abfc6448a2dee7033f9895aed168"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-history-sources-rpm-zypp-dnf-and-dpkg.toml",
+  "sha256": "c4ec6f1d0856a4fc24edb11a455390c384deaf329c2aef6cfb5dbfb026d71d5a"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-devtools",
+  "image_digest": "sha256:239d0835b003036014848f673b9a73b5f44e463e0d019ddba341297ae34fe289",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T10:46:04Z",
+ "finished": "2026-12-11T10:46:05Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 19,
+   "stdout_bytes": 3499,
+   "stdout_sha256": "68f7e98677903ff23c054ac6b15c5d383a12b27312d7848e20c990b30e5440d7",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Desktop_Applications_Module_15_SP7_x86_64'. Refreshing service 'Development_Tools_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Retrieving repository 'SLE-Module-Basesystem15-SP7-Updates' metadata [.. Looking for gpg ke",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 16403,
+   "stdout_sha256": "70002b90d06431bcf6624c76002fb8c215fa432fe9fabd4e7416a69782e7e008",
+   "excerpt": "2026-12-10 15:40:22|radd   |SUSE_Linux_Enterprise_Server_15_SP7_x86_64:SLE-Product-SLES15-SP7-Updates|https://updates.suse.com/SUSE/Updates/SLE-Product-SLES/15-SP7/x86_64/update?sHAASnxeMf0E7pMG08PrmZOZSUkgFRVVIfI3ygnyBBo6m_0IL1qhQCEMjMhgBKyRNCeiQL5PsOZTVG7tXSnZNcNHbY-QDzThs90qyrioZjpjfnDdXnM-p3M2sHykQzwwtqXBO8Eo41C4mY6DCt4SONm4ZS4-5OobTcATVw| 2026-12-10 15:40:22|radd   |SUSE_Linux_Enterprise_Server_15_SP7_x86_64:SLE-Product-SLES15-SP7-Debuginfo-Updates|https://updates.suse.com/SUSE/Updates/SLE-Product-SLES",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 7529,
+   "stdout_sha256": "f08849a3e03a6d37fd84221d26a93266df17c621d948aff7f757e818b195c355",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Desktop_Applications_Module_15_SP7_x86_64'. Refreshing service 'Development_Tools_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Repository priorities are without effect. All enabled repositories share the same priority.",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 7073,
+   "stdout_sha256": "f32ab1b62b9218f206bc6f1c7d1b583229ac26b816239b2210f47304def19c8d",
+   "excerpt": "TIME                PID      VER  CMD 2026-11-10 10:46   2653 1.14.101  zypper --non-interactive --gpg-auto-import-keys --pkg-cache-dir /var/cache/kiwi/packages --reposd-dir /var/cache/kiwi/zypper/repos --solv-cache-dir /var/cache/kiwi/zypper/solv --cache-dir /var/cache/kiwi/zypper --raw-cache-dir /var/cache/kiwi/zypper/raw --config /kiwi_zypper.config install --download in-advance --auto-agree-with-licenses --no-recommends -- SUSEConnect aaa_base-extras acl audit chrony cloud-init cloud-init-config-suse co",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^TIME +PID +VER +CMD",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}
