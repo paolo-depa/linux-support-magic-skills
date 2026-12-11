@@ -51,6 +51,7 @@ package | psmisc | rhel | - | distro | none:distro repository package | 64 | yes
 image | sles15sp7-devtools | sles | sles15sp7 | manual:SLES15-SP7-Minimal-VM.x86_64-Cloud-QU6.qcow2 | none:manual file; the human's own image, never fetched | 2048 | no | yes
 image | sles15sp7-lg | sles | sles15sp7 | manual:sles15sp7-lg.qcow2 | none:manual file; grown copy of the registered sles15sp7-devtools base, never fetched | 3072 | no | yes
 image | sles16-minimal-cloud | sles | sles16 | manual:SLES-16.0-Minimal-VM.x86_64-Cloud-QU4.qcow2 | none:manual file; the human's own image, never fetched | 2048 | no | yes
+image | sles16-lg | sles | sles16 | manual:sles16-lg.qcow2 | none:manual file; grown copy of the registered sles16-minimal-cloud base, never fetched | 3072 | no | yes
 package | gcc | sles | - | distro | none:distro repository package | 512 | no | yes
 package | binutils | sles | - | distro | none:distro repository package | 128 | no | yes
 package | strace | sles | - | distro | none:distro repository package | 64 | no | yes

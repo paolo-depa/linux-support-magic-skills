@@ -24,6 +24,13 @@ release = "sles15sp7"
 image = "sles15sp7-lg"
 packages = ["gcc"]
 
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-lg"
+packages = ["gcc"]
+
 # Card row 1: build the reproducer. gcc is silent on success, so the only
 # check is exit_code (not positive); the row stays tag-ineligible on purpose
 # ("no output check"). changes_state = true: it writes a binary, so the
@@ -31,7 +38,7 @@ packages = ["gcc"]
 [[row]]
 family = "all"
 command = "gcc -g -O0 -fsanitize=address -o <BIN> <SRC>"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = true
 kernel_dependent = false
@@ -59,7 +66,7 @@ equals = 0
 [[row]]
 family = "all"
 command = "./<BIN>"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = false

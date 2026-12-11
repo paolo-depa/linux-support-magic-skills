@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261211-1f242294",
+ "mode": "lab",
+ "goal": "command",
+ "card": "valgrind-memcheck-report-decode",
+ "row": {
+  "family": "all",
+  "command": "valgrind -q --leak-check=full --track-origins=yes --error-exitcode=9 ./<BIN>",
+  "fingerprint": "8fab391ec9d6f177af65eb4aa5ab3e836a27bd5c2df7487f5a60e1f83ff2291c"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/valgrind-memcheck-report-decode.toml",
+  "sha256": "feec6ceb46e341c4b108725975d7b96d3cb6b5b03d4ab5c7582a9ac74aafbba3"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T20:04:14Z",
+ "finished": "2026-12-11T20:04:15Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 13,
+   "stdout_bytes": 17707,
+   "stdout_sha256": "997a0e54f683603f83653cc09811f2b608205b2e742663ba8795da555de49ae3",
+   "excerpt": "Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B] Get:2 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B] Get:3 https://deb.debian.org/debian trixie InRelease [140 kB] Get:4 https://deb.debian.org/debian trixie-updates InRelease [47.3 kB] Get:5 https://deb.debian.org/debian trixie-backports InRelease [54.0 kB] Get:6 https://deb.debian.org/debian-security trixie-security InRelease [43.4 kB] Get:7 https://deb.debian.org/debian trixie/main Sources [10.5 MB] Get:8 https://deb.debian.org/debia",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 1900,
+   "stdout_sha256": "c5dedfa264334fb33bfb2b09252fc196d0af9ca8eff9053cd771dcef84422700",
+   "excerpt": " Start-Date: 2026-12-11  20:03:52 Commandline: apt-get install -y --no-install-recommends gcc libc6-dev valgrind Requested-By: lab (1000) Install: libgomp1:amd64 (14.2.0-19, automatic), libgcc-14-dev:amd64 (14.2.0-19, automatic), gcc-14:amd64 (14.2.0-19, automatic), libctf-nobfd0:amd64 (2.44-3, automatic), gcc-x86-64-linux-gnu:amd64 (4:14.2.0-1, automatic), libtsan2:amd64 (14.2.0-19, automatic), cpp:amd64 (4:14.2.0-1, automatic), gcc:amd64 (4:14.2.0-1), libhwasan0:amd64 (14.2.0-19, automatic), libbinutils:a",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 9,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 9",
+   "passed": true,
+   "detail": "exit code 9"
+  },
+  {
+   "form": "regex",
+   "spec": "definitely lost",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}

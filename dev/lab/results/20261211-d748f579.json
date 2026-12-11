@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261211-d748f579",
+ "mode": "lab",
+ "goal": "command",
+ "card": "asan-report-decode",
+ "row": {
+  "family": "all",
+  "command": "./<BIN>",
+  "fingerprint": "aab1d9ef184fd0d98642efdfeb7730bf52110aaa85d69ce1b69e3fc4ce93fc6a"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/asan-report-decode.toml",
+  "sha256": "3607385b130201be3b1ba7d144d6eeb28c768e3c2b25bae08ad2e00834d0e3b6"
+ },
+ "target": {
+  "name": "sles16",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles16",
+  "image": "sles16-lg",
+  "image_digest": "sha256:35f6164cff716995c1b7ac7a2ad71eca494d606d7e26b3b8f479c431a46bd6d1",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.0-160000.40-default",
+  "os_release_id": "sles",
+  "version_id": "16.0"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T19:58:48Z",
+ "finished": "2026-12-11T19:58:51Z",
+ "duration_s": 2,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 11,
+   "stdout_bytes": 6114,
+   "stdout_sha256": "fe570f680a060dcf820351cdfe5dfbdae53dfac303d35cc9b37db2901cbdf2fa",
+   "excerpt": "Retrieving repository 'SLE-Product-SLES-16.0' metadata [... Looking for gpg keys in repository SLE-Product-SLES-16.0.   gpgkey=*** ............done] Building repository 'SLE-Product-SLES-16.0' cache [....done] All repositories have been refreshed. Loading repository data... Reading installed packages... Resolving package dependencies...  The following 21 NEW packages are going to be installed:   binutils cpp cpp15 gcc gcc15 glibc-devel libasan8 libatomic1 libctf0 libctf-nobfd0 libgomp1 libhwasan0 libisl23 l",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 8374,
+   "stdout_sha256": "b0d311d2af0af1b3de6eac03a2a0b746c1c1818868565a549152415d5ed9ecc2",
+   "excerpt": "# Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK 2026-12-10 10:15:18|radd",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 1,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 1",
+   "passed": true,
+   "detail": "exit code 1"
+  },
+  {
+   "form": "regex",
+   "spec": "ERROR: AddressSanitizer",
+   "passed": true,
+   "detail": "line 2"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}
