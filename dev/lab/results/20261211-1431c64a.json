@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "run_id": "20261211-1431c64a",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-last-syscalls-before-a-crash",
+ "row": {
+  "family": "all",
+  "command": "tail -n 30 <TRACE>",
+  "fingerprint": "7f78fbe1306a53fd71cf72943c304e5704cf6f08ecd9e2994d43dc6283fed1b2"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-last-syscalls-before-a-crash.toml",
+  "sha256": "77111a19c6b8ec6eefc1eca97be55289e7829db206e24b4a488b0810be622300"
+ },
+ "target": {
+  "name": "sles16",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles16",
+  "image": "sles16-minimal-cloud",
+  "image_digest": "sha256:cf8ee028ce30b60070da05c90cc19d8387944bcc6398526854b0a872b33b2019",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.0-160000.40-default",
+  "os_release_id": "sles",
+  "version_id": "16.0"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T11:55:52Z",
+ "finished": "2026-12-11T11:55:54Z",
+ "duration_s": 2,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 6,
+   "stdout_bytes": 1416,
+   "stdout_sha256": "26ff3a010b09f36e04f9fe81fdc86a095adc01156be237dbf931d7a0111f61ad",
+   "excerpt": "Refreshing service 'SUSE_Linux_Enterprise_Server_16.0_x86_64'. Retrieving repository 'SLE-Product-SLES-16.0' metadata [... Looking for gpg keys in repository SLE-Product-SLES-16.0.   gpgkey=*** ..............done] Building repository 'SLE-Product-SLES-16.0' cache [....done] All repositories have been refreshed. Refreshing service 'SUSE_Linux_Enterprise_Server_16.0_x86_64'. Loading repository data... Reading installed packages... Resolving package dependencies...  The following NEW package is going to be ins",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 3397,
+   "stdout_sha256": "870eeec34f732cb8fe6755e889dc6f1e47d3ec46922f87404a21f42f10780ef5",
+   "excerpt": "# Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 dig",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 2,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 1444,
+   "stdout_sha256": "c85d549371e2ebcb2284c835c4f478514c94700cf11bcbb83541f2d3ee56516a",
+   "excerpt": "% time     seconds  usecs/call     calls    errors syscall ------ ----------- ----------- --------- --------- ----------------  28.81    0.000157         157         1           execve  25.69    0.000140           3        38        20 openat  15.60    0.000085           4        20           mmap   8.44    0.000046           2        20           close   6.42    0.000035           1        18           fstat   3.12    0.000017          17         1           clock_nanosleep   2.94    0.000016           5  ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^% time +seconds +usecs/call +calls +errors +syscall$",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}

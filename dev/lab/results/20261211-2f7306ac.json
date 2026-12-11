@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "run_id": "20261211-2f7306ac",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-output-line-formats",
+ "row": {
+  "family": "all",
+  "command": "grep -n \"^+++ \" <TRACE>",
+  "fingerprint": "97fa483931f5a41cc95552c348e158a059012edb81131a2a156b36d74737a6e8"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-output-line-formats.toml",
+  "sha256": "51f51a21e5d9fffecc585e93845bc1d146425af140c4f938f7787c5fc6487301"
+ },
+ "target": {
+  "name": "sles16",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles16",
+  "image": "sles16-minimal-cloud",
+  "image_digest": "sha256:cf8ee028ce30b60070da05c90cc19d8387944bcc6398526854b0a872b33b2019",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.0-160000.40-default",
+  "os_release_id": "sles",
+  "version_id": "16.0"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T12:00:09Z",
+ "finished": "2026-12-11T12:00:10Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "injected",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 6,
+   "stdout_bytes": 1415,
+   "stdout_sha256": "ac04a73c9d1248e53d28f2bbae83dfa67214e255bcac8a897089d39fd314c025",
+   "excerpt": "Refreshing service 'SUSE_Linux_Enterprise_Server_16.0_x86_64'. Retrieving repository 'SLE-Product-SLES-16.0' metadata [... Looking for gpg keys in repository SLE-Product-SLES-16.0.   gpgkey=*** .............done] Building repository 'SLE-Product-SLES-16.0' cache [....done] All repositories have been refreshed. Refreshing service 'SUSE_Linux_Enterprise_Server_16.0_x86_64'. Loading repository data... Reading installed packages... Resolving package dependencies...  The following NEW package is going to be inst",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 3397,
+   "stdout_sha256": "f6e791faaedf7eec6854e0eb8c8e0596a04f82799f48fabd251d330f3ff7a2b6",
+   "excerpt": "# Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 dig",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 30,
+   "stdout_sha256": "581da8736d9b2af5e4e87f2cde7ad4028f59e4c2c153e964033889f690daf827",
+   "excerpt": "227:+++ killed by SIGTERM +++ ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "killed by SIGTERM",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

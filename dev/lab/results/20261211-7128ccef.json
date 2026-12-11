@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "run_id": "20261211-7128ccef",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-last-syscalls-before-a-crash",
+ "row": {
+  "family": "all",
+  "command": "strace -c -o <SUMMARY_FILE> <PROG> <ARGS>",
+  "fingerprint": "e68296c082fd7439d63e146db2c27ec78657ed769d002fa690e50f73c8f583bf"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-last-syscalls-before-a-crash.toml",
+  "sha256": "77111a19c6b8ec6eefc1eca97be55289e7829db206e24b4a488b0810be622300"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-devtools",
+  "image_digest": "sha256:239d0835b003036014848f673b9a73b5f44e463e0d019ddba341297ae34fe289",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-11T11:50:11Z",
+ "finished": "2026-12-11T11:51:49Z",
+ "duration_s": 98,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": true,
+  "reverted": true
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 12,
+   "stdout_bytes": 2977,
+   "stdout_sha256": "22753d783ee6d8ab16fd261f7b22c51a1f08129b2283570086f1d25f56e4553a",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Desktop_Applications_Module_15_SP7_x86_64'. Refreshing service 'Development_Tools_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Retrieving repository 'SLE-Module-Basesystem15-SP7-Updates' metadata [.. Looking for gpg ke",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 16476,
+   "stdout_sha256": "2a449e36a2c091e301cf8d5ff8cfe75a93c6937c25206c29926860f455e883a5",
+   "excerpt": "# Running in chroot, ignoring command 'reload-or-restart' 2026-12-10 15:40:22|radd   |SUSE_Linux_Enterprise_Server_15_SP7_x86_64:SLE-Product-SLES15-SP7-Pool|https://updates.suse.com/SUSE/Products/SLE-Product-SLES/15-SP7/x86_64/product?bbY337dMedcLlH7XDrudhg5DQAQSVPxNZJ7FCMM50gfD2xXWmetmLaTiEr1ZxeQmrQpG9qMsOnH_WVuocmhaioLyouRZY4PgLLzOrKWIa46HkHF8GCIp3Ha1NjgC2olbXp4MusDVES8u0nJgL8blmoog4XiYDLR7orpDnu63| 2026-12-10 15:40:22|radd   |SUSE_Linux_Enterprise_Server_15_SP7_x86_64:SLE-Product-SLES15-SP7-Updates|https",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

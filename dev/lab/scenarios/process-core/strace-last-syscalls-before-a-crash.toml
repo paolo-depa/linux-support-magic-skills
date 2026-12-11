@@ -25,6 +25,13 @@ release = "sles15sp7"
 image = "sles15sp7-devtools"
 packages = ["strace"]
 
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-minimal-cloud"
+packages = ["strace"]
+
 # Card row 2. Details: "`-c` counts calls, time and errors per syscall
 # (aggregate totals under `-f`) and cannot be combined with `-ff`."
 # With `-o` the summary goes to <SUMMARY_FILE> and stdout stays empty, so
@@ -32,7 +39,7 @@ packages = ["strace"]
 [[row]]
 family = "all"
 command = "strace -c -o <SUMMARY_FILE> <PROG> <ARGS>"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = true
 kernel_dependent = false
@@ -49,7 +56,7 @@ equals = 0
 [[row]]
 family = "all"
 command = "strace -ff -o <PREFIX> -tt -y <PROG> <ARGS>"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = true
 kernel_dependent = false
@@ -68,7 +75,7 @@ equals = 0
 [[row]]
 family = "all"
 command = "tail -n 30 <TRACE>"
-targets = ["deb13", "alma9", "sles15sp7"]
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = false
