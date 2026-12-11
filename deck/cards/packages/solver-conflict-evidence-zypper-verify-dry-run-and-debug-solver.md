@@ -12,6 +12,7 @@ symptoms: [dependency conflict, zypper verify, solver test case, nothing provide
 verified: unverified
 risk: intrusive
 updated: 2026-12-02
+lab_record: [20261210-2d14f666]
 ---
 
 # Collect solver conflict evidence with zypper dry-run
@@ -33,7 +34,7 @@ CONFIRM WITH HUMAN: `zypper verify` without `--dry-run` installs and removes pac
 | Family | Command | Verified |
 | - | - | - |
 | sles | `zypper verify --dry-run` | unverified |
-| sles | `zypper verify --dry-run --debug-solver` | unverified |
+| sles | `zypper verify --dry-run --debug-solver` | lab |
 | rhel | `dnf check` | unverified |
 | debian | `dpkg --audit` | man |
 | sles | `zypper verify` | unverified |

@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261210-e9bfd79e",
+ "mode": "lab",
+ "goal": "command",
+ "card": "livepatch-state-sysfs-directory-modules-and-taint",
+ "row": {
+  "family": "all",
+  "command": "lsmod",
+  "fingerprint": "d98c5c708af8c919407ce5b3e4799c6d92a9dd745433ac6d41338c5325165ce9"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/livepatch-state-sysfs-directory-modules-and-taint.toml",
+  "sha256": "cb172ec4bea6f06b0e71d688d06ad1884fc456bebbbb6251ad08dfc5eb55519a"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:08:25Z",
+ "finished": "2026-12-10T11:08:25Z",
+ "duration_s": 0,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 2237,
+   "stdout_sha256": "22765009d46c86a16a964a40cf5626fe2802a3e25b1e51534bb428e0f69ba7e1",
+   "excerpt": "Module                  Size  Used by rfkill                 40960  1 nls_utf8               12288  0 isofs                  65536  0 vfat                   24576  1 fat                   106496  1 vfat intel_rapl_msr         20480  0 intel_rapl_common      61440  1 intel_rapl_msr intel_uncore_frequency_common    16384  0 intel_pmc_core        155648  0 pmt_telemetry          16384  1 intel_pmc_core pmt_discovery          20480  1 pmt_telemetry pmt_class              16384  2 pmt_telemetry,pmt_discovery int",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^Module",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

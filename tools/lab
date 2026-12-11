@@ -4166,7 +4166,7 @@ INSTALL_COMMANDS = {
     "debian": ("set -e\nexport DEBIAN_FRONTEND=noninteractive\napt-get update\n"
                "apt-get install -y --no-install-recommends {names}"),
     "rhel": "dnf install -y {names}",
-    "sles": "zypper -n install --no-recommends {names}",
+    "sles": "set -e\nzypper -n refresh\nzypper -n install --no-recommends {names}",
 }
 PACKAGE_LOG_COMMANDS = {
     "debian": "tail -n 50 /var/log/apt/history.log",

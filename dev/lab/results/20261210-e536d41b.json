@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "run_id": "20261210-e536d41b",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-output-line-formats",
+ "row": {
+  "family": "all",
+  "command": "grep -n \"= -1 \" <TRACE>",
+  "fingerprint": "33f3075b962e76f22eb56ce22852b99b708cb1d2e8a58d5592071f8835fc8ab7"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-output-line-formats.toml",
+  "sha256": "ac4de814794002391adec3db22cc24bb7f5e0749dbb5176623ba70559c2ec336"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T16:06:29Z",
+ "finished": "2026-12-10T16:06:31Z",
+ "duration_s": 2,
+ "network": "setup",
+ "fixture": "injected",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 9,
+   "stdout_bytes": 1588,
+   "stdout_sha256": "78823a8e9b5321c4ca26c79f4d867fdf5bdfdc0696c1248ed43c113783ba4b05",
+   "excerpt": "AlmaLinux 9 - AppStream                          13 MB/s |  17 MB     00:01     AlmaLinux 9 - BaseOS                             13 MB/s |  15 MB     00:01     AlmaLinux 9 - Extras                             44 kB/s |  33 kB     00:00     Dependencies resolved. ================================================================================  Package          Architecture     Version               Repository        Size ================================================================================ Install",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 3299,
+   "stdout_sha256": "c8176e0de7b91b240c2403e5a0908e1f9b9e91717aa1b5d02d517daeb44237d4",
+   "excerpt": "2026-12-10T16:05:46+0000 DEBUG User-Agent: constructed: 'libdnf (AlmaLinux 9.9; generic; Linux.x86_64)' 2026-12-10T16:05:46+0000 DEBUG repo: downloading from remote: appstream 2026-12-10T16:05:46+0000 DEBUG countme: event triggered for appstream: bucket 1 2026-12-10T16:05:49+0000 DEBUG appstream: using metadata from Thu 10 Dec 2026 09:37:44 AM UTC. 2026-12-10T16:05:49+0000 DEBUG repo: downloading from remote: baseos 2026-12-10T16:05:49+0000 DEBUG countme: event triggered for baseos: bucket 1 2026-12-10T16:0",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 2,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 11355,
+   "stdout_sha256": "d2250541e2c77f30849bb48de5fb02766b26d625a80d4f5f92997f3a4882f56c",
+   "excerpt": "3:1664  16:06:29.027904 arch_prctl(0x3001 /* ARCH_??? */, 0x7ffeb630f980) = -1 EINVAL (Invalid argument) 5:1664  16:06:29.027989 access(\"/etc/ld.so.preload\", R_OK) = -1 ENOENT (No such file or directory) 36:1664  16:06:29.029392 openat(AT_FDCWD</home/lab>, \"/usr/lib/locale/locale-archive\", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory) 42:1664  16:06:29.029720 openat(AT_FDCWD</home/lab>, \"/usr/lib/locale/en_US.UTF-8/LC_IDENTIFICATION\", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "ENOENT",
+   "passed": true,
+   "detail": "line 2"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

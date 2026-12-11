@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261210-a8d4fa9f",
+ "mode": "lab",
+ "goal": "command",
+ "card": "glibc-malloc-abort-messages-decode",
+ "row": {
+  "family": "all",
+  "command": "strings -a <LIBC>",
+  "fingerprint": "551e837ad83e9980b15cd991df82f197133717323f1761fe38fb8a0a1369fe67"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/glibc-malloc-abort-messages-decode.toml",
+  "sha256": "19e79a4c90256c0372bcc4f539ad80a81f619dd66ff66689b78586f9b2af40f8"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "container",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-container",
+  "image_digest": null,
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": null,
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": null,
+  "tool": "lab/1"
+ },
+ "firmware": null,
+ "started": "2026-12-10T11:35:24Z",
+ "finished": "2026-12-10T11:35:25Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 65536,
+   "stdout_sha256": "8e0676ccd5197ed847bc6b96459751d176c9bc31d417c298fc47bf5f8ddd6d93",
+   "excerpt": "@@   BCH  2P@@ P #$ @ ``R@B p@J  0@4@ H\"   /]<z .|@j &D+] oI>$V6du &!gi )]l%,/zK m7Ni mRLn c=Pho <J=G oLJ* 8PK7- O *M 4)RJ r~3! P^2w8 % \">~ Jbx3Y Y1fIo MSMW 4]40 n3i<X $Ahyn JbYw \"q~r g^VIB Vfcx YIr`Y )>hng 3n$4 ;vOs '>:,i @:,i( v~{ d fQE< Uym] u #0 \"p.| $@!D H`,C Az-N`,C R`,CR c*ho *Va6 X`,C zI4J M( \" kb0\\ $EpN \"[1= fII\" %ZJZ\\ {d*: h:&4 $b/?Ic J}-E8 al:-| N,2& iJ\"} \"g>Nl: l\"g>Na ='l\"6*Ok )\\zy #QE7 gq|;>2 ){jk $)~  ;n1j  lW>PN1 j0?e X=Z_ 8R07 |z|e \"Ym\\= gz.% _ZYY g/N=  >RA je-o ke-o cK~Yz8  j|E> 5Btu # C( D",
+   "truncated": true
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

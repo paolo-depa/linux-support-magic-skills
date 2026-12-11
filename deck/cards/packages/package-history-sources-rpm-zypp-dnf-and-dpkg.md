@@ -9,10 +9,10 @@ arch: [x86_64]
 tools: [rpm, dnf, zypper-log, dpkg]
 artifacts: [log]
 symptoms: [package installed when, package history log, dnf history, dpkg.log]
-verified: unverified
+verified: lab
 risk: read-only
 updated: 2026-12-02
-lab_record: [20261209-3523ffb7, 20261209-b521293d, 20261209-e7cc4e6b]
+lab_record: [20261209-3523ffb7, 20261209-b521293d, 20261209-e7cc4e6b, 20261210-46e28ee8, 20261210-fda62653]
 ---
 
 # Package install history sources for rpm zypp dnf dpkg
@@ -33,8 +33,8 @@ Each package tool keeps its own install record. Read the log of the tool that ra
 | Family | Command | Verified |
 | - | - | - |
 | rhel | `rpm -qa --last` | lab |
-| sles | `rpm -qa --last` | unverified |
-| sles | `zypper-log` | unverified |
+| sles | `rpm -qa --last` | lab |
+| sles | `zypper-log` | lab |
 | rhel | `dnf history` | lab |
 | debian | `grep " install " /var/log/dpkg.log` | lab |
 

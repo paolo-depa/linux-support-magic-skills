@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "run_id": "20261210-d71e8db9",
+ "mode": "lab",
+ "goal": "command",
+ "card": "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver",
+ "row": {
+  "family": "sles",
+  "command": "zypper verify --dry-run",
+  "fingerprint": "d5546c77e9a21cb5faa27133f34b522c0df229396846c2d55ca6708cc627fc06"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver.toml",
+  "sha256": "80f0f6e2dd81b4d511356e486f4f3418338ce51061735ed764b879560f1d840d"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-minimal-cloud",
+  "image_digest": "sha256:11eab26c0f8baa382f108a13ae5bdb4638b08f27c950f7ce6c127c0dff3f4bfa",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:22:21Z",
+ "finished": "2026-12-10T11:22:22Z",
+ "duration_s": 1,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 411,
+   "stdout_sha256": "f713857a8effb83b94819d1a819d3875d7ac03c003d7742ec878e29f2bdb559e",
+   "excerpt": "Autorefresh has been disabled for service 'Basesystem_Module_15_SP7_x86_64'. Autorefresh has been disabled for service 'Python_3_Module_15_SP7_x86_64'. Autorefresh has been disabled for service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Autorefresh has been disabled for service 'Server_Applications_Module_15_SP7_x86_64'. Autorefresh has been disabled for service 'Systems_Management_Module_15_SP7_x86_64'. ",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 5251,
+   "stdout_sha256": "8ba5001d799eeb24a93c98ed8ddf4df8b665d3053caf04e684c17f4a048fb71c",
+   "excerpt": "Nothing to change for repository 'Basesystem_Module_15_SP7_x86_64:SLE-Module-Basesystem15-SP7-Debuginfo-Pool'. Autorefresh has been disabled for repository 'Basesystem_Module_15_SP7_x86_64:SLE-Module-Basesystem15-SP7-Debuginfo-Updates'. [volatile] Warning: Repo 'Basesystem_Module_15_SP7_x86_64:SLE-Module-Basesystem15-SP7-Debuginfo-Updates' is managed by service 'Basesystem_Module_15_SP7_x86_64'. Volatile changes are reset by the next service refresh! Nothing to change for repository 'Basesystem_Module_15_SP",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 111,
+   "stdout_sha256": "7d6b9ba25aaacac65714cea2abec14c7bb3a7dd946c1e6bd475668b8a9b3795b",
+   "excerpt": "Loading repository data... Reading installed packages... Dependencies of all installed packages are satisfied. ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

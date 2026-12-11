@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261210-8956b2db",
+ "mode": "lab",
+ "goal": "command",
+ "card": "livepatch-state-sysfs-directory-modules-and-taint",
+ "row": {
+  "family": "all",
+  "command": "ls -la /sys/kernel/livepatch",
+  "fingerprint": "73fa64d538b13ce14c661c215db1f27944ca35be9f54f8874e94b6d91209edcd"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/livepatch-state-sysfs-directory-modules-and-taint.toml",
+  "sha256": "cb172ec4bea6f06b0e71d688d06ad1884fc456bebbbb6251ad08dfc5eb55519a"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-minimal-cloud",
+  "image_digest": "sha256:11eab26c0f8baa382f108a13ae5bdb4638b08f27c950f7ce6c127c0dff3f4bfa",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:09:55Z",
+ "finished": "2026-12-10T11:09:55Z",
+ "duration_s": 0,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 91,
+   "stdout_sha256": "c89606dca9fc72b6389353c26688b1fc41ae3ab1a602bee7460f8942586abec8",
+   "excerpt": "total 0 drwxr-xr-x  2 root root 0 Dec 10 11:09 . drwxr-xr-x 16 root root 0 Dec 10 11:09 .. ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^total [0-9]+$",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

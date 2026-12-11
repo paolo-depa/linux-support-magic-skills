@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261210-e6c0e544",
+ "mode": "lab",
+ "goal": "command",
+ "card": "asan-report-decode",
+ "row": {
+  "family": "all",
+  "command": "./<BIN>",
+  "fingerprint": "aab1d9ef184fd0d98642efdfeb7730bf52110aaa85d69ce1b69e3fc4ce93fc6a"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/asan-report-decode.toml",
+  "sha256": "6a7e1cb331d707662af87fc9780d1a489edb1589ef5849f9d97e525bbdee06ea"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T15:52:17Z",
+ "finished": "2026-12-10T15:52:18Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 13,
+   "stdout_bytes": 6450,
+   "stdout_sha256": "7a6300f46b8ff51358525f7fa9b569af088c56deaba2f4c2db537194f016a64c",
+   "excerpt": "AlmaLinux 9 - AppStream                          16 MB/s |  17 MB     00:01     AlmaLinux 9 - BaseOS                             14 MB/s |  15 MB     00:01     AlmaLinux 9 - Extras                             62 kB/s |  33 kB     00:00     Dependencies resolved. ================================================================================  Package               Arch      Version                     Repository    Size ================================================================================ Install",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 4070,
+   "stdout_sha256": "eab2c60e45f35d9095e981474fb8d42b7fc9b0851d6536337a332aa94f9f8d93",
+   "excerpt": "================================================================================ Install  13 Packages  2026-12-10T15:51:07+0000 INFO Total download size: 47 M 2026-12-10T15:51:07+0000 INFO Installed size: 127 M 2026-12-10T15:51:07+0000 INFO Downloading Packages: 2026-12-10T15:51:09+0000 INFO -------------------------------------------------------------------------------- 2026-12-10T15:51:09+0000 INFO Total                                            22 MB/s |  47 MB     00:02      2026-12-10T15:51:09+0000 DE",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 1,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 1",
+   "passed": true,
+   "detail": "exit code 1"
+  },
+  {
+   "form": "regex",
+   "spec": "ERROR: AddressSanitizer",
+   "passed": true,
+   "detail": "line 2"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

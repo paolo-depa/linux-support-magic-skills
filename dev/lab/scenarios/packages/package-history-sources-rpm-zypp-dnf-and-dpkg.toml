@@ -5,10 +5,9 @@ card = "package-history-sources-rpm-zypp-dnf-and-dpkg"
 # rows 4 and 5 need package history and run on VM targets (alma9-vm,
 # deb13-vm). rpm, dnf, dpkg and grep ship in the base images; deb13-vm
 # installs one package (strace) in phase 1, which creates /var/log/dpkg.log.
-#
-# Skipped card rows (no SLES target in this scenario):
-# - sles `rpm -qa --last`
-# - sles `zypper-log`
+# The two sles rows (`rpm -qa --last`, `zypper-log`) run on the VM target
+# sles15sp7. That target installs the zypper-log package (not in the SLES
+# base image).
 
 [[target]]
 name = "deb13"
@@ -34,6 +33,13 @@ family = "debian"
 release = "debian13"
 image = "debian13-genericcloud"
 packages = ["strace"]
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-devtools"
+packages = ["zypper-log"]
 
 # Card row 1 (rhel). Details: "`rpm -qa --last` orders the package listing by
 # install time, latest first (man rpm)." glibc is always installed.
@@ -82,3 +88,40 @@ kernel_dependent = false
 [[row.check]]
 form = "regex"
 pattern = ' install '
+
+# Card row 2 (sles). Details: "`rpm -qa --last` orders the package listing by
+# install time, latest first (man rpm)." glibc is always installed. The rhel
+# analog is a container row; sles has no container image, and a VM query
+# needs nothing the container gave, so this row is kind vm.
+[[row]]
+family = "sles"
+command = "rpm -qa --last"
+targets = ["sles15sp7"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+
+[[row.check]]
+form = "regex"
+pattern = '^glibc-'
+
+# Card row 3 (sles). Details: "`zypper-log` reads `/var/log/zypper.log` by
+# default, not the history log, and lists zypper invocations (man zypper-log)."
+# The zypper-log(8) page shows a table whose header is `TIME PID VER CMD`; the
+# regex anchors on that header. The pre makes one zypper invocation (offline,
+# lists repositories only) so that /var/log/zypper.log certainly holds a line
+# that zypper-log can list; the pre is a real zypper run, so fixture is natural.
+[[row]]
+family = "sles"
+command = "zypper-log"
+targets = ["sles15sp7"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+pre = ["zypper --non-interactive lr"]
+fixture = "natural"
+
+[[row.check]]
+form = "regex"
+stream = "both"
+pattern = '^TIME +PID +VER +CMD'

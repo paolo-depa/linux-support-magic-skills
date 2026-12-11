@@ -18,6 +18,13 @@ release = "rhel9"
 image = "alma9-genericcloud"
 packages = ["strace"]
 
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-devtools"
+packages = ["strace"]
+
 # Card row 2. Details: "`-c` counts calls, time and errors per syscall
 # (aggregate totals under `-f`) and cannot be combined with `-ff`."
 # With `-o` the summary goes to <SUMMARY_FILE> and stdout stays empty, so
@@ -25,7 +32,7 @@ packages = ["strace"]
 [[row]]
 family = "all"
 command = "strace -c -o <SUMMARY_FILE> <PROG> <ARGS>"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = true
 kernel_dependent = false
@@ -42,7 +49,7 @@ equals = 0
 [[row]]
 family = "all"
 command = "strace -ff -o <PREFIX> -tt -y <PROG> <ARGS>"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = true
 kernel_dependent = false
@@ -61,7 +68,7 @@ equals = 0
 [[row]]
 family = "all"
 command = "tail -n 30 <TRACE>"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = false
 kernel_dependent = false

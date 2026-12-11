@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261210-1caae1d4",
+ "mode": "lab",
+ "goal": "command",
+ "card": "core-dump-gates-rlimit-and-core-pattern",
+ "row": {
+  "family": "all",
+  "command": "cat /proc/sys/kernel/core_uses_pid",
+  "fingerprint": "a95c3b605a355dc8668bc281813a0ea825275502be44e077b9616eea2cdf6908"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/core-dump-gates-rlimit-and-core-pattern.toml",
+  "sha256": "2a2b8d09c897106d8e40f122f05ea0f7279fdd4eaa824fa2e67c483eb61d3193"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:28:05Z",
+ "finished": "2026-12-10T11:28:05Z",
+ "duration_s": 0,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 2,
+   "stdout_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+   "excerpt": "1 ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "field",
+   "spec": "^(?P<v>[0-9]+)$ int_min 0",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

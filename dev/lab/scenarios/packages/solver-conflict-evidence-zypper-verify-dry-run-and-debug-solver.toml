@@ -3,11 +3,6 @@ card = "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver"
 
 # The card has risk intrusive and a CONFIRM WITH HUMAN line, so every row is
 # VM-only.
-#
-# Skipped card rows (no SLES target in this scenario):
-# - sles `zypper verify --dry-run`
-# - sles `zypper verify --dry-run --debug-solver`
-# - sles `zypper verify`
 
 [[target]]
 name = "deb13"
@@ -20,6 +15,16 @@ name = "alma9"
 family = "rhel"
 release = "rhel9"
 image = "alma9-genericcloud"
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-devtools"
+setup = [
+"zypper --non-interactive modifyservice --all --no-refresh",
+"zypper --non-interactive modifyrepo --all --no-refresh",
+]
 
 # Card row 3 (rhel). Details: "`dnf check` looks for problems in the package
 # database ... (cache: dnf and dpkg help)". A clean dnf database prints nothing
@@ -47,6 +52,63 @@ targets = ["deb13"]
 kind = "vm"
 changes_state = false
 kernel_dependent = false
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 1 (sles). Details: "`--dry-run` tests the repair without doing
+# anything to the system (man zypper); start here." The Details quote no
+# output, so only the exit code is checked: tag-ineligible on purpose, as for
+# dnf check and dpkg --audit. timeout_s is raised because loading the
+# repository data of a registered system can exceed the 60 s default.
+[[row]]
+family = "sles"
+command = "zypper verify --dry-run"
+targets = ["sles15sp7"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+timeout_s = 180
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 2 (sles). Details: "`--debug-solver` writes a solver test case to
+# `/var/log/zypper.solverTestCase` and installs nothing (man zypper)."
+# changes_state stays false: no package is installed or removed; the only
+# write is the test case file under /var/log.
+# The regex anchors on the path the Details name, in the command's output.
+[[row]]
+family = "sles"
+command = "zypper verify --dry-run --debug-solver"
+targets = ["sles15sp7"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+timeout_s = 180
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+[[row.check]]
+form = "regex"
+stream = "both"
+pattern = '/var/log/zypper\.solverTestCase'
+
+# Card row 5 (sles). The card's CONFIRM WITH HUMAN line: `zypper verify` without
+# --dry-run installs and removes packages to repair dependencies, so it
+# changes state (snapshot and revert). On the healthy base it has nothing to
+# repair. Details quote no output: exit code only, tag-ineligible on purpose.
+[[row]]
+family = "sles"
+command = "zypper verify"
+targets = ["sles15sp7"]
+kind = "vm"
+changes_state = true
+kernel_dependent = false
+timeout_s = 180
 
 [[row.check]]
 form = "exit_code"

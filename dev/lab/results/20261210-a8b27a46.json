@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261210-a8b27a46",
+ "mode": "lab",
+ "goal": "command",
+ "card": "livepatch-state-sysfs-directory-modules-and-taint",
+ "row": {
+  "family": "all",
+  "command": "ls -la /sys/kernel/livepatch",
+  "fingerprint": "73fa64d538b13ce14c661c215db1f27944ca35be9f54f8874e94b6d91209edcd"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/livepatch-state-sysfs-directory-modules-and-taint.toml",
+  "sha256": "cb172ec4bea6f06b0e71d688d06ad1884fc456bebbbb6251ad08dfc5eb55519a"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:07:54Z",
+ "finished": "2026-12-10T11:07:54Z",
+ "duration_s": 0,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 91,
+   "stdout_sha256": "6a7e567ae3d3d3bf72667740713f4b28652488b450fda7ae2da0a83ce08457ab",
+   "excerpt": "total 0 drwxr-xr-x  2 root root 0 Dec 10 11:07 . drwxr-xr-x 16 root root 0 Dec 10 11:07 .. ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^total [0-9]+$",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

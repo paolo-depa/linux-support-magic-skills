@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261210-d35355a6",
+ "mode": "lab",
+ "goal": "command",
+ "card": "valgrind-memcheck-report-decode",
+ "row": {
+  "family": "all",
+  "command": "valgrind -q --leak-check=full --track-origins=yes --error-exitcode=9 ./<BIN>",
+  "fingerprint": "8fab391ec9d6f177af65eb4aa5ab3e836a27bd5c2df7487f5a60e1f83ff2291c"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/valgrind-memcheck-report-decode.toml",
+  "sha256": "b93c2b7a454c4d07b081e639344070d7c8a851228547d224f7da6bafd6cbdfb6"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T16:10:01Z",
+ "finished": "2026-12-10T16:10:03Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 18,
+   "stdout_bytes": 33561,
+   "stdout_sha256": "6b0f6e892747149529bcd1e7214e79a88be8ad67cb229a11c0edd45782921bde",
+   "excerpt": "AlmaLinux 9 - AppStream                          16 MB/s |  17 MB     00:01     AlmaLinux 9 - BaseOS                             14 MB/s |  15 MB     00:01     AlmaLinux 9 - Extras                             55 kB/s |  33 kB     00:00     Last metadata expiration check: 0:00:01 ago on Thu 10 Dec 2026 04:09:17 PM UTC. Dependencies resolved. ================================================================================  Package                  Arch     Version                    Repository   Size ========",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 6407,
+   "stdout_sha256": "02c85bfe59a22a130d8c7e9aec8568e3e576d603b54c827b50da9e655dc3db4a",
+   "excerpt": "2026-12-10T16:09:29+0000 DDEBUG /var/cache/dnf/appstream-0a8174e0a3d29b90/packages/perl-Pod-Escapes-1.07-460.el9.noarch.rpm removed 2026-12-10T16:09:29+0000 DDEBUG /var/cache/dnf/appstream-0a8174e0a3d29b90/packages/perl-vars-1.05-484.el9_8.noarch.rpm removed 2026-12-10T16:09:29+0000 DDEBUG /var/cache/dnf/appstream-0a8174e0a3d29b90/packages/perl-Pod-Usage-2.01-4.el9.noarch.rpm removed 2026-12-10T16:09:29+0000 DDEBUG /var/cache/dnf/appstream-0a8174e0a3d29b90/packages/libxcrypt-devel-4.4.18-3.el9.x86_64.rpm re",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 9,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 9",
+   "passed": true,
+   "detail": "exit code 9"
+  },
+  {
+   "form": "regex",
+   "spec": "definitely lost",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

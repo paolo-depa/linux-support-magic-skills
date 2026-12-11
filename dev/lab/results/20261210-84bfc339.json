@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261210-84bfc339",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+ "row": {
+  "family": "sles",
+  "command": "rpm -qa --last",
+  "fingerprint": "ee2023a91603d9d030ccf994f9d25248a336e650eddd5bf86d38ef541f6b6b8b"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-history-sources-rpm-zypp-dnf-and-dpkg.toml",
+  "sha256": "8ef5d33ed845bfadbffbdf540583e7b232a71d2f6144c1b7b480b03a960f8002"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-minimal-cloud",
+  "image_digest": "sha256:11eab26c0f8baa382f108a13ae5bdb4638b08f27c950f7ce6c127c0dff3f4bfa",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:12:40Z",
+ "finished": "2026-12-10T11:12:41Z",
+ "duration_s": 1,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 31402,
+   "stdout_sha256": "c3d2694432d9944b1bfe2337f03618c4b5ee36f7e07360a391cb3ae057c180f8",
+   "excerpt": "sle-module-systems-management-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:15 AM UTC sle-module-python3-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:10 AM UTC sle-module-server-applications-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:06 AM UTC sle-module-basesystem-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:01 AM UTC gpg-pubkey-d588dc46-63c939db                  Tue 10 Nov 2026 10:46:25 AM UTC gpg-pubkey-73f03759-626bd414                  Tue 10 Nov 2026 10:46:25 AM UT",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^glibc-",
+   "passed": true,
+   "detail": "line 339"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

@@ -9,9 +9,10 @@ arch: [x86_64]
 tools: [lsmod, ls, cat]
 artifacts: [live]
 symptoms: [is a livepatch loaded, /sys/kernel/livepatch empty, Tainted K, livepatch status]
-verified: unverified
+verified: lab
 risk: read-only
 updated: 2026-12-02
+lab_record: [20261210-0cd3d6ad, 20261210-44827680, 20261210-839c9ce9, 20261210-8956b2db, 20261210-99680161, 20261210-a8b27a46, 20261210-bbd48b01, 20261210-d5ecb968, 20261210-e9bfd79e]
 ---
 
 # Read livepatch state from sysfs modules and the taint mask
@@ -31,9 +32,9 @@ Three local signals can show whether a live patch is active: a sysfs directory, 
 ## Commands
 | Family | Command | Verified |
 | - | - | - |
-| all | `ls -la /sys/kernel/livepatch` | unverified |
-| all | `lsmod` | unverified |
-| all | `cat /proc/sys/kernel/tainted` | unverified |
+| all | `ls -la /sys/kernel/livepatch` | lab |
+| all | `lsmod` | lab |
+| all | `cat /proc/sys/kernel/tainted` | lab |
 | rhel | n/a: kpatch not checked | none |
 | debian | n/a: canonical-livepatch not checked | none |
 

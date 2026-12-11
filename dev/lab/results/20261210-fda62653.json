@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "run_id": "20261210-fda62653",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+ "row": {
+  "family": "sles",
+  "command": "rpm -qa --last",
+  "fingerprint": "ee2023a91603d9d030ccf994f9d25248a336e650eddd5bf86d38ef541f6b6b8b"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-history-sources-rpm-zypp-dnf-and-dpkg.toml",
+  "sha256": "d8ba50a869935010ed078e6ea37e0d24b0c9c11416e80c2dfac68a81d4c7b455"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-minimal-cloud",
+  "image_digest": "sha256:11eab26c0f8baa382f108a13ae5bdb4638b08f27c950f7ce6c127c0dff3f4bfa",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T14:22:23Z",
+ "finished": "2026-12-10T14:22:24Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 12,
+   "stdout_bytes": 3948,
+   "stdout_sha256": "5e27e29dfbe58e17a0d7ab7ae70e94774d4ade25b1be52eb2e55ce51cfe8fe2b",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Retrieving repository 'SLE-Module-Basesystem15-SP7-Updates' metadata [.. Looking for gpg keys in repository SLE-Module-Basesystem15-SP7-Updates.   gpgkey=*** .............done] Building repository 'SLE-Module-Basesys",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 12892,
+   "stdout_sha256": "8746f977564ab54f250c69c4f08c23f2e1eefe6e2f6c5892581538b161c66d47",
+   "excerpt": "# Created symlink /etc/systemd/system/default.target.wants/issue-generator.service -> /usr/lib/systemd/system/issue-generator.service. # Created symlink /etc/systemd/system/timers.target.wants/backup-rpmdb.timer -> /usr/lib/systemd/system/backup-rpmdb.timer. # Created symlink /etc/systemd/system/multi-user.target.wants/remote-fs.target -> /usr/lib/systemd/system/remote-fs.target. # Created symlink /etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service -> /usr/lib/systemd/user/systemd-tmpfiles-s",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 31480,
+   "stdout_sha256": "8a49a57daeab93315f3cf55bc0a01f20f4eb2c558c36b7fb53400daf84a8a159",
+   "excerpt": "zypper-log-1.14.101-150700.13.12.1.noarch     Thu 10 Dec 2026 02:21:34 PM UTC sle-module-systems-management-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:15 AM UTC sle-module-python3-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:10 AM UTC sle-module-server-applications-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:06 AM UTC sle-module-basesystem-release-15.7-150700.28.1.x86_64 Thu 10 Dec 2026 10:13:01 AM UTC gpg-pubkey-d588dc46-63c939db                  Tue 10 Nov 2026 10:46:25 AM UT",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^glibc-",
+   "passed": true,
+   "detail": "line 340"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

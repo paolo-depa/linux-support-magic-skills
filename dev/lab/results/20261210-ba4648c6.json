@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "run_id": "20261210-ba4648c6",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+ "row": {
+  "family": "rhel",
+  "command": "dnf history",
+  "fingerprint": "c098aae41426e5b2a79cec918d1c34d52a190b17cffa966d67b1f607e95fa1a7"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-history-sources-rpm-zypp-dnf-and-dpkg.toml",
+  "sha256": "d8ba50a869935010ed078e6ea37e0d24b0c9c11416e80c2dfac68a81d4c7b455"
+ },
+ "target": {
+  "name": "alma9-vm",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T14:20:12Z",
+ "finished": "2026-12-10T14:20:13Z",
+ "duration_s": 0,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 160,
+   "stdout_sha256": "e5e340fd65b7faef7baad0af66eafb26779cbbf7fa26606fbdb184ee918e97df",
+   "excerpt": "ID     | Command line             | Date and time    | Action(s)      | Altered ------------------------------------------------------------------------------- ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^ID +\\| Command line +\\| Date and time",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "lab"
+}

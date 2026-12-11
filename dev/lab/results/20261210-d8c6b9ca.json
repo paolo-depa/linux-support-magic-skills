@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "run_id": "20261210-d8c6b9ca",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-last-syscalls-before-a-crash",
+ "row": {
+  "family": "all",
+  "command": "tail -n 30 <TRACE>",
+  "fingerprint": "7f78fbe1306a53fd71cf72943c304e5704cf6f08ecd9e2994d43dc6283fed1b2"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-last-syscalls-before-a-crash.toml",
+  "sha256": "05aed89a51e4fc221b624d7616e35d635ce2c919a8e76a2b8cb388e87b0d0c8f"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T14:30:22Z",
+ "finished": "2026-12-10T14:30:24Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 5,
+   "stdout_bytes": 3178,
+   "stdout_sha256": "bca0fe52b29b85e9b9ae45f63ed6f05c387f1a1de772b6fd7072493e3b1743e1",
+   "excerpt": "Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B] Get:2 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B] Get:3 https://deb.debian.org/debian trixie InRelease [140 kB] Get:4 https://deb.debian.org/debian trixie-updates InRelease [47.3 kB] Get:5 https://deb.debian.org/debian trixie-backports InRelease [54.0 kB] Get:6 https://deb.debian.org/debian-security trixie-security InRelease [43.4 kB] Get:7 https://deb.debian.org/debian trixie/main Sources [10.5 MB] Get:8 https://deb.debian.org/debia",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 228,
+   "stdout_sha256": "b2e90fdf131f17686ee85de73d8157d125449284d600fce22a604367082a5cc4",
+   "excerpt": " Start-Date: 2026-12-10  14:29:06 Commandline: apt-get install -y --no-install-recommends strace Requested-By: lab (1000) Install: libunwind8:amd64 (1.8.1-0.1, automatic), strace:amd64 (6.13+ds-1) End-Date: 2026-12-10  14:29:06 ",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 1382,
+   "stdout_sha256": "75395a1700a24bbe1462811b54afa1300ed27532b4688c8879496a73fdbb5ad8",
+   "excerpt": "% time     seconds  usecs/call     calls    errors syscall ------ ----------- ----------- --------- --------- ----------------  51.61    0.000064           3        19           close  23.39    0.000029          29         1           clock_nanosleep  13.71    0.000017           0        30        13 openat   8.06    0.000010           0        21           mmap   3.23    0.000004           0        17           fstat   0.00    0.000000           0         3           read   0.00    0.000000           0    ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^% time +seconds +usecs/call +calls +errors +syscall$",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

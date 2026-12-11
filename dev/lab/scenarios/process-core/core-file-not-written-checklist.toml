@@ -13,10 +13,16 @@ family = "rhel"
 release = "rhel9"
 image = "alma9-genericcloud"
 
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-devtools"
+
 [[row]]
 family = "all"
 command = "bash -c 'ulimit -c'"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true
@@ -29,7 +35,7 @@ pattern = '^(?:[0-9]+|unlimited)$'
 [[row]]
 family = "all"
 command = "cat /proc/sys/kernel/core_pattern"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true
@@ -42,7 +48,7 @@ pattern = '^.+$'
 [[row]]
 family = "all"
 command = "df -h <CORE_DIR>"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true
@@ -58,7 +64,7 @@ pattern = ' /\S*$'
 [[row]]
 family = "all"
 command = "df -i <CORE_DIR>"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true

@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "run_id": "20261210-73dc6537",
+ "mode": "lab",
+ "goal": "command",
+ "card": "strace-output-line-formats",
+ "row": {
+  "family": "all",
+  "command": "grep -n \"^--- \" <TRACE>",
+  "fingerprint": "aeb9c97a31cb95d44ce5a42b4d509d0c1428c828d0c4372b930e99ee7e2e3370"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/process-core/strace-output-line-formats.toml",
+  "sha256": "ac4de814794002391adec3db22cc24bb7f5e0749dbb5176623ba70559c2ec336"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T16:05:20Z",
+ "finished": "2026-12-10T16:05:20Z",
+ "duration_s": 0,
+ "network": "setup",
+ "fixture": "injected",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 5,
+   "stdout_bytes": 3178,
+   "stdout_sha256": "aca2d935fcc51db6d4d44651013548f7d6bfbe67481f9b3ebd48e114a38145d6",
+   "excerpt": "Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B] Get:2 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B] Get:3 https://deb.debian.org/debian trixie InRelease [140 kB] Get:4 https://deb.debian.org/debian trixie-updates InRelease [47.3 kB] Get:5 https://deb.debian.org/debian trixie-backports InRelease [54.0 kB] Get:6 https://deb.debian.org/debian-security trixie-security InRelease [43.4 kB] Get:7 https://deb.debian.org/debian trixie/main Sources [10.5 MB] Get:8 https://deb.debian.org/debia",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 228,
+   "stdout_sha256": "c1f4dedacec5e4a33d4a02aa6bbe62cd43d9e82354950674aa762b232ba2a1a1",
+   "excerpt": " Start-Date: 2026-12-10  16:05:04 Commandline: apt-get install -y --no-install-recommends strace Requested-By: lab (1000) Install: libunwind8:amd64 (1.8.1-0.1, automatic), strace:amd64 (6.13+ds-1) End-Date: 2026-12-10  16:05:05 ",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 194,
+   "stdout_sha256": "cabbc031adc75e7eeac18a6dcebda624a04104aa14058b794c9f7281420a18bf",
+   "excerpt": "57:--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=778, si_uid=0, si_status=1, si_utime=0, si_stime=0} --- 61:--- SIGTERM {si_signo=SIGTERM, si_code=SI_USER, si_pid=777, si_uid=0} --- ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "--- SIGTERM",
+   "passed": true,
+   "detail": "line 2"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

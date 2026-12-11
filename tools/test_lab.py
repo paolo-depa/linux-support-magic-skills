@@ -793,11 +793,12 @@ class SourcesTest(LabFilesCase):
 
     def test_repo_sources_file_has_the_approved_rows(self):
         rows = lab.load_sources(HERE.parent / "dev" / "lab" / "sources.txt")
-        self.assertEqual(len(rows), 27)
+        self.assertEqual(len(rows), 29)
         self.assertEqual(set(rows), {
             "image:debian13-genericcloud", "image:alma9-genericcloud",
             "image:debian13-container", "image:alma9-container",
-            "image:sles15sp7-minimal-cloud", "image:sles16-minimal-cloud",
+            "image:sles15sp7-devtools", "image:sles15sp7-lg",
+            "image:sles16-minimal-cloud",
             "package:debian:gcc", "package:debian:libc6-dev", "package:debian:gdb",
             "package:debian:strace", "package:debian:valgrind", "package:debian:binutils",
             "package:debian:psmisc", "package:debian:systemd-coredump",
@@ -806,7 +807,7 @@ class SourcesTest(LabFilesCase):
             "package:rhel:psmisc",
             "package:sles:gcc", "package:sles:binutils", "package:sles:strace",
             "package:sles:psmisc", "package:sles:valgrind",
-            "package:sles:systemd-coredump",
+            "package:sles:systemd-coredump", "package:sles:zypper-log",
         })
         for row in rows.values():
             self.assertTrue(row["approved"])
@@ -5880,7 +5881,15 @@ class GuestSetupTest(ProtCase):
                          "apt-get install -y --no-install-recommends curl lsof")
         self.assertEqual(lab.install_script("rhel", ["pciutils"]), "dnf install -y pciutils")
         self.assertEqual(lab.install_script("sles", ["gdb", "libstdc++6"]),
+                         "set -e\nzypper -n refresh\n"
                          "zypper -n install --no-recommends gdb libstdc++6")
+
+    def test_install_script_sles_refreshes_first(self):
+        lines = lab.install_script("sles", ["gdb"]).split("\n")
+        self.assertEqual(lines[0], "set -e")
+        self.assertIn("zypper -n refresh", lines)
+        self.assertLess(lines.index("zypper -n refresh"),
+                        lines.index("zypper -n install --no-recommends gdb"))
 
     def test_install_script_empty_is_none(self):
         for family in ("rhel", "sles", "debian"):

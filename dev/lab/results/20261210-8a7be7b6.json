@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "run_id": "20261210-8a7be7b6",
+ "mode": "lab",
+ "goal": "command",
+ "card": "rpm-database-check-on-a-copy-before-rebuild",
+ "row": {
+  "family": "sles",
+  "command": "rpm --dbpath <COPY> -qa",
+  "fingerprint": "04a48411a7d3e56dae7674492d6aa4a03d84c12fde467c2219003092b603329e"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/rpm-database-check-on-a-copy-before-rebuild.toml",
+  "sha256": "1d655b7c4e334a445d3043ee6ca43513e5c256eedaec5f69276ea105f7c0b3e4"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-minimal-cloud",
+  "image_digest": "sha256:11eab26c0f8baa382f108a13ae5bdb4638b08f27c950f7ce6c127c0dff3f4bfa",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:18:07Z",
+ "finished": "2026-12-10T11:18:08Z",
+ "duration_s": 1,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 15491,
+   "stdout_sha256": "7883f33d9e40dc358665352a06f1454108898e48f4f0af6c827a0122039ab0b2",
+   "excerpt": "btrfsprogs-6.5.1-150600.2.4.x86_64 libsasl2-3-2.1.28-150600.7.17.1.x86_64 libnetfilter_conntrack3-1.0.7-1.38.x86_64 libnghttp2-14-1.64.0-150700.3.6.1.x86_64 python311-six-1.16.0-150400.18.11.1.noarch libffi7-3.2.1.git259-10.8.x86_64 python311-pyrsistent-0.19.3-150400.10.6.1.x86_64 libgmp10-6.1.2-4.9.1.x86_64 python311-iniconfig-2.0.0-150400.10.6.1.noarch libncurses6-6.1-150000.5.33.1.x86_64 python311-certifi-2026.10.23-150400.12.10.1.noarch libboost_thread1_66_0-1.66.0-150200.12.7.1.x86_64 python311-MarkupS",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^glibc-",
+   "passed": true,
+   "detail": "line 316"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}

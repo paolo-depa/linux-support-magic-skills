@@ -15,10 +15,17 @@ release = "rhel9"
 image = "alma9-genericcloud"
 packages = ["gcc", "valgrind"]
 
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "valgrind"]
+
 [[row]]
 family = "all"
 command = "valgrind -q --leak-check=full --track-origins=yes --error-exitcode=9 ./<BIN>"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 # valgrind runs the reproducer; nothing persistent is written, so no snapshot.
 changes_state = false

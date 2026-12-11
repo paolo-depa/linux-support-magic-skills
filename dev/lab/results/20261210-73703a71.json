@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "run_id": "20261210-73703a71",
+ "mode": "lab",
+ "goal": "command",
+ "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+ "row": {
+  "family": "sles",
+  "command": "zypper-log",
+  "fingerprint": "5c848a0138a321f0a9897f957c0078e765d3abfc6448a2dee7033f9895aed168"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/packages/package-history-sources-rpm-zypp-dnf-and-dpkg.toml",
+  "sha256": "8ef5d33ed845bfadbffbdf540583e7b232a71d2f6144c1b7b480b03a960f8002"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-minimal-cloud",
+  "image_digest": "sha256:11eab26c0f8baa382f108a13ae5bdb4638b08f27c950f7ce6c127c0dff3f4bfa",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.7-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-10T11:12:41Z",
+ "finished": "2026-12-10T11:12:42Z",
+ "duration_s": 1,
+ "network": "off",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 5429,
+   "stdout_sha256": "b95484497711f98c28f9dbccdea9462b1d6c430a10948de04f99d3a25d2d61ec",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Repository priorities are without effect. All enabled repositories share the same priority.  #  | Alias                                                                                           | Name                ",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "command",
+   "exit_code": 127,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "regex",
+   "spec": "^TIME +PID +VER +CMD",
+   "passed": false,
+   "detail": "no match"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": false
+ },
+ "outcome": "fail",
+ "class": "card disagreement",
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}

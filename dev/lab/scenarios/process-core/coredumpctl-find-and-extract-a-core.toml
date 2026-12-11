@@ -24,6 +24,13 @@ release = "rhel9"
 image = "alma9-genericcloud"
 packages = ["gcc"]
 
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "systemd-coredump"]
+
 # Card row 1. pre routes a real SIGSEGV core through the systemd-coredump pipe
 # on both images. deb13's stock core_pattern is the plain file `core`, so the
 # sysctl is needed there; on alma9 the stock pipe has nine arguments and a
@@ -37,7 +44,7 @@ packages = ["gcc"]
 [[row]]
 family = "all"
 command = "coredumpctl list"
-targets = ["deb13", "alma9"]
+targets = ["deb13", "alma9", "sles15sp7"]
 kind = "vm"
 changes_state = false
 kernel_dependent = false
