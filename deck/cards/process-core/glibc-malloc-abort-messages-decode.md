@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [gdb, strings]
 artifacts: [log, binary]
 symptoms: [free(): double free detected in tcache 2, malloc(): corrupted top size, munmap_chunk(): invalid pointer, free(): invalid pointer]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-01
 ---
@@ -36,7 +36,7 @@ When glibc's allocator finds its bookkeeping inconsistent it prints one line and
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `strings -a <LIBC>` | unverified |
+| all | `strings -a <LIBC>` | man |
 
 ## Pitfalls
 - The host's mallopt(3) shows a line beginning `*** glibc detected ***`; these runs printed no such prefix: do not search for it alone.

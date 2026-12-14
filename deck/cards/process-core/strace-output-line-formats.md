@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [strace, grep]
 artifacts: [log]
 symptoms: [-1 ENOENT in strace output, killed by SIGSEGV core dumped, unfinished and resumed lines, what does this strace line mean]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-01
 ---
@@ -33,9 +33,9 @@ A trace holds one line per system call, one per signal and a closing line for ho
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `grep -n "^--- " <TRACE>` | unverified |
-| all | `grep -n "^+++ " <TRACE>` | unverified |
-| all | `grep -n "= -1 " <TRACE>` | unverified |
+| all | `grep -n "^--- " <TRACE>` | man |
+| all | `grep -n "^+++ " <TRACE>` | man |
+| all | `grep -n "= -1 " <TRACE>` | man |
 
 ## Pitfalls
 - strace NEWS records output-format changes; shapes here are from 7.3 only, family versions not checked.
