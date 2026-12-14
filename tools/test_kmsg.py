@@ -448,6 +448,55 @@ class KmsgTest(unittest.TestCase):
         self.assertIn("| found-words |", text)
         self.assertIn('"result": "found-words"', json.dumps(records))
 
+    # -- N13: B6 rows for strings confirmed in the cache ---------------------
+
+    N13_ROWS = [
+        ("link status up again after", "drivers/net/bonding/bond_main.c"),
+        ("now running without any active interface!", "drivers/net/bonding/bond_main.c"),
+        ("link becomes ready", "net/ipv6/addrconf.c"),
+        ("PF: error_code", "arch/x86/mm/fault.c"),
+        ("kernel tried to execute NX-protected page", "arch/x86/mm/fault.c"),
+        ("unable to execute userspace code (SMEP?)", "arch/x86/mm/fault.c"),
+        ("IDT:", "arch/x86/mm/fault.c"),
+        ("Log I/O Error", "fs/xfs/xfs_fsops.c"),
+        ("Corruption of in-memory data", "fs/xfs/xfs_fsops.c"),
+        ("Metadata I/O Error", "fs/xfs/xfs_fsops.c"),
+        ("Block device removal", "fs/xfs/xfs_fsops.c"),
+        ("PCI_STATUS read failed", "drivers/nvme/host/pci.c"),
+    ]
+
+    def test_n13_rows_parse_with_a_cache_note(self):
+        by_match = {row["match"]: row for row in self.sources}
+        for match, path in self.N13_ROWS:
+            self.assertIn(match, by_match, match)
+            self.assertEqual(by_match[match]["path"], path, match)
+            self.assertIn("confirmed in cache at", by_match[match]["note"], match)
+
+    def test_n13_rows_are_found_in_a_matching_source(self):
+        for match, path in self.N13_ROWS:
+            message = match + " extra words here"
+            self.write("v6.1", path, f'pr_info("{message}\\n");\n')
+            source = kmsg.pick_source(message, self.sources)
+            self.assertIsNotNone(source, match)
+            self.assertEqual(source["path"], path, match)
+            result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+            self.assertEqual(result, "found", f"{match}: {detail}")
+
+    def test_longest_match_prefers_the_specific_n13_row(self):
+        source = kmsg.pick_source("XFS (dm-0): Corruption of in-memory data (0x1)",
+                                  self.sources)
+        self.assertIsNotNone(source)
+        self.assertEqual(source["match"], "Corruption of in-memory data")
+        self.assertEqual(source["path"], "fs/xfs/xfs_fsops.c")
+        general = kmsg.pick_source("XFS (dm-0): a plain prefix only", self.sources)
+        self.assertEqual(general["path"], "fs/xfs/xfs_message.c")
+
+    def test_deferred_strings_have_no_row_and_are_not_checkable(self):
+        for message in ("TCP: out of memory",):
+            self.assertIsNone(kmsg.pick_source(message, self.sources), message)
+            result, detail = kmsg.check_message(message, None, "v6.1", offline=True)
+            self.assertEqual(result, "not-checkable", detail)
+
 
 REAL_CACHE = kmsg.lib.ROOT / "dev" / "cache" / "kmsg-check"
 
@@ -522,6 +571,40 @@ class RealCacheTest(unittest.TestCase):
         for tag, (result, detail) in self.results(
                 "segfault at %lx ip %px sp %px error %lx").items():
             self.assertEqual(result, "found", f"{tag}: {detail}")
+
+    def test_n13_rows_point_at_the_named_cached_file(self):
+        cases = {
+            "link status up again after": "drivers/net/bonding/bond_main.c",
+            "now running without any active interface!": "drivers/net/bonding/bond_main.c",
+            "link becomes ready": "net/ipv6/addrconf.c",
+            "kernel tried to execute NX-protected page": "arch/x86/mm/fault.c",
+            "unable to execute userspace code (SMEP?)": "arch/x86/mm/fault.c",
+            "IDT:": "arch/x86/mm/fault.c",
+            "Log I/O Error": "fs/xfs/xfs_fsops.c",
+            "Corruption of in-memory data": "fs/xfs/xfs_fsops.c",
+            "Metadata I/O Error": "fs/xfs/xfs_fsops.c",
+            "Block device removal": "fs/xfs/xfs_fsops.c",
+            "PCI_STATUS read failed": "drivers/nvme/host/pci.c",
+        }
+        for message, path in cases.items():
+            source = kmsg.pick_source(message, self.sources)
+            self.assertIsNotNone(source, message)
+            self.assertEqual(source["path"], path, message)
+
+    def test_n13_real_lines_are_found_at_every_tag(self):
+        for message in (
+            "link status up again after",
+            "now running without any active interface!",
+            "link becomes ready",
+            "kernel tried to execute NX-protected page - exploit attempt? (uid: 1000)",
+            "unable to execute userspace code (SMEP?) (uid: 1000)",
+            "Log I/O Error",
+            "Corruption of in-memory data",
+            "PCI_STATUS read failed",
+        ):
+            for tag, (result, detail) in self.results(message).items():
+                self.assertIn(result, ("found", "found-words"),
+                              f"{message} at {tag}: {detail}")
 
 
 if __name__ == "__main__":
