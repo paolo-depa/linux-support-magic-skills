@@ -32,7 +32,7 @@ A package tool takes a lock around a transaction. A lock file that exists is not
 | Family | Command | Verified |
 | - | - | - |
 | all | `fuser -v <LOCKFILE>` | unverified |
-| all | `ls -l <LOCKFILE>` | unverified |
+| all | `ls -l <LOCKFILE>` | man |
 
 ## Pitfalls
 - Deleting a lock file or killing the holder is not a step here; the effect of either is not checked, so a human decides.
