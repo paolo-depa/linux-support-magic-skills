@@ -33,7 +33,7 @@ CONFIRM WITH HUMAN: `supportconfig` runs many root commands and writes a compres
 | Family | Command | Verified |
 | - | - | - |
 | all | `df -h /var/log /var/tmp` | unverified |
-| sles | `rpm -q supportutils` | unverified |
+| sles | `rpm -q supportutils` | man |
 | rhel | n/a: not checked | none |
 | debian | n/a: not checked | none |
 | sles | `supportconfig -r <CASE> -m` | unverified |

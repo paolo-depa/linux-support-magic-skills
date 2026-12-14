@@ -33,12 +33,12 @@ CONFIRM WITH HUMAN: `split` writes new piece files, uses extra disk space and re
 | Family | Command | Verified |
 | - | - | - |
 | all | `du -sh <ARCHIVE>` | unverified |
-| all | `sha256sum <ARCHIVE>` | unverified |
-| all | `sha256sum -c <LISTFILE>` | unverified |
-| all | `tar --list --file <ARCHIVE>` | unverified |
-| all | `xz -t <ARCHIVE>` | unverified |
-| all | `gzip -t <ARCHIVE>` | unverified |
-| all | `split -b <SIZE> <ARCHIVE> <PREFIX>` | unverified |
+| all | `sha256sum <ARCHIVE>` | man |
+| all | `sha256sum -c <LISTFILE>` | man |
+| all | `tar --list --file <ARCHIVE>` | man |
+| all | `xz -t <ARCHIVE>` | man |
+| all | `gzip -t <ARCHIVE>` | man |
+| all | `split -b <SIZE> <ARCHIVE> <PREFIX>` | man |
 
 ## Pitfalls
 - Use `xz -t` for `.xz`, `gzip -t` for `.gz`.

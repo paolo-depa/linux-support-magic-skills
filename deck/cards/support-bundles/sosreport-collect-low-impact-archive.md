@@ -35,8 +35,8 @@ CONFIRM WITH HUMAN: `sos clean` writes a second archive and a mapping file that 
 | Family | Command | Verified |
 | - | - | - |
 | all | `df -h /var/tmp /var/log` | unverified |
-| rhel | `rpm -q sos` | unverified |
-| debian | `dpkg -s sosreport` | unverified |
+| rhel | `rpm -q sos` | man |
+| debian | `dpkg -s sosreport` | man |
 | sles | n/a: not checked | none |
 | rhel | `sos report --batch --case-id <CASE> --low-priority --threads=1` | unverified |
 | debian | `sos report --batch --case-id <CASE> --low-priority --threads=1` | unverified |
