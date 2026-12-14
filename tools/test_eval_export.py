@@ -224,6 +224,56 @@ class EvalBaselineTest(unittest.TestCase):
         again = self.run_eval("--baseline", str(path), questions=many_questions)[1]
         self.assertEqual(out, again)
 
+    # --- T167 A5: recall@1 and recall@3 in the same run, informational ---
+
+    def test_informational_section_reports_recall_1_and_3(self):
+        code, out, err = self.run_eval()
+        self.assertEqual(code, 0, err)
+        self.assertIn("--- recall@1 / recall@3 (informational; the target and the "
+                      "gate stay at the question's k) ---", out)
+        self.assertIn("vmcore             recall@1=0.50  recall@3=1.00  (3 questions)",
+                      out)
+        self.assertIn("performance        recall@1=1.00  recall@3=1.00  (1 questions)",
+                      out)
+        self.assertIn("overall            recall@1=0.60  recall@3=1.00  "
+                      "(recall over all expected ids)", out)
+        # It follows the class block and the overall line, and ends the report.
+        self.assertGreater(out.index("--- recall@k by class ---"),
+                           out.index("--- recall@k by topic"))
+        self.assertGreater(out.index("--- recall@1 / recall@3"),
+                           out.index("overall            0.60"))
+        self.assertTrue(out.rstrip().endswith(
+            "overall            recall@1=0.60  recall@3=1.00  "
+            "(recall over all expected ids)"), out[-120:])
+
+    def test_gated_blocks_and_fail_under_keep_the_question_k(self):
+        code, out, err = self.run_eval()
+        self.assertEqual(code, 0, err)
+        self.assertIn("--- recall@k by topic (4 questions, 5 records) ---\n"
+                      "vmcore             0.50  (3 questions)\n"
+                      "performance        1.00  (1 questions)\n", out)
+        self.assertIn("--- recall@k by class ---\n"
+                      "prose              0.62  (4 questions)\n"
+                      "overall            0.60  (recall over all expected ids)\n", out)
+        self.assertIn("[vmcore] recall@1=0.50 q='tables'", out)
+        code, _, err = self.run_eval("--fail-under", "0.61")
+        self.assertEqual(code, 1)
+        self.assertIn("eval: overall recall 0.60 is below 0.61", err)
+        self.assertEqual(self.run_eval("--fail-under", "0.60")[0], 0)
+
+    def test_a_question_k_other_than_3_still_gets_recall_1_and_3(self):
+        questions = self.dir / "k5.jsonl"
+        self.write_jsonl(questions, [dict(record, k=5) for record in QUESTIONS])
+        code, out, err = self.run_eval(questions=questions)
+        self.assertEqual(code, 0, err)
+        # The gate moves with k=5; the informational section keeps 1 and 3.
+        self.assertIn("vmcore             1.00  (3 questions)", out)
+        self.assertIn("[vmcore] recall@5=1.00 q='tables'", out)
+        self.assertIn("vmcore             recall@1=0.50  recall@3=1.00  (3 questions)",
+                      out)
+        self.assertIn("overall            recall@1=0.60  recall@3=1.00  "
+                      "(recall over all expected ids)", out)
+
 
 class ExportCardsDirTest(unittest.TestCase):
     def setUp(self):

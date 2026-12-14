@@ -7,6 +7,12 @@ retrieved), `k` (default 3), `topic`, and an optional `class` (`prose` by
 default, or `log` for a raw log excerpt). The metric is recall@k over `expect`,
 reported per topic and per class.
 
+Every run also prints one informational `--- recall@1 / recall@3` section
+after the class block. It is computed from the same ranking that scores the
+question, so it costs no extra retrieval, and it always names k=1 and k=3,
+even where a question sets another `k`. It never gates: the target and
+`--fail-under` stay at each question's `k`.
+
 Log excerpts are normalised before tokenising: timestamps, monotonic stamps,
 syslog and ISO dates, host prefixes, `kernel:` and long numbers or addresses are
 removed, so a pasted line and the card text meet on words. `--no-normalize`
@@ -366,15 +372,25 @@ def main(argv=None):
     retriever = BM25(docs)
 
     by_topic, by_class = {}, {}
+    info_by_topic = {}
+    info_found = {1: 0, 3: 0}
     rows = []
     found_total = expected_total = 0
     for question in questions:
         k = args.k or question["k"]
-        ranking = retriever.rank(question["q"])[:k]
-        hits = [card for card in question["expect"] if card in ranking]
+        ranking = retriever.rank(question["q"])
+        top = ranking[:k]
+        hits = [card for card in question["expect"] if card in top]
         recall = len(hits) / len(question["expect"]) if question["expect"] else 0.0
         found_total += len(hits)
         expected_total += len(question["expect"])
+        info_at = []
+        for cut in (1, 3):
+            hits_at = [card for card in question["expect"] if card in ranking[:cut]]
+            info_found[cut] += len(hits_at)
+            info_at.append(len(hits_at) / len(question["expect"])
+                           if question["expect"] else 0.0)
+        info_by_topic.setdefault(question["topic"], []).append(tuple(info_at))
         by_topic.setdefault(question["topic"], []).append(recall)
         by_class.setdefault(question["class"], []).append(recall)
         rows.append({"topic": question["topic"], "q": repr(question["q"]),
@@ -384,7 +400,7 @@ def main(argv=None):
         misses = "" if not args.show_misses else f"  miss={[c for c in question['expect'] if c not in hits]}"
         print(f"[{question['topic']}] recall@{k}={recall:.2f} q={question['q']!r}{misses}")
         if args.show_misses:
-            print(f"    got={ranking}")
+            print(f"    got={top}")
 
     print("")
     print(f"--- recall@k by topic ({len(questions)} questions, {len(docs)} records) ---")
@@ -400,6 +416,21 @@ def main(argv=None):
             print(f"{klass:<18} {sum(scores) / len(scores):.2f}  ({len(scores)} questions)")
     overall = found_total / expected_total if expected_total else 0.0
     print(f"{'overall':<18} {overall:.2f}  (recall over all expected ids)")
+
+    print("")
+    print("--- recall@1 / recall@3 (informational; the target and the gate stay at "
+          "the question's k) ---")
+    for topic in lib.TOPICS:
+        if topic in info_by_topic:
+            pairs = info_by_topic[topic]
+            one = sum(pair[0] for pair in pairs) / len(pairs)
+            three = sum(pair[1] for pair in pairs) / len(pairs)
+            print(f"{topic:<18} recall@1={one:.2f}  recall@3={three:.2f}  "
+                  f"({len(pairs)} questions)")
+    one = info_found[1] / expected_total if expected_total else 0.0
+    three = info_found[3] / expected_total if expected_total else 0.0
+    print(f"{'overall':<18} recall@1={one:.2f}  recall@3={three:.2f}  "
+          f"(recall over all expected ids)")
 
     failed = False
     if args.fail_under is not None and overall < args.fail_under:
