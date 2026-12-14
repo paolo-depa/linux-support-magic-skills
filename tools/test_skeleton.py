@@ -26,7 +26,7 @@ loader.exec_module(skeleton)
 lib = skeleton.lib
 build = skeleton.build
 
-TOOL_FILES = ["_lib.py", "build.py", "validate.py", "skeleton"]
+TOOL_FILES = ["_lib.py", "build.py", "export.py", "validate.py", "skeleton"]
 CRASH = "kernel-crash-analysis"
 EXTRA_CARD = "oops-address-to-source-line"
 CARD_NAME = "symbols-must-match-the-dump"
@@ -76,6 +76,9 @@ class SkeletonTest(unittest.TestCase):
             self.copy_card(root, card_id, copied)
         for skill in skills:
             shutil.copytree(ROOT / "skills" / skill, root / "skills" / skill)
+        export = self.run_tool(script="export.py", root=root)
+        self.assertEqual(export.returncode, 0, export.stdout + export.stderr)
+        self.assertTrue((root / "deck" / "index.jsonl").is_file())
         return root
 
     def copy_card(self, root, card_id, copied):
