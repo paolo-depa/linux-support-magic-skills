@@ -387,3 +387,16 @@ This list is a pointer; the Status line of each entry is the record.
       - (g) the push is the human's (16 commits local after the batch).
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) and (b) open for the human; (c) to (g) recorded.
+
+48. Run N13 completion (B6 offline) and open items.
+    - Context: the human approved the N13 plan on 2026-12-14 (the offline part of the T167 log-eval fix B6). Lanes: N13-0 preflight (HEAD cf5089d, state per the N12 handoff, 16 commits ahead); N13-K added 11 grep-verified rows to tools/kmsg-check/sources.txt (bonding x2, addrconf, fault.c #PF/NX/SMEP/IDT x4, xfs_fsops x4) and rewrote the stale T177 header; 6 new tests (40 to 46); N13-R (H) rejected with one fix item: PCI_STATUS read failed is in drivers/nvme/host/pci.c (already cached; the B6 prescription's "pci.c"), not the uncached drivers/pci/pci.c that N13-K assumed; N13-FX added that 12th row (count 1 at all 7 tags), corrected the header and the deferred test; N13-R confirmed (fix F1 confirmed), approved. Whole-run delta vs N11: messages 130 to 143 (13 new records through the B2 family-match gate), found 319 to 389, found-words 158 to 164, absent 67 to 82; changed, unchecked and message not-checkable flat; 0 existing records changed (no shadowing); fixture not-checkable 49 to 28 (3 lines newly mapped, absent at every tag). 1106 tests OK.
+    - Options and status:
+      - (a) the D3 fetch list stands at three items: v5.1 and v5.2 (B7), and the files for TCP: out of memory and the martian line; PCI_STATUS read failed needed no fetch (its file was already cached); the D3 decision remains the human's;
+      - (b) the offline part of B6 is complete: covered are bonding, addrconf, the #PF class words (v5.14 and later), NX, SMEP, IDT, the XFS reason words and PCI_STATUS read failed; what remains not-checkable is only the cache-blocked (D3) part;
+      - (c) B7 (the v5.1 and v5.2 boundary) and B8 (the crash tool warning label, L) remain open;
+      - (d) the N9 and N10 deferrals stand: COMMAND_STARTS names for stress-ng and valgrind; the <dev-name> marker note;
+      - (e) the level C eval is the human's (named model, runner, grader);
+      - (f) the core-fixture lab epic (entry 7) remains a candidate;
+      - (g) the push is the human's (20 commits local after the batch).
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) to (g) recorded.
