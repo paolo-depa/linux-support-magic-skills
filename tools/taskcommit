@@ -333,7 +333,7 @@ def resolve_paths(manifest, root, input_root):
             real = real_path(root, parts, raw)
             if not lib.is_inside(root, real) or real == root:
                 raise Refusal(f"{raw}: outside the repository")
-            if lib.debug_name(parts[-1]):
+            if lib.debug_name(parts[-1]) and not parts[-1].endswith(".md"):
                 raise Refusal(f"{raw}: a debug artifact name is refused")
             target = entry.dirs if is_dir else entry.files
             if value not in target:

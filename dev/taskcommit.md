@@ -78,7 +78,7 @@ Table check, before any write. A table is a run of lines starting with `|`, outs
 
 Each refusal prints its reason and exits non-zero.
 - No push, fetch, pull, clone, network or install. No `git add -A`, `.` or `-u`; no amend, reset, checkout, clean or stash.
-- Stage only manifest paths. A path is resolved by realpath: outside the repository, inside `.git/`, a symlink, `.` or the root is refused, and so is a debug artifact name (`vmcore*`, `vmlinux*`, `core`, `core.*`, `*.debug`). A path in two entries is refused.
+- Stage only manifest paths. A path is resolved by realpath: outside the repository, inside `.git/`, a symlink, `.` or the root is refused, and so is a debug artifact name (`vmcore*`, `vmlinux*`, `core`, `core.*`, `*.debug`) when its last component does not end in `.md`. A card name is a `.md` file, so `deck/cards/vmcore/vmcoreinfo-note-contents.md` passes while the folder `deck/cards/vmcore/` and the names `vmcore`, `vmlinux`, `core` and `app.debug` stay refused. A path in two entries is refused.
 - A modified protected file is refused (the protected file lists pilot cards; plus `tools/`, `dev/adr/`, `AGENTS.md`) unless the entry has `allow-protected` naming it. This covers the whole status set, not only entry paths.
 - Each `log` has exactly one `STATUS: ` line, equal to `STATUS: DONE`, and one `cost: ` line. `NEEDS_INPUT`, `BLOCKED*` or no line is refused unless the entry has `allow-status`.
 - Each `deck/cards/` file of an entry needs `<id>: approved` or `<id>: fixed` in its `verdict-log`; none or `rejected` is refused. That log must be tracked and unmodified, or belong to an earlier entry.

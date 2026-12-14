@@ -569,7 +569,7 @@ class TaskCommitTest(unittest.TestCase):
 
     def test_debug_names_refused(self):
         refused = ["vmcore", "vmcore-5.14.0", "vmlinux", "vmlinux-5.14.0-1",
-                   "core", "core.4242", "app.debug"]
+                   "core", "core.4242", "core.x", "app.debug", "x.debug"]
         kept = ["notes.md", "scoreboard.md", "mycore", "a.debug.md", "corefile"]
         for index, name in enumerate(refused):
             with self.subTest(name=name):
@@ -597,6 +597,40 @@ class TaskCommitTest(unittest.TestCase):
                 proc = self.run_tool(root, manifest, name=f"debug-kept-{index}")
                 self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
                 self.assertNotIn("debug artifact name", proc.stderr)
+
+    def test_debug_glob_keeps_md_names_and_refuses_folders(self):
+        folder = ("batch: S\n"
+                  "commit: S\n"
+                  "subject: S: entry\n"
+                  "path: deck/cards/vmcore/\n")
+        root = self.make_repo("debug-folder", {"deck/cards/vmcore/keep.md": "notes\n"})
+        head = self.head(root)
+        proc = self.run_tool(root, folder, "--apply", name="debug-folder")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("debug artifact name", proc.stderr)
+        self.assertEqual(self.head(root), head)
+        self.assertEqual(self.staged(root), [])
+
+        root = self.make_repo("debug-md", {
+            "dev/logs/V.md": "# V\n\nvmcoreinfo-note-contents: approved\n",
+            "deck/cards/vmcore/vmcoreinfo-note-contents.md":
+                "---\nid: vmcoreinfo-note-contents\n---\n\n# Card\n",
+        })
+        self.write(root / "deck/cards/vmcore/vmcoreinfo-note-contents.md",
+                   "---\nid: vmcoreinfo-note-contents\n---\n\n# Card\n\nNew text.\n")
+        self.write(root / "dev/logs/E2.md", log_text("E2"))
+        manifest = ("batch: V\n"
+                    "commit: E2\n"
+                    "subject: E2: one card\n"
+                    "path: deck/cards/vmcore/vmcoreinfo-note-contents.md\n"
+                    "path: dev/logs/E2.md\n"
+                    "log: dev/logs/E2.md\n"
+                    "verdict-log: dev/logs/V.md\n")
+        proc = self.run_tool(root, manifest, "--apply", name="debug-md")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertNotIn("debug artifact name", proc.stderr)
+        self.assertIn("deck/cards/vmcore/vmcoreinfo-note-contents.md",
+                      self.commit_files(root, "HEAD"))
 
     # -- section 4: staging -------------------------------------------------
 
