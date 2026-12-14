@@ -607,10 +607,24 @@ def aggregate_result(checks):
     return results[0]
 
 
+def names_path_or_script(command):
+    """True when a row names a literal path or passes a gdb script option.
+
+    A path token or a gdb `-ex`/`-iex` option says nothing the tool's own help
+    can confirm, so such a row stays unverified even when the check passed.
+    """
+    tokens = command.replace("`", "").strip().split()
+    if any(token.startswith("/") for token in tokens):
+        return True
+    return any(token in ("-ex", "-iex") for token in tokens)
+
+
 def proposed_tag(row, result):
     if row.existing_tag == "lab":
         return "lab"
-    return "man" if result == "confirmed" else "unverified"
+    if result == "confirmed" and not names_path_or_script(row.command):
+        return "man"
+    return "unverified"
 
 
 def split_note(checks):

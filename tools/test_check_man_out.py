@@ -211,5 +211,39 @@ class TopicFilterTest(unittest.TestCase):
         self.assertFalse(Path(f"{self.out}.json").exists())
 
 
+class DemotePathOrScriptTest(unittest.TestCase):
+    """A confirmed row that names a path or a gdb -ex/-iex stays unverified."""
+
+    def tag(self, command, existing="unverified", result="confirmed"):
+        row = man.Row("synthetic-check-man", 1, "all", command, existing)
+        return man.proposed_tag(row, result)
+
+    def test_confirmed_row_with_path_token_is_unverified(self):
+        self.assertEqual(self.tag("crash /var/crash/vmcore vmlinux"), "unverified")
+
+    def test_confirmed_row_with_gdb_ex_is_unverified(self):
+        self.assertEqual(
+            self.tag('gdb -c /var/crash/core -ex "bt" -ex "info registers"'),
+            "unverified")
+
+    def test_confirmed_row_with_gdb_iex_is_unverified(self):
+        self.assertEqual(self.tag("gdb vmlinux -iex 'set pagination off'"),
+                         "unverified")
+
+    def test_confirmed_plain_tool_and_flags_is_man(self):
+        self.assertEqual(self.tag("journalctl -b -1 -p err --no-pager"), "man")
+
+    def test_lab_row_stays_lab(self):
+        self.assertEqual(self.tag("gdb -c /var/crash/core", existing="lab"), "lab")
+
+    def test_long_option_containing_ex_is_not_a_script_option(self):
+        # Only the exact -ex/-iex option counts, never a longer option.
+        self.assertEqual(self.tag("rgrep --exclude-dir old"), "man")
+
+    def test_unconfirmed_row_keeps_unverified(self):
+        self.assertEqual(self.tag("journalctl -b", result="flag-missing"),
+                         "unverified")
+
+
 if __name__ == "__main__":
     unittest.main()
