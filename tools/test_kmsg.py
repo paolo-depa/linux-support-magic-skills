@@ -498,6 +498,33 @@ class KmsgTest(unittest.TestCase):
             self.assertEqual(result, "not-checkable", detail)
 
 
+    # -- N14: user-space tool messages and command starts ---------------------
+
+    CRASH_WARNING = "WARNING: kernel version inconsistency between vmlinux and dumpfile"
+
+    def test_userspace_tool_message_gets_one_unchecked_check(self):
+        card = self.make_card("vmcore", "crash", f"Text `{self.CRASH_WARNING}` here.")
+        messages = kmsg.card_candidates([card], self.sources)
+        self.assertEqual([item["text"] for item in messages], [self.CRASH_WARNING])
+        tag_groups = kmsg.distinct_tags(kmsg.load_releases())
+        records = kmsg.check_messages(messages, self.sources, tag_groups, offline=True)
+        checks = records[0]["checks"]
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0]["tag"], "n/a")
+        self.assertEqual(checks[0]["releases"], [])
+        self.assertEqual(checks[0]["result"], "unchecked")
+        self.assertIn("user-space tool (crash)", checks[0]["detail"])
+        text = kmsg.render_markdown(records, kmsg.load_releases(), tag_groups)
+        self.assertIn("user-space tool", text)
+
+    def test_load_and_memcheck_commands_are_not_messages(self):
+        for text in ("stress-ng --cpu <N> --timeout <T>",
+                     "stress-ng --vm <N> --vm-bytes <SIZE> --timeout <T>",
+                     "valgrind -q --leak-check=full --track-origins=yes "
+                     "--error-exitcode=9 ."):
+            self.assertFalse(kmsg.is_message(text), text)
+
+
 REAL_CACHE = kmsg.lib.ROOT / "dev" / "cache" / "kmsg-check"
 
 

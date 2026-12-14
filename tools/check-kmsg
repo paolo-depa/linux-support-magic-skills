@@ -27,7 +27,8 @@ Result classes per message and tag:
   changed        a message starts the same way but the ending differs
   absent         the mapping matches the message family, the wording is not there
   not-checkable  no source mapping, or no cached source for the tag
-  unchecked      no verdict by rule: a fixture line from userspace, or a phrase
+  unchecked      no verdict by rule: a fixture line from userspace, a message
+                 of a user-space tool (a USERSPACE_MARKERS hit), or a phrase
                  cut at `...` whose head the tool did not find
 
 A quote that carries `...` is checked up to the ellipsis only.
@@ -67,6 +68,14 @@ COMMAND_STARTS = (
     "readelf", "nm ", "objdump", "addr2line", "decode_stacktrace", "faddr2line",
     "from ", "import ", "for ", "while ", "print", "sh ", "python3", "podman",
     "docker", "perf ", "bpftrace", "numactl", "sysctl", "rm ", "mv ", "cp ",
+    "stress-ng", "valgrind",
+)
+
+# A message printed by a user-space tool has no kernel source to check. Each
+# entry is a lower-case substring of the printed text and the tool that prints
+# it; the record gets one `n/a` check, result `unchecked`.
+USERSPACE_MARKERS = (
+    ("kernel version inconsistency between vmlinux and dumpfile", "crash"),
 )
 
 TIMESTAMP_PREFIXES = (
@@ -620,10 +629,28 @@ def fixture_lines(root):
     return found
 
 
+def userspace_tool(text):
+    """The tool name when a quoted message is printed by a user-space tool."""
+    low = substitute_placeholders(strip_prefix(text)).lower()
+    for marker, tool in USERSPACE_MARKERS:
+        if marker in low:
+            return tool
+    return None
+
+
 def check_messages(messages, sources, tag_groups, offline):
     """One record per message, with one check per distinct tag."""
     records = []
     for message in messages:
+        tool = userspace_tool(message["text"])
+        if tool is not None:
+            records.append({
+                "id": message["id"], "where": message["where"],
+                "text": message["text"], "source": None,
+                "checks": [{"tag": "n/a", "releases": [], "result": "unchecked",
+                            "detail": f"user-space tool ({tool}) message, "
+                                      "not kernel source; read it by hand"}]})
+            continue
         source = pick_source(strip_prefix(message["text"]), sources)
         checks = []
         for tag, releases in tag_groups:
@@ -734,6 +761,10 @@ def render_markdown(records, images, tag_groups, fixtures=None):
             "- A fixture line comes from `deck/eval/logs/<name>/log.txt`: a kernel line is "
             "checked after its date, host and `kernel:` field are dropped; a userspace line "
             "is listed `unchecked` because it has no kernel source.",
+            "- A message that a user-space tool prints has no kernel source either: a span "
+            "matching `USERSPACE_MARKERS` in `tools/check-kmsg` (for now the crash warning "
+            "`WARNING: kernel version inconsistency between vmlinux and dumpfile`) gets one "
+            "`n/a` check, result `unchecked`; read it by hand against that tool.",
             ""]
     return "\n".join(out)
 
