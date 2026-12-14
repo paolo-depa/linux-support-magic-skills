@@ -361,3 +361,16 @@ This list is a pointer; the Status line of each entry is the record.
       - (g) the push is the human's (8 commits local after the batch).
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) answered; (b) to (g) recorded.
+
+46. Run N11 completion and open items.
+    - Context: the human approved the N11 plan on 2026-12-14 (B3, the last level-B fix of the T167 log-eval fix list, design first); the design (N11-D) was approved by the human as written, including the three-condition fallback trigger. Lanes: N11-0 preflight (HEAD 271d8b6, state per the N10 handoff, 8 commits ahead); N11-D design (the word-window fallback: literal-word extraction with MIN_WORDS=4, a one-statement/one-joined-literal window with same-call %s filling and required adjacency, a found-words class that never replaces found, a string-#define join, and an ellipsis cut to unchecked); N11-K implementation (20 new tests, 19 to 39; whole run: 198 checks moved from changed/absent/not-checkable to found-words/found/unchecked, no found changed, fixtures unchanged); N11-FX the one review fix item (source_statements joined two literals across a comment when other text came first; the gap is now measured from the previous literal with comments stripped; one new test, the 40th; the committed report unchanged: 1272 checks, 0 differences); N11-R (H review) approved (fix F1 confirmed), two minor non-blocking notes. 1100 tests OK.
+    - Options and status:
+      - (a) the full T167 log-eval level-B fix set B1 to B5 is complete (B1 and B2 in N9, B4 and B5 in N10, B3 in N11); the next level-B judgement can run on the new figure (found plus found-words, 477 of 910 message-tag checks);
+      - (b) the remaining B items: B6 (unmapped string rows and the sources.txt header; H confirmation, the D3 fetch for the TCP and martian lines), B7 (the v5.1/v5.2 tags absent from the cache; human decision D3), B8 (the crash tool warning; an L report label);
+      - (c) the N10 and N9 deferrals stand: COMMAND_STARTS names for stress-ng and valgrind; the <dev-name> marker note;
+      - (d) N11-R minor notes (non-blocking): the gate test takes the no-signature path; the scanner ignores char literals like '"'; recorded;
+      - (e) the level C eval is the human's (named model, runner, grader);
+      - (f) the core-fixture lab epic (entry 7) remains a candidate;
+      - (g) the push is the human's (13 commits local after the batch).
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) answered; (b) to (g) recorded.
