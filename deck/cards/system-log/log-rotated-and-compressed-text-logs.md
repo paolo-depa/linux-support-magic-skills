@@ -33,9 +33,9 @@ Older text logs sit beside the live file as rotated copies, often compressed. Th
 | Family | Command | Verified |
 | - | - | - |
 | all | `ls -l /var/log` | unverified |
-| all | `zgrep <PATTERN> <FILE_1> <FILE_2>` | unverified |
-| all | `zcat <FILE>.gz` | unverified |
-| all | `xzcat <FILE>.xz` | unverified |
+| all | `zgrep <PATTERN> <FILE_1> <FILE_2>` | man |
+| all | `zcat <FILE>.gz` | man |
+| all | `xzcat <FILE>.xz` | man |
 | all | `logrotate -d <CONF>` | unverified |
 
 ## Pitfalls

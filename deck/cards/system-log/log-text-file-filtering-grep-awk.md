@@ -34,7 +34,7 @@ A text log holds one entry per line, so grep selects lines and awk adds record n
 | all | `grep -n -i -E "<PATTERN>" <TEXT_LOG>` | man |
 | all | `grep -c -F "<TEXT>" <TEXT_LOG>` | man |
 | all | `grep -n -C <N> -E "<PATTERN>" <TEXT_LOG>` | man |
-| all | `awk '/<PATTERN>/ { print NR ": " $0 }' <TEXT_LOG>` | unverified |
+| all | `awk '/<PATTERN>/ { print NR ": " $0 }' <TEXT_LOG>` | man |
 | all | `awk '$0 >= "<START>" && $0 <= "<END>"' <TEXT_LOG>` | unverified |
 
 ## Pitfalls

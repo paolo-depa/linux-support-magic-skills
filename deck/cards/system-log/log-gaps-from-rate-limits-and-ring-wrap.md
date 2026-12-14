@@ -32,7 +32,7 @@ A missing line does not prove the event did not happen: lines can be overwritten
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `dmesg -d` | unverified |
+| all | `dmesg -d` | man |
 | all | `journalctl --list-boots` | unverified |
 
 ## Pitfalls

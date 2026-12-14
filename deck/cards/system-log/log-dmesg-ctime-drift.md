@@ -30,8 +30,8 @@ The kernel stamps each printk record with a boot-relative clock reading (`local_
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `dmesg -T` | unverified |
-| all | `dmesg -e` | unverified |
+| all | `dmesg -T` | man |
+| all | `dmesg -e` | man |
 | all | `journalctl -k -o short-monotonic --no-pager` | unverified |
 
 ## Pitfalls

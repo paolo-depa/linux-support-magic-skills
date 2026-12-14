@@ -35,7 +35,7 @@ A user lookup asks each service on the matching `nsswitch.conf` line, in turn, u
 | - | - | - |
 | all | `cat /etc/nsswitch.conf` | unverified |
 | all | `getent passwd <NAME>` | unverified |
-| all | `getent -s <SERVICE> passwd <NAME>` | unverified |
+| all | `getent -s <SERVICE> passwd <NAME>` | man |
 
 ## Pitfalls
 - `getent passwd` with no key lists all entries, unless the database cannot enumerate; ask for one name.
