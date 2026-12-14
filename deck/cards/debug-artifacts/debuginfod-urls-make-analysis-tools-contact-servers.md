@@ -32,9 +32,9 @@ With `$DEBUGINFOD_URLS` set, opening a customer core or binary can send its buil
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `echo "$DEBUGINFOD_URLS"` | unverified |
+| all | `echo "$DEBUGINFOD_URLS"` | man |
 | all | `gdb -nx -batch -iex "set debuginfod enabled off" -ex "info sharedlibrary" <BIN> <CORE>` | unverified |
-| all | `env -u DEBUGINFOD_URLS readelf --debug-dump=info <BIN>` | unverified |
+| all | `env -u DEBUGINFOD_URLS readelf --debug-dump=info <BIN>` | man |
 
 ## Related
 - debuginfod-lookup-by-build-id: the deliberate lookup

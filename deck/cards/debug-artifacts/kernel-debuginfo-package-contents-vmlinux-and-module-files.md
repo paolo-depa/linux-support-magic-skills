@@ -30,7 +30,7 @@ A kernel debuginfo package installs a vmlinux with DWARF, and per family module 
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `crash <VMLINUX> <VMCORE>` | unverified |
+| all | `crash <VMLINUX> <VMCORE>` | man |
 | rhel | `dnf repoquery -l kernel-debuginfo-<KVER>` | unverified |
 
 ## Pitfalls

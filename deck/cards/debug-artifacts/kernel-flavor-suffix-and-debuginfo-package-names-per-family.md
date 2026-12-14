@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [uname]
 artifacts: [debuginfo]
 symptoms: [which kernel flavor, release ends -default, debuginfo package name, flavor suffix]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-04
 ---
@@ -31,7 +31,7 @@ A flavor is a kernel build variant named in the package. RHEL adds `+<variant>`,
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `uname -r` | unverified |
+| all | `uname -r` | man |
 
 ## Pitfalls
 - rhel: base `kernel-debuginfo` does not describe a `+debug` or `+rt` build; `kernel-debuginfo-common-<arch>` must match its version and release.

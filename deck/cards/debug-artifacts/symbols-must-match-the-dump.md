@@ -35,7 +35,7 @@ A vmcore needs the vmlinux of the kernel that produced it: same release, same bu
 | - | - | - |
 | all | `crash --osrelease <VMCORE>` | man |
 | all | `crash --build-id <VMCORE>` | unverified |
-| all | `readelf -n <VMLINUX>` | unverified |
+| all | `readelf -n <VMLINUX>` | man |
 | rhel | `ls -l /usr/lib/debug/lib/modules/<KVER>/vmlinux` | unverified |
 | sles | `ls -l /usr/lib/debug/boot/vmlinux-<KVER>.debug` | unverified |
 | debian | `ls -l /usr/lib/debug/boot/vmlinux-<KVER>` | unverified |

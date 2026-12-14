@@ -32,9 +32,9 @@ A module build is identified by its `.modinfo` fields (`vermagic`, `srcversion`)
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `modinfo -F vermagic <KO>` | unverified |
-| all | `modinfo -F srcversion <KO>` | unverified |
-| all | `modprobe --dump-modversions <KO>` | unverified |
+| all | `modinfo -F vermagic <KO>` | man |
+| all | `modinfo -F srcversion <KO>` | man |
+| all | `modprobe --dump-modversions <KO>` | man |
 | rhel | `less /lib/modules/<KVER>/build/Module.symvers` | unverified |
 | sles | `zcat /boot/symvers-<KVER>.gz` | unverified |
 | debian | `less /usr/src/linux-headers-<KVER>/Module.symvers` | unverified |

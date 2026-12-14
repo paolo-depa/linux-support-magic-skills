@@ -32,12 +32,12 @@ CONFIRM WITH HUMAN: make runs the module's Makefile with your rights.
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `crash --osrelease <VMCORE>` | unverified |
+| all | `crash --osrelease <VMCORE>` | man |
 | all | `crash --build-id <VMCORE>` | unverified |
 | all | `crash> p linux_banner` | unverified |
 | all | `crash> mod -s <MOD> <KO>` | unverified |
-| all | `modinfo -F srcversion <KO>` | unverified |
-| all | `make -C <KDIR> M=<SRC> modules` | unverified |
+| all | `modinfo -F srcversion <KO>` | man |
+| all | `make -C <KDIR> M=<SRC> modules` | man |
 
 ## Related
 - symbols-must-match-the-dump: vmlinux

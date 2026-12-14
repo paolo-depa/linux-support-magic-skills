@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [debuild, dh_strip, dpkg, dpkg-buildflags, file]
 artifacts: [debuginfo, build]
 symptoms: [no dbgsym package, Could not find the BuildID, nostrip noautodbgsym]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-04
 ---
@@ -36,10 +36,10 @@ CONFIRM WITH HUMAN: debuild runs the package's `debian/rules` and writes a build
 
 | Family | Command | Verified |
 | - | - | - |
-| debian | `debuild -us -uc -b` | unverified |
-| debian | `dpkg -c <DEB>` | unverified |
-| debian | `dpkg-buildflags --get CFLAGS` | unverified |
-| all | `file <DEB>` | unverified |
+| debian | `debuild -us -uc -b` | man |
+| debian | `dpkg -c <DEB>` | man |
+| debian | `dpkg-buildflags --get CFLAGS` | man |
+| all | `file <DEB>` | man |
 | rhel | n/a: use rpmbuild | none |
 | sles | n/a: use rpmbuild | none |
 

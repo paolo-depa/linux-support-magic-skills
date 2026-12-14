@@ -33,9 +33,9 @@ A build-id is a note the linker can write into an ELF file. The binary, its stri
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `readelf -n <BIN>` | unverified |
-| all | `file <BIN>` | unverified |
-| all | `eu-unstrip -n --core <CORE>` | unverified |
+| all | `readelf -n <BIN>` | man |
+| all | `file <BIN>` | man |
+| all | `eu-unstrip -n --core <CORE>` | man |
 | all | `gdb -nx -batch -ex "show debug-file-directory"` | unverified |
 
 ## Related

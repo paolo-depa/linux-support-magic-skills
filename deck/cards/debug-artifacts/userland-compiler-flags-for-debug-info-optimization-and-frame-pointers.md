@@ -35,9 +35,9 @@ CONFIRM WITH HUMAN: the gcc row writes `<BIN>`; run it in a scratch directory.
 | Family | Command | Verified |
 | - | - | - |
 | all | `gcc -Og -g -fno-omit-frame-pointer -o <BIN> <SRC>` | unverified |
-| all | `readelf --debug-dump=info --debug-dump=no-follow-links <BIN>` | unverified |
-| rhel | `rpm --eval '%optflags'` | unverified |
-| debian | `dpkg-buildflags --get CFLAGS` | unverified |
+| all | `readelf --debug-dump=info --debug-dump=no-follow-links <BIN>` | man |
+| rhel | `rpm --eval '%optflags'` | man |
+| debian | `dpkg-buildflags --get CFLAGS` | man |
 
 ## Pitfalls
 - With `-O`, declared variables may not exist; optimized output is debuggable.

@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [uname]
 artifacts: [debuginfo]
 symptoms: [kernel-debug no symbols, debug kernel vs debuginfo, flavor suffix in dump, which debuginfo package]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-04
 ---
@@ -32,7 +32,7 @@ A debug kernel is a separate build with debugging options; a debuginfo or dbg pa
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `uname -r` | unverified |
+| all | `uname -r` | man |
 
 ## Pitfalls
 - rhel: `kernel-debug` is the debug kernel; its symbols are `kernel-debug-debuginfo`, not `kernel-debuginfo`; `zfcpdump` is s390x.

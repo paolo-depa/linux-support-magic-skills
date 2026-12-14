@@ -36,7 +36,7 @@ CONFIRM WITH HUMAN: rpmbuild writes under `<TOPDIR>` and may run package scripts
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `rpmbuild --define "_topdir <TOPDIR>" -bb <SPEC>` | unverified |
+| all | `rpmbuild --define "_topdir <TOPDIR>" -bb <SPEC>` | man |
 | all | `rpm -qp --provides <RPM>` | unverified |
 | debian | n/a: use debuild and dh_strip | none |
 

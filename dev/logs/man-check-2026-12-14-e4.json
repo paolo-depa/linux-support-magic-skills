@@ -1,0 +1,2010 @@
+{
+  "candidates": [
+    {
+      "image": "registry.suse.com/bci/bci-base:15.7",
+      "reason": "",
+      "status": "pulled"
+    },
+    {
+      "image": "registry.suse.com/suse/sle15:15.6",
+      "reason": "",
+      "status": "pulled"
+    }
+  ],
+  "date": "2026-12-14",
+  "images": [
+    {
+      "docs": "man",
+      "docs_note": "man: crash, file, gcc, gdb, make, modinfo, modprobe, rpmbuild; help-only: debuginfod-find, dnf, echo, eu-unstrip, less, ls, readelf, rpm, uname",
+      "family": "rhel",
+      "image": "almalinux:10",
+      "proxy": true,
+      "status": "present"
+    },
+    {
+      "docs": "help-only",
+      "docs_note": "help-only: dnf",
+      "family": "rhel",
+      "image": "almalinux:9",
+      "proxy": true,
+      "status": "present"
+    },
+    {
+      "docs": "man",
+      "docs_note": "man: crash, debuild, dpkg, dpkg-buildflags, echo, file, less, ls, make, modinfo, modprobe, readelf, rpm, rpmbuild, uname; help-only: apt, apt-cache, crash, eu-unstrip, gcc, gdb",
+      "family": "debian",
+      "image": "debian:13",
+      "proxy": false,
+      "status": "present"
+    },
+    {
+      "docs": "man",
+      "docs_note": "man: crash, file, gdb, make, modinfo, modprobe, readelf, zcat; help-only: crash, echo, eu-unstrip, gcc, ls, rpm, rpmbuild, uname, zypper",
+      "family": "sles",
+      "image": "registry.suse.com/bci/bci-base:15.6",
+      "proxy": true,
+      "status": "present"
+    },
+    {
+      "docs": "man",
+      "docs_note": "man: crash, file, gdb, make, modinfo, modprobe, readelf, zcat; help-only: crash, echo, eu-unstrip, gcc, ls, rpm, rpmbuild, uname, zypper",
+      "family": "sles",
+      "image": "registry.suse.com/bci/bci-base:15.6",
+      "proxy": true,
+      "status": "present"
+    }
+  ],
+  "records": [
+    {
+      "card": "build-id-links-binary-core-and-debug-file",
+      "checks": [
+        {
+          "command": "readelf -n <BIN>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "readelf -n <BIN>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "readelf -n <BIN>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "readelf"
+        }
+      ],
+      "command": "readelf -n <BIN>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "build-id-links-binary-core-and-debug-file",
+      "checks": [
+        {
+          "command": "file <BIN>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "file"
+        },
+        {
+          "command": "file <BIN>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "file"
+        },
+        {
+          "command": "file <BIN>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "file"
+        }
+      ],
+      "command": "file <BIN>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "build-id-links-binary-core-and-debug-file",
+      "checks": [
+        {
+          "command": "eu-unstrip -n --core <CORE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "eu-unstrip"
+        },
+        {
+          "command": "eu-unstrip -n --core <CORE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "eu-unstrip"
+        },
+        {
+          "command": "eu-unstrip -n --core <CORE>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "eu-unstrip"
+        }
+      ],
+      "command": "eu-unstrip -n --core <CORE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "build-id-links-binary-core-and-debug-file",
+      "checks": [
+        {
+          "command": "gdb -nx -batch -ex \"show debug-file-directory\"",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gdb"
+        },
+        {
+          "command": "gdb -nx -batch -ex \"show debug-file-directory\"",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gdb"
+        },
+        {
+          "command": "gdb -nx -batch -ex \"show debug-file-directory\"",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "gdb"
+        }
+      ],
+      "command": "gdb -nx -batch -ex \"show debug-file-directory\"",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "debug-kernel-flavor-is-not-the-debuginfo-package",
+      "checks": [
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "uname"
+        }
+      ],
+      "command": "uname -r",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "rpm -q kernel-debuginfo-<KVER>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -q kernel-debuginfo-<KVER>",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "dnf repoquery kernel-debuginfo-<KVER>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for dnf repoquery; no cached help for dnf kernel-debuginfo-",
+          "result": "not-checkable",
+          "tool": "dnf"
+        }
+      ],
+      "command": "dnf repoquery kernel-debuginfo-<KVER>",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "reason": "no cached help for dnf repoquery; no cached help for dnf kernel-debuginfo-",
+      "result": "not-checkable",
+      "row": 2
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "zypper search -s kernel-default-debuginfo",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for zypper search",
+          "result": "not-checkable",
+          "tool": "zypper"
+        }
+      ],
+      "command": "zypper search -s kernel-default-debuginfo",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "reason": "no cached help for zypper search",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "dpkg -s linux-image-<KVER>-dbg",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg"
+        }
+      ],
+      "command": "dpkg -s linux-image-<KVER>-dbg",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "apt-cache policy linux-image-<KVER>-dbg",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "reason": "no cached help for apt-cache policy; no cached help for apt-cache linux-image--dbg",
+          "result": "not-checkable",
+          "tool": "apt-cache"
+        }
+      ],
+      "command": "apt-cache policy linux-image-<KVER>-dbg",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "no cached help for apt-cache policy; no cached help for apt-cache linux-image--dbg",
+      "result": "not-checkable",
+      "row": 5
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "subscription-manager repos --enable=rhel-9-for-$(uname -m)-baseos-debug-rpms",
+          "docs": "none",
+          "image": "almalinux:9",
+          "missing": [
+            "subscription-manager"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "subscription-manager"
+        }
+      ],
+      "command": "subscription-manager repos --enable=rhel-9-for-$(uname -m)-baseos-debug-rpms",
+      "family": "rhel9",
+      "images": [
+        "almalinux:9"
+      ],
+      "missing": [
+        "subscription-manager"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 6
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "dnf install kernel-debuginfo-<KVER>",
+          "docs": "help-only",
+          "image": "almalinux:9",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for dnf install; no cached help for dnf kernel-debuginfo-",
+          "result": "not-checkable",
+          "tool": "dnf"
+        }
+      ],
+      "command": "dnf install kernel-debuginfo-<KVER>",
+      "family": "rhel9",
+      "images": [
+        "almalinux:9"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "reason": "no cached help for dnf install; no cached help for dnf kernel-debuginfo-",
+      "result": "not-checkable",
+      "row": 7
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "zypper install kernel-default-debuginfo-<VERSION>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for zypper install; no cached help for zypper kernel-default-debuginfo-",
+          "result": "not-checkable",
+          "tool": "zypper"
+        }
+      ],
+      "command": "zypper install kernel-default-debuginfo-<VERSION>",
+      "family": "sles15sp6",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "reason": "no cached help for zypper install; no cached help for zypper kernel-default-debuginfo-",
+      "result": "not-checkable",
+      "row": 8
+    },
+    {
+      "card": "debuginfo-package-per-family",
+      "checks": [
+        {
+          "command": "apt install linux-image-<KVER>-dbg",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "reason": "no cached help for apt install; no cached help for apt linux-image--dbg",
+          "result": "not-checkable",
+          "tool": "apt"
+        }
+      ],
+      "command": "apt install linux-image-<KVER>-dbg",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "no cached help for apt install; no cached help for apt linux-image--dbg",
+      "result": "not-checkable",
+      "row": 9
+    },
+    {
+      "card": "debuginfod-lookup-by-build-id",
+      "checks": [
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find debuginfo <BUILDID>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for debuginfod-find debuginfo",
+          "result": "not-checkable",
+          "tool": "debuginfod-find"
+        },
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find debuginfo <BUILDID>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "debuginfod-find"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "debuginfod-find"
+        },
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find debuginfo <BUILDID>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "debuginfod-find"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "debuginfod-find"
+        }
+      ],
+      "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find debuginfo <BUILDID>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "debuginfod-find"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 1
+    },
+    {
+      "card": "debuginfod-lookup-by-build-id",
+      "checks": [
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find executable <BUILDID>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for debuginfod-find executable",
+          "result": "not-checkable",
+          "tool": "debuginfod-find"
+        },
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find executable <BUILDID>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "debuginfod-find"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "debuginfod-find"
+        },
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find executable <BUILDID>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "debuginfod-find"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "debuginfod-find"
+        }
+      ],
+      "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find executable <BUILDID>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "debuginfod-find"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 2
+    },
+    {
+      "card": "debuginfod-lookup-by-build-id",
+      "checks": [
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find source <BUILDID> <SRC_PATH>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for debuginfod-find source",
+          "result": "not-checkable",
+          "tool": "debuginfod-find"
+        },
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find source <BUILDID> <SRC_PATH>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "debuginfod-find"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "debuginfod-find"
+        },
+        {
+          "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find source <BUILDID> <SRC_PATH>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "debuginfod-find"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "debuginfod-find"
+        }
+      ],
+      "command": "DEBUGINFOD_URLS=\"<URLS>\" debuginfod-find source <BUILDID> <SRC_PATH>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "debuginfod-find"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 3
+    },
+    {
+      "card": "debuginfod-urls-make-analysis-tools-contact-servers",
+      "checks": [
+        {
+          "command": "echo \"$DEBUGINFOD_URLS\"",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "echo"
+        },
+        {
+          "command": "echo \"$DEBUGINFOD_URLS\"",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "echo"
+        },
+        {
+          "command": "echo \"$DEBUGINFOD_URLS\"",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "echo"
+        }
+      ],
+      "command": "echo \"$DEBUGINFOD_URLS\"",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "debuginfod-urls-make-analysis-tools-contact-servers",
+      "checks": [
+        {
+          "command": "gdb -nx -batch -iex \"set debuginfod enabled off\" -ex \"info sharedlibrary\" <BIN> <CORE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gdb"
+        },
+        {
+          "command": "gdb -nx -batch -iex \"set debuginfod enabled off\" -ex \"info sharedlibrary\" <BIN> <CORE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gdb"
+        },
+        {
+          "command": "gdb -nx -batch -iex \"set debuginfod enabled off\" -ex \"info sharedlibrary\" <BIN> <CORE>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "gdb"
+        }
+      ],
+      "command": "gdb -nx -batch -iex \"set debuginfod enabled off\" -ex \"info sharedlibrary\" <BIN> <CORE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "debuginfod-urls-make-analysis-tools-contact-servers",
+      "checks": [
+        {
+          "command": "env -u DEBUGINFOD_URLS readelf --debug-dump=info <BIN>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "env -u DEBUGINFOD_URLS readelf --debug-dump=info <BIN>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "env -u DEBUGINFOD_URLS readelf --debug-dump=info <BIN>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "readelf"
+        }
+      ],
+      "command": "env -u DEBUGINFOD_URLS readelf --debug-dump=info <BIN>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "debuild-dh-strip-dbgsym-packages-and-deb-build-options",
+      "checks": [
+        {
+          "command": "debuild -us -uc -b",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "debuild"
+        }
+      ],
+      "command": "debuild -us -uc -b",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "debuild-dh-strip-dbgsym-packages-and-deb-build-options",
+      "checks": [
+        {
+          "command": "dpkg -c <DEB>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg"
+        }
+      ],
+      "command": "dpkg -c <DEB>",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "debuild-dh-strip-dbgsym-packages-and-deb-build-options",
+      "checks": [
+        {
+          "command": "dpkg-buildflags --get CFLAGS",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg-buildflags"
+        }
+      ],
+      "command": "dpkg-buildflags --get CFLAGS",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "debuild-dh-strip-dbgsym-packages-and-deb-build-options",
+      "checks": [
+        {
+          "command": "file <DEB>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "file"
+        },
+        {
+          "command": "file <DEB>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "file"
+        },
+        {
+          "command": "file <DEB>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "file"
+        }
+      ],
+      "command": "file <DEB>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "kernel-config-debug-options-read-from-running-kernel-or-vmcore",
+      "checks": [],
+      "command": "zgrep CONFIG_DEBUG_INFO /proc/config.gz",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "kernel-config-debug-options-read-from-running-kernel-or-vmcore",
+      "checks": [
+        {
+          "command": "scripts/extract-ikconfig <KERNEL_IMAGE>",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "extract-ikconfig"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "extract-ikconfig"
+        },
+        {
+          "command": "scripts/extract-ikconfig <KERNEL_IMAGE>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "extract-ikconfig"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "extract-ikconfig"
+        },
+        {
+          "command": "scripts/extract-ikconfig <KERNEL_IMAGE>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "extract-ikconfig"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "extract-ikconfig"
+        }
+      ],
+      "command": "scripts/extract-ikconfig <KERNEL_IMAGE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "extract-ikconfig"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 2
+    },
+    {
+      "card": "kernel-config-debug-options-read-from-running-kernel-or-vmcore",
+      "checks": [],
+      "command": "crash> sys config",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "interactive session prompt",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "kernel-debug-info-dwarf-btf-options-and-what-btf-carries",
+      "checks": [],
+      "command": "ls -l /sys/kernel/btf/vmlinux",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "kernel-debuginfo-package-contents-vmlinux-and-module-files",
+      "checks": [
+        {
+          "command": "crash <VMLINUX> <VMCORE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash <VMLINUX> <VMCORE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash <VMLINUX> <VMCORE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "crash"
+        }
+      ],
+      "command": "crash <VMLINUX> <VMCORE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "kernel-debuginfo-package-contents-vmlinux-and-module-files",
+      "checks": [
+        {
+          "command": "dnf repoquery -l kernel-debuginfo-<KVER>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for dnf repoquery",
+          "result": "not-checkable",
+          "tool": "dnf"
+        }
+      ],
+      "command": "dnf repoquery -l kernel-debuginfo-<KVER>",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "reason": "no cached help for dnf repoquery",
+      "result": "not-checkable",
+      "row": 2
+    },
+    {
+      "card": "kernel-flavor-suffix-and-debuginfo-package-names-per-family",
+      "checks": [
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "uname"
+        }
+      ],
+      "command": "uname -r",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "kernel-kallsyms-and-unwinder-choice-decide-trace-quality",
+      "checks": [],
+      "command": "head -2 /proc/kallsyms",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "kernel-lockdep-and-kmemleak-report-strings-and-table-limits",
+      "checks": [],
+      "command": "grep lock-classes /proc/lockdep_stats",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "kernel-module-identity-vermagic-modinfo-and-module-symvers",
+      "checks": [
+        {
+          "command": "modinfo -F vermagic <KO>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F vermagic <KO>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F vermagic <KO>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "modinfo"
+        }
+      ],
+      "command": "modinfo -F vermagic <KO>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "kernel-module-identity-vermagic-modinfo-and-module-symvers",
+      "checks": [
+        {
+          "command": "modinfo -F srcversion <KO>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F srcversion <KO>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F srcversion <KO>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "modinfo"
+        }
+      ],
+      "command": "modinfo -F srcversion <KO>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "kernel-module-identity-vermagic-modinfo-and-module-symvers",
+      "checks": [
+        {
+          "command": "modprobe --dump-modversions <KO>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modprobe"
+        },
+        {
+          "command": "modprobe --dump-modversions <KO>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modprobe"
+        },
+        {
+          "command": "modprobe --dump-modversions <KO>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "modprobe"
+        }
+      ],
+      "command": "modprobe --dump-modversions <KO>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "kernel-module-identity-vermagic-modinfo-and-module-symvers",
+      "checks": [
+        {
+          "command": "less /lib/modules/<KVER>/build/Module.symvers",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "less"
+        }
+      ],
+      "command": "less /lib/modules/<KVER>/build/Module.symvers",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "kernel-module-identity-vermagic-modinfo-and-module-symvers",
+      "checks": [
+        {
+          "command": "zcat /boot/symvers-<KVER>.gz",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "zcat"
+        }
+      ],
+      "command": "zcat /boot/symvers-<KVER>.gz",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "kernel-module-identity-vermagic-modinfo-and-module-symvers",
+      "checks": [
+        {
+          "command": "less /usr/src/linux-headers-<KVER>/Module.symvers",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "less"
+        }
+      ],
+      "command": "less /usr/src/linux-headers-<KVER>/Module.symvers",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module",
+      "checks": [
+        {
+          "command": "crash --osrelease <VMCORE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --osrelease <VMCORE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --osrelease <VMCORE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "crash"
+        }
+      ],
+      "command": "crash --osrelease <VMCORE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module",
+      "checks": [
+        {
+          "command": "crash --build-id <VMCORE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --build-id <VMCORE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "--build-id"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --build-id <VMCORE>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "--build-id"
+          ],
+          "proxy": false,
+          "result": "flag-missing",
+          "tool": "crash"
+        }
+      ],
+      "command": "crash --build-id <VMCORE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "--build-id"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 2
+    },
+    {
+      "card": "rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module",
+      "checks": [],
+      "command": "crash> p linux_banner",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "interactive session prompt",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module",
+      "checks": [],
+      "command": "crash> mod -s <MOD> <KO>",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "interactive session prompt",
+      "result": "not-checkable",
+      "row": 4
+    },
+    {
+      "card": "rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module",
+      "checks": [
+        {
+          "command": "modinfo -F srcversion <KO>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F srcversion <KO>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F srcversion <KO>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "modinfo"
+        }
+      ],
+      "command": "modinfo -F srcversion <KO>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module",
+      "checks": [
+        {
+          "command": "make -C <KDIR> M=<SRC> modules",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "make"
+        },
+        {
+          "command": "make -C <KDIR> M=<SRC> modules",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "make"
+        },
+        {
+          "command": "make -C <KDIR> M=<SRC> modules",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "make"
+        }
+      ],
+      "command": "make -C <KDIR> M=<SRC> modules",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "rpmbuild-debuginfo-debugsource-subpackages-and-build-id-link-macros",
+      "checks": [
+        {
+          "command": "rpmbuild --define \"_topdir <TOPDIR>\" -bb <SPEC>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpmbuild"
+        },
+        {
+          "command": "rpmbuild --define \"_topdir <TOPDIR>\" -bb <SPEC>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpmbuild"
+        },
+        {
+          "command": "rpmbuild --define \"_topdir <TOPDIR>\" -bb <SPEC>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "rpmbuild"
+        }
+      ],
+      "command": "rpmbuild --define \"_topdir <TOPDIR>\" -bb <SPEC>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "rpmbuild-debuginfo-debugsource-subpackages-and-build-id-link-macros",
+      "checks": [
+        {
+          "command": "rpm -qp --provides <RPM>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "-qp"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        },
+        {
+          "command": "rpm -qp --provides <RPM>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "-qp"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        },
+        {
+          "command": "rpm -qp --provides <RPM>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -qp --provides <RPM>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "-qp"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 2
+    },
+    {
+      "card": "symbols-must-match-the-dump",
+      "checks": [
+        {
+          "command": "crash --osrelease <VMCORE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --osrelease <VMCORE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --osrelease <VMCORE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "crash"
+        }
+      ],
+      "command": "crash --osrelease <VMCORE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "symbols-must-match-the-dump",
+      "checks": [
+        {
+          "command": "crash --build-id <VMCORE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --build-id <VMCORE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "--build-id"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "crash"
+        },
+        {
+          "command": "crash --build-id <VMCORE>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "--build-id"
+          ],
+          "proxy": false,
+          "result": "flag-missing",
+          "tool": "crash"
+        }
+      ],
+      "command": "crash --build-id <VMCORE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "--build-id"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 2
+    },
+    {
+      "card": "symbols-must-match-the-dump",
+      "checks": [
+        {
+          "command": "readelf -n <VMLINUX>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "readelf -n <VMLINUX>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "readelf -n <VMLINUX>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "readelf"
+        }
+      ],
+      "command": "readelf -n <VMLINUX>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "symbols-must-match-the-dump",
+      "checks": [
+        {
+          "command": "ls -l /usr/lib/debug/lib/modules/<KVER>/vmlinux",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        }
+      ],
+      "command": "ls -l /usr/lib/debug/lib/modules/<KVER>/vmlinux",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "symbols-must-match-the-dump",
+      "checks": [
+        {
+          "command": "ls -l /usr/lib/debug/boot/vmlinux-<KVER>.debug",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        }
+      ],
+      "command": "ls -l /usr/lib/debug/boot/vmlinux-<KVER>.debug",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "symbols-must-match-the-dump",
+      "checks": [
+        {
+          "command": "ls -l /usr/lib/debug/boot/vmlinux-<KVER>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "ls"
+        }
+      ],
+      "command": "ls -l /usr/lib/debug/boot/vmlinux-<KVER>",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "userland-compiler-flags-for-debug-info-optimization-and-frame-pointers",
+      "checks": [
+        {
+          "command": "gcc -Og -g -fno-omit-frame-pointer -o <BIN> <SRC>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gcc"
+        },
+        {
+          "command": "gcc -Og -g -fno-omit-frame-pointer -o <BIN> <SRC>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "-fno-omit-frame-pointer"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "gcc"
+        },
+        {
+          "command": "gcc -Og -g -fno-omit-frame-pointer -o <BIN> <SRC>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "-Og",
+            "-fno-omit-frame-pointer"
+          ],
+          "proxy": false,
+          "result": "flag-missing",
+          "tool": "gcc"
+        }
+      ],
+      "command": "gcc -Og -g -fno-omit-frame-pointer -o <BIN> <SRC>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "-Og",
+        "-fno-omit-frame-pointer"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 1
+    },
+    {
+      "card": "userland-compiler-flags-for-debug-info-optimization-and-frame-pointers",
+      "checks": [
+        {
+          "command": "readelf --debug-dump=info --debug-dump=no-follow-links <BIN>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "readelf --debug-dump=info --debug-dump=no-follow-links <BIN>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readelf"
+        },
+        {
+          "command": "readelf --debug-dump=info --debug-dump=no-follow-links <BIN>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "readelf"
+        }
+      ],
+      "command": "readelf --debug-dump=info --debug-dump=no-follow-links <BIN>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "userland-compiler-flags-for-debug-info-optimization-and-frame-pointers",
+      "checks": [
+        {
+          "command": "rpm --eval '%optflags'",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm --eval '%optflags'",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "userland-compiler-flags-for-debug-info-optimization-and-frame-pointers",
+      "checks": [
+        {
+          "command": "dpkg-buildflags --get CFLAGS",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg-buildflags"
+        }
+      ],
+      "command": "dpkg-buildflags --get CFLAGS",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 4
+    }
+  ]
+}
