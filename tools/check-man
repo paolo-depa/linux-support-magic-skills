@@ -612,9 +612,14 @@ def names_path_or_script(command):
 
     A path token or a gdb `-ex`/`-iex` option says nothing the tool's own help
     can confirm, so such a row stays unverified even when the check passed.
+    A literal path below a placeholder (a token that starts with `<` and holds
+    `/`, such as `<KERNEL_SRC>/arch/x86/include/asm/trap_pf.h`) counts too: the
+    path, not the tool's help, carries the fact.
     """
     tokens = command.replace("`", "").strip().split()
     if any(token.startswith("/") for token in tokens):
+        return True
+    if any(token.startswith("<") and "/" in token for token in tokens):
         return True
     return any(token in ("-ex", "-iex") for token in tokens)
 

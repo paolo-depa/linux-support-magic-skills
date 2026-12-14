@@ -221,6 +221,16 @@ class DemotePathOrScriptTest(unittest.TestCase):
     def test_confirmed_row_with_path_token_is_unverified(self):
         self.assertEqual(self.tag("crash /var/crash/vmcore vmlinux"), "unverified")
 
+    def test_confirmed_row_with_placeholder_path_is_unverified(self):
+        # A literal path below a placeholder counts as a path (N6-RV follow-up).
+        self.assertEqual(
+            self.tag('grep -n "X86_PF_" <KERNEL_SRC>/arch/x86/include/asm/trap_pf.h'),
+            "unverified")
+
+    def test_placeholder_without_slash_is_not_a_path(self):
+        # A bare placeholder names no path, so the row can stay man.
+        self.assertEqual(self.tag("somecmd --root <PLACEHOLDER>"), "man")
+
     def test_confirmed_row_with_gdb_ex_is_unverified(self):
         self.assertEqual(
             self.tag('gdb -c /var/crash/core -ex "bt" -ex "info registers"'),
