@@ -9,11 +9,10 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 - entry 5: Risk level of `ldd`, `valgrind` and ASan reproducer runs: intrusive or disruptive.
 - entry 6: Card-level `verified` read per tool, rather than the lowest tag overall.
 - entry 7: Lab runs on the three families for kernel-written cores, PIE specimens and SI_KERNEL.
-- entry 8: Tooling follow-ups: the check-kmsg extractor gate (log-eval fix list B1 and B2) and check-man reading `env -u NAME cmd` as the tool `NAME`.
+- entry 8: the check-kmsg extractor gate (log-eval fix list B1 and B2); the env -u parse half was fixed in N5 (2026-12-14).
 - entry 13: Conflicts listed in `dev/taskcommit.md` section 6.
 - entry 24: Open items after E11.
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
-- entry 29, D4: the man-check cache extension; approved in principle, the tool list is set in a session with network access, nothing is fetched yet.
 - entry 35 (j): the tools/task import and the naive fence toggles stay later options.
 - entry 38 (b): the runner step is optional from N4, only for cards with many runnable rows that read host state; answered, in force from N4.
 - entry 38 (c): the validator size warning moves from 600 to 700 tokens in N4; done in N4 (N4-T, entry 39): the 600 warning is removed, the 700 error stays.
@@ -62,7 +61,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: both are small tool defects with tests needed.
    - Options: one task, or separate tasks.
    - Recommendation: register as one M task.
-   - Status: open.
+   - Status: the env -u parse was fixed in N5 (2026-12-14, N5-P, tested); the check-kmsg extractor gate (B1 and B2) stays open.
 
 9. Answers on `dev/taskcommit.md` (given 2026-12-02). (answered 2026-12-02; full text in dev/decisions-archive.md).
 10. Skill Gotchas converted to card-id pointers at T090 and T094, and `kernel-hang-analysis` converted at T094. (answered 2026-12-01; full text in dev/decisions-archive.md).
@@ -153,14 +152,14 @@ This list is a pointer; the Status line of each entry is the record.
       - D1: limit the runner step to claims with a runnable command. Recommendation (b): limit to rows with a runnable command.
       - D2: an M reviewer for link-only batches. Recommendation (b): an M reviewer when `lanecheck --related-only` passes, with an H spot check; needs an exception to the `AGENTS.md` Truth sentence on strongest-tier verdicts.
       - D3: a writer size target of 520 tokens and splitting old cards at 642 to 699 tokens. Recommendation (b) now (a template edit); (c) (plus the split) as its own plan.
-      - D4: the man-check cache extension. Recommendation (b): a short list of tools, run once by a human or a networked orchestrator.
+      - D4: the man-check cache extension. Recommendation (b): a short list of tools, run once by a human or a networked orchestrator. Answered 2026-12-14 at the N5 gate: the list was approved and the run happened (N5-F, whole-deck; all 8 candidate images were already local, no pulls; report dev/logs/man-check-2026-12-14.md); the E4 retag (N3-1) ran in the same batch.
       - Eight `yes` rows of `dev/fetch/e12.txt` are program sources or a config template that the survey did not name (fetched during E12); confirm they are covered.
       - G5 items 3 and 4 of the approved E12 fetch have no manifest row and no file.
       - `hedgelint` calibration: 16 of 76 audited old claims contain a flagged word; 68 of 89 flagged sentences were in no audit row. Reviewer recommendation: keep it as a report tool and re-run the calibration after the next writing wave.
       - `check-kmsg` still writes its reports into `dev/logs/` by default (a later small task).
       - `tools/fetch-sources` is run only by a human or a network-enabled orchestrator.
     - Recommendation: none in the inputs.
-    - Status: recorded 2026-12-03; the open items are left open.
+    - Status: recorded 2026-12-03; D4 answered 2026-12-14 (N5); the other open items are left open.
 
 30. E13 survey gate decisions. (answered 2026-12-04; full text in dev/decisions-archive.md).
 31. E13 completion and open items.
@@ -291,3 +290,14 @@ This list is a pointer; the Status line of each entry is the record.
       - (h) the postponed cards survey and the other planned skills; out of scope.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-05; entry 38 (c) done and (h) closed in N4; (a) to (g) stay open; (h) stays out of scope.
+
+40. Run N5 completion and open items.
+    - Context: the human approved the N5 plan on 2026-12-14 (E4 retag batch from 3fffdcd) and the D4 gate (install list as listed; all 12 packages.txt rows; the env -u fix now); after the N5-F escalation (check-man had no per-topic scope; load_cards globs one directory level) the human chose the whole-deck run. Lanes: N5-0 preflight (the N5-E run-economy edit was found already in HEAD); N5-D4 the D4 list (read-only; the low tier escalated to medium); N5-P the env -u parse fix (entry 8 half, tested); N5-F0 the 12 packages.txt rows; N5-F1 the --topic option (tested; 21 tests); N5-F the whole-deck check-man dry run (network approved; all 8 candidate images were already local, no pulls, +708 cache files; 721 rows: 160 confirmed, 19 flag-missing, 167 not-checkable, 375 tool-missing); N3-1 the E4 --apply (31 changes); N3-1b regenerated the index and the skill reference; N5-R (H review) came back fixed with 3 items (8 path/-ex rows must stay unverified per decision 15; the debuginfod-find comment; the N3-1 log close-out); N5-FX applied them (26 man rows, 3 verified: flips; validate 0 errors, 2 warnings); the N5-R re-review approved. The stranded N5-E log (its edit is in HEAD) is committed with the batch.
+    - Options and status:
+      - (a) the debuginfod-find guess was partly wrong: libdebuginfod1/libdebuginfod1t64 do not provide the binary on sles/debian (.missing recorded); the binary ships in the AlmaLinux 10 base; the packages.txt comment now records this; a human or a package-index lookup names the real sles/debian provider;
+      - (b) the whole-deck retag: 160 confirmable rows across the topics, of which 40 are path/-ex rows; check-man should demote those itself before any further --apply (N5-R advisory); a later run;
+      - (c) rebuild-crashed row 6 (make -C <KDIR> M=<SRC> modules) is man on make -C alone; N5-R approved it, a human may prefer unverified;
+      - (d) the E4 lab runs and the T068 spot-check are the human's;
+      - (e) the push is the human's.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) and (b) recorded; (c) to (e) stay open.
