@@ -137,6 +137,75 @@ class KmsgTest(unittest.TestCase):
         self.assertEqual(sig, "BUG: unable to handle kernel paging request at")
         self.assertIsNone(kmsg.signature("short text"))
 
+    # -- B4: one check per distinct tag -------------------------------------
+
+    def test_checks_are_keyed_by_distinct_tag(self):
+        tag_groups = kmsg.distinct_tags(kmsg.load_releases())
+        self.assertEqual(len(tag_groups), 7)
+        self.assertEqual(dict(tag_groups)["v6.12"], ["rhel10", "sles16", "debian13"])
+        self.assertEqual(dict(tag_groups)["v6.4"], ["sles15sp6", "sles15sp7"])
+        records = kmsg.check_messages(
+            [{"id": "c", "where": "body", "text": "Killed process 99 (foo) total-vm:1kB"}],
+            self.sources, tag_groups, offline=True)
+        self.assertEqual(len(records[0]["checks"]), 7)
+        self.assertEqual([check["tag"] for check in records[0]["checks"]],
+                         ["v4.18", "v5.14", "v6.12", "v6.4", "v6.1", "v5.15", "v6.8"])
+
+    def test_markdown_lists_shared_releases_in_one_cell(self):
+        tag_groups = kmsg.distinct_tags(kmsg.load_releases())
+        records = kmsg.check_messages(
+            [{"id": "c", "where": "body", "text": "Killed process 99 (foo) total-vm:1kB"}],
+            self.sources, tag_groups, offline=True)
+        text = kmsg.render_markdown(records, kmsg.load_releases(), tag_groups)
+        self.assertIn("| rhel10, sles16, debian13 | v6.12 |", text)
+        self.assertIn("| sles15sp6, sles15sp7 | v6.4 |", text)
+        self.assertIn("7 distinct tags over 10 release bases", text)
+
+    # -- B5: fixture input ---------------------------------------------------
+
+    def test_fixture_kernel_line_is_stripped_and_checked(self):
+        line = ("2026-12-01T03:22:11.114002+00:00 host-a kernel: [ 4820.114002] "
+                "Out of memory: Killed process 4242 (java) total-vm:1000kB, "
+                "anon-rss:500kB, file-rss:100kB, shmem-rss:0kB, UID:1000 "
+                "pgtables:100kB oom_score_adj:0")
+        kind, text = kmsg.parse_fixture_line(line)
+        self.assertEqual(kind, "kernel")
+        self.assertNotIn("host-a", text)
+        self.assertNotIn("kernel:", text)
+        self.assertTrue(text.startswith("[ 4820.114002] "))
+        self.write("v6.1", "mm/oom_kill.c",
+                   "static void x(void)\n{\n\tpr_info(\"Out of memory: \" " + NEW_END + ");\n}\n")
+        records = kmsg.check_fixtures(
+            [{"fixture": "fx", "line": 1, "where": kind, "text": text}],
+            self.sources, [("v6.1", ["debian12"])], offline=True)
+        self.assertEqual(records[0]["checks"][0]["result"], "found",
+                         records[0]["checks"][0]["detail"])
+
+    def test_userspace_fixture_line_is_listed_unchecked(self):
+        line = "2026-12-01T03:22:12.441002+00:00 host-a app[6220]: report text: run it"
+        kind, text = kmsg.parse_fixture_line(line)
+        self.assertEqual(kind, "userspace")
+        self.assertEqual(text, "app[6220]: report text: run it")
+        records = kmsg.check_fixtures(
+            [{"fixture": "fx", "line": 2, "where": kind, "text": text}],
+            self.sources, [("v6.1", ["debian12"])], offline=True)
+        self.assertEqual(records[0]["checks"][0]["result"], "unchecked")
+        text_md = kmsg.render_markdown([], kmsg.load_releases(),
+                                       [("v6.1", ["debian12"])], records)
+        self.assertIn("| unchecked |", text_md)
+
+    def test_fixture_lines_reads_log_txt(self):
+        folder = self.root / "logs" / "fx"
+        folder.mkdir(parents=True)
+        (folder / "log.txt").write_text(
+            "2026-12-01T03:22:11.114002+00:00 host-a kernel: [ 1.000000] nf_conntrack: "
+            "table full, dropping packet\n"
+            "2026-12-01T03:22:12.441002+00:00 host-a systemd[1]: Started Application daemon.\n",
+            encoding="utf-8")
+        lines = kmsg.fixture_lines(self.root / "logs")
+        self.assertEqual([line["where"] for line in lines], ["kernel", "userspace"])
+        self.assertEqual(lines[0]["text"], "[ 1.000000] nf_conntrack: table full, dropping packet")
+
 
 if __name__ == "__main__":
     unittest.main()

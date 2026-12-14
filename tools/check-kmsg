@@ -11,13 +11,19 @@ Usage:
   tools/check-kmsg --offline       use only the cache under dev/cache/kmsg-check
   tools/check-kmsg --message TEXT  check one message given on the command line
   tools/check-kmsg --cards-dir DIR check another card tree
+  tools/check-kmsg --fixtures [DIR] also check the log.txt lines under DIR
+                                   (default: deck/eval/logs)
   tools/check-kmsg --out PREFIX    report path without extension
+
+Checks are counted per distinct tag, not per release base: releases that share
+a tag are listed together in one cell.
 
 Result classes per message and tag:
   found          the quoted wording is in the mapped source file
   changed        a message starts the same way but the ending differs
   absent         the mapping matches the message family, the wording is not there
   not-checkable  no source mapping, or no cached source for the tag
+  unchecked      a fixture line from userspace, which has no kernel source
 
 The report states its own limits; read them before trusting a verdict.
 Standard library only.
@@ -40,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 SOURCES = HERE / "kmsg-check" / "sources.txt"
 RELEASES = HERE / "kmsg-check" / "releases.txt"
 CACHE = lib.ROOT / "dev" / "cache" / "kmsg-check"
+FIXTURES = lib.ROOT / "deck" / "eval" / "logs"
 
 # A span that starts like a command is not a message, even if a card backticks it.
 COMMAND_STARTS = (
@@ -109,6 +116,18 @@ def load_sources():
 def load_releases():
     return [{"release": cells[0], "tag": cells[1], "note": cells[2] if len(cells) > 2 else ""}
             for cells in read_table(RELEASES, 2)]
+
+
+def distinct_tags(releases):
+    """Pair each distinct tag with the releases that share it, in release order."""
+    order, shared = [], {}
+    for row in releases:
+        tag = row["tag"]
+        if tag not in shared:
+            shared[tag] = []
+            order.append(tag)
+        shared[tag].append(row["release"])
+    return [(tag, shared[tag]) for tag in order]
 
 
 def strip_prefix(text):
@@ -318,7 +337,85 @@ def card_candidates(cards, sources):
     return unique
 
 
-def render_markdown(records, messages, images):
+# A fixture line starts with an ISO date and a host, then either a `kernel:`
+# field or a userspace program field such as `systemd[1]:`.
+FIXTURE_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\S+\s+\S+\s+(.*)$")
+FIXTURE_KERNEL = re.compile(r"^kernel:\s?(.*)$")
+
+
+def parse_fixture_line(line):
+    """Split a fixture line into (kind, text), or None when it has no date and host.
+
+    Kernel lines are `<iso-date> <host> kernel: [ <ts>] <message>`: the date,
+    host and `kernel:` field are dropped, and strip_prefix then removes the
+    `[ <ts>]` the rest still carries. Any other field is a userspace line and
+    has no kernel source.
+    """
+    match = FIXTURE_LINE.match(line.strip())
+    if match is None:
+        return None
+    rest = match.group(1).strip()
+    kernel = FIXTURE_KERNEL.match(rest)
+    if kernel:
+        return "kernel", kernel.group(1).strip()
+    return "userspace", rest
+
+
+def fixture_lines(root):
+    """Every dated line of each fixture log.txt, with its kind and line number."""
+    if not root.is_dir():
+        raise CheckError(f"{root} is not a directory")
+    found = []
+    for log in sorted(root.glob("*/log.txt")):
+        for number, raw in enumerate(log.read_text(encoding="utf-8").splitlines(), 1):
+            line = raw.strip()
+            if not line:
+                continue
+            parsed = parse_fixture_line(line)
+            if parsed is None:
+                continue
+            kind, text = parsed
+            found.append({"fixture": log.parent.name, "line": number,
+                          "where": kind, "text": text})
+    return found
+
+
+def check_messages(messages, sources, tag_groups, offline):
+    """One record per message, with one check per distinct tag."""
+    records = []
+    for message in messages:
+        source = pick_source(strip_prefix(message["text"]), sources)
+        checks = []
+        for tag, releases in tag_groups:
+            result, detail = check_message(message["text"], source, tag, offline)
+            checks.append({"tag": tag, "releases": releases,
+                           "result": result, "detail": detail})
+        records.append({"id": message["id"], "where": message["where"],
+                        "text": message["text"],
+                        "source": source["path"] if source else None,
+                        "checks": checks})
+    return records
+
+
+def check_fixtures(lines, sources, tag_groups, offline):
+    """One record per fixture line; kernel lines get one check per distinct tag."""
+    records = []
+    for item in lines:
+        if item["where"] == "userspace":
+            checks = [{"tag": "n/a", "releases": [], "result": "unchecked",
+                       "detail": "userspace line, not kernel source; read it by hand"}]
+        else:
+            source = pick_source(strip_prefix(item["text"]), sources)
+            checks = []
+            for tag, releases in tag_groups:
+                result, detail = check_message(item["text"], source, tag, offline)
+                checks.append({"tag": tag, "releases": releases,
+                               "result": result, "detail": detail})
+        records.append({**item, "checks": checks})
+    return records
+
+
+def render_markdown(records, images, tag_groups, fixtures=None):
     out = ["# kmsg-check report " + date.today().isoformat(), "",
            "Generated by `tools/check-kmsg` in dry-run mode; no card was changed.", "",
            "## Summary", ""]
@@ -329,18 +426,48 @@ def render_markdown(records, messages, images):
             counts[check["result"]] = counts.get(check["result"], 0) + 1
     out.append(f"- {len(records)} messages from {len({r['id'] for r in records})} cards, "
                f"{total} message-tag checks.")
+    out.append(f"- {len(tag_groups)} distinct tags over {len(images)} release bases.")
     for name in ("found", "changed", "absent", "not-checkable"):
         if name in counts:
             out.append(f"- {name}: {counts[name]}")
+    if fixtures is not None:
+        kernel = [item for item in fixtures if item["where"] == "kernel"]
+        userspace = [item for item in fixtures if item["where"] == "userspace"]
+        fcounts = {}
+        for record in fixtures:
+            for check in record["checks"]:
+                fcounts[check["result"]] = fcounts.get(check["result"], 0) + 1
+        out += ["", f"- {len(fixtures)} fixture lines from "
+                    f"{len({item['fixture'] for item in fixtures})} fixtures: "
+                    f"{len(kernel)} kernel lines, {len(userspace)} userspace lines unchecked.",
+                f"- {sum(len(item['checks']) for item in kernel)} kernel-line tag checks."]
+        for name in ("found", "changed", "absent", "not-checkable", "unchecked"):
+            if name in fcounts:
+                out.append(f"- {name}: {fcounts[name]}")
     out += ["", "## Release bases", "", "| Release | Tag | Note |", "| - | - | - |"]
     out += [f"| {row['release']} | {row['tag']} | {row['note']} |" for row in images]
     out += ["", "## Messages", "",
-            "| Card | Quote | Tag | Result | Detail |", "| - | - | - | - | - |"]
+            "| Card | Quote | Releases | Tag | Result | Detail |",
+            "| - | - | - | - | - | - |"]
     for record in records:
         for check in record["checks"]:
             quote = record["text"].replace("|", "/")[:60]
             detail = check["detail"].replace("|", "/")[:80]
-            out.append(f"| {record['id']} | `{quote}` | {check['tag']} | {check['result']} | {detail} |")
+            releases = ", ".join(check["releases"])
+            out.append(f"| {record['id']} | `{quote}` | {releases} | {check['tag']} "
+                       f"| {check['result']} | {detail} |")
+    if fixtures is not None:
+        out += ["", "## Fixtures", "",
+                "| Fixture | Line | Kind | Text | Releases | Tag | Result | Detail |",
+                "| - | - | - | - | - | - | - | - |"]
+        for record in fixtures:
+            text = record["text"].replace("|", "/")[:60]
+            for check in record["checks"]:
+                detail = check["detail"].replace("|", "/")[:80]
+                releases = ", ".join(check["releases"])
+                out.append(f"| {record['fixture']} | {record['line']} | {record['where']} "
+                           f"| `{text}` | {releases} | {check['tag']} | {check['result']} "
+                           f"| {detail} |")
     out += ["", "## Limits", "",
             "- Release bases come from `tools/kmsg-check/releases.txt`, not from the packages "
             "installed on the target host. They are the upstream tags the enterprise kernels "
@@ -353,6 +480,9 @@ def render_markdown(records, messages, images):
             "the snippet before deciding.",
             "- Changelog lines, vendor driver text and messages built from `%s` tables are "
             "`not-checkable` and go to the reviewer.",
+            "- A fixture line comes from `deck/eval/logs/<name>/log.txt`: a kernel line is "
+            "checked after its date, host and `kernel:` field are dropped; a userspace line "
+            "is listed `unchecked` because it has no kernel source.",
             ""]
     return "\n".join(out)
 
@@ -365,6 +495,8 @@ def main(argv=None):
                         help="check this message too (repeatable)")
     parser.add_argument("--offline", action="store_true", help="use the cache only, never the network")
     parser.add_argument("--fetch", action="store_true", help="download the mapped files for every tag first")
+    parser.add_argument("--fixtures", nargs="?", const=str(FIXTURES), default=None, metavar="DIR",
+                        help="also check fixture log.txt lines under DIR (default: deck/eval/logs)")
     parser.add_argument("--out", type=Path, default=None, help="report path without extension")
     args = parser.parse_args(argv)
 
@@ -374,6 +506,7 @@ def main(argv=None):
     except CheckError as exc:
         print(f"check-kmsg: {exc}", file=sys.stderr)
         return 2
+    tag_groups = distinct_tags(releases)
 
     if args.cards_dir:
         cards = lib.load_cards(args.cards_dir)
@@ -386,7 +519,7 @@ def main(argv=None):
     messages = card_candidates(cards, sources)
     for text in args.message:
         messages.append({"id": "(command line)", "where": "argument", "text": text})
-    if not messages:
+    if not messages and args.fixtures is None:
         print("check-kmsg: no quoted log messages found in the cards", file=sys.stderr)
         return 0
 
@@ -396,8 +529,8 @@ def main(argv=None):
         for message in messages:
             source = pick_source(strip_prefix(message["text"]), sources)
             if source is not None:
-                for row in releases:
-                    needed.add((row["tag"], source["path"]))
+                for tag, _ in tag_groups:
+                    needed.add((tag, source["path"]))
         for tag, path in sorted(needed):
             try:
                 fetch(tag, path)
@@ -405,26 +538,32 @@ def main(argv=None):
                 print(f"check-kmsg: {exc}", file=sys.stderr)
         print(f"fetched {len(needed)} files", file=sys.stderr)
 
-    records = []
-    for message in messages:
-        source = pick_source(strip_prefix(message["text"]), sources)
-        checks = []
-        for row in releases:
-            result, detail = check_message(message["text"], source, row["tag"], args.offline)
-            checks.append({"tag": row["tag"], "result": result, "detail": detail})
-        records.append({"id": message["id"], "where": message["where"],
-                        "text": message["text"], "source": source["path"] if source else None,
-                        "checks": checks})
+    records = check_messages(messages, sources, tag_groups, args.offline)
+
+    fixtures = None
+    if args.fixtures is not None:
+        try:
+            lines = fixture_lines(Path(args.fixtures))
+        except CheckError as exc:
+            print(f"check-kmsg: {exc}", file=sys.stderr)
+            return 2
+        fixtures = check_fixtures(lines, sources, tag_groups, args.offline)
 
     out = args.out or (lib.ROOT / "dev" / "logs" / f"kmsg-check-{date.today().isoformat()}")
     out.parent.mkdir(parents=True, exist_ok=True)
+    report = {"date": date.today().isoformat(), "releases": releases, "messages": records}
+    if fixtures is not None:
+        report["fixtures"] = fixtures
     out.with_suffix(".json").write_text(
-        json.dumps({"date": date.today().isoformat(), "releases": releases,
-                    "messages": records}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    out.with_suffix(".md").write_text(render_markdown(records, messages, releases), encoding="utf-8")
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.with_suffix(".md").write_text(
+        render_markdown(records, releases, tag_groups, fixtures), encoding="utf-8")
     print(f"wrote {out}.json and {out}.md")
     print(f"{len(records)} messages, "
           f"{sum(len(r['checks']) for r in records)} message-tag checks")
+    if fixtures is not None:
+        print(f"{len(fixtures)} fixture lines, "
+              f"{sum(len(r['checks']) for r in fixtures)} fixture checks")
     return 0
 
 
