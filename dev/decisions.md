@@ -325,3 +325,14 @@ This list is a pointer; the Status line of each entry is the record.
       - (f) the push is the human's.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) and (b) answered; (c) to (f) recorded.
+
+43. Run E8 close-out and open items.
+    - Context: the human approved the E8 close-out on 2026-12-14 ("go" after the epic-level report whose next wave was E8 "Close-out: push, dev/research and runbook removal"). T081: dev/research removed (76 files, 392K, git-ignored; audited in T017 with per-file verdicts in dev/research-audit.md; ported by the completed card epics; the recovered/ inputs were consumed by T153, T157 and T159); log dev/logs/T081.md. T082 (remove runbooks/) was already satisfied: the folder is gone. T080 (push) is human only.
+    - Options and status:
+      - (a) the dev/research removal: answered 2026-12-14 by the human ("go" against the report line naming it);
+      - (b) the push: 32 commits local, the human's;
+      - (c) the release tag and the Level C eval: human steps, recorded open in the N4 handoff;
+      - (d) the core-fixture lab epic (entry 7) and the check-kmsg extractor gate (entry 8) remain the next-run candidates;
+      - (e) the card-level verified semantics (entry 6) stay open.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) answered by the human; (b) to (e) recorded.
