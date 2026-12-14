@@ -134,3 +134,41 @@ trace-cmd   rhel:trace-cmd sles:trace-cmd debian:trace-cmd
 # rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/trace-cmd in trace-cmd.
 # sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=trace-cmd
 # debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/trace-cmd.
+
+readelf   *:binutils
+# Same package as the addr2line row (binutils on all three families); human-approved in N5-D4 (2026-12-14).
+
+ls        *:coreutils
+# Same package as the cat row (coreutils on all three families); human-approved in N5-D4 (2026-12-14).
+
+rpm       *:rpm
+# Tool name equals package name; /usr/bin/rpm on all three families; human-approved in N5-D4 (2026-12-14).
+
+dpkg      debian:dpkg
+# Tool name equals package name; rhel/sles: not used in any row; human-approved in N5-D4 (2026-12-14).
+
+apt       debian:apt
+# apt and apt-cache are binaries of the apt package; rhel/sles: not used in any row; human-approved in N5-D4 (2026-12-14).
+
+apt-cache debian:apt
+# Binary of the apt package; human-approved in N5-D4 (2026-12-14).
+
+zypper    sles:zypper
+# Tool name equals package name; rhel/debian: not used in any row; human-approved in N5-D4 (2026-12-14).
+
+echo      *:none
+# Shell builtin present in every image; same reasoning as the sh row.
+
+extract-ikconfig *:none
+# scripts/extract-ikconfig ships in the kernel source tree, same class as faddr2line; the command row has no sh prefix, so the checker reports tool-missing and the row stays unverified.
+
+eu-unstrip rhel:elfutils sles:elfutils debian:elfutils
+# eu-unstrip is part of elfutils on all three families; package name human-approved in N5-D4 (2026-12-14), confirmed by the N5-F dry-run install.
+
+debuginfod-find rhel:libdebuginfod1 sles:libdebuginfod1 debian:libdebuginfod1t64
+# rhel: the debuginfod-find binary ships in the AlmaLinux 10 base image; libdebuginfod1 is not in the AlmaLinux 10 repositories (N5-F run).
+# sles: the libdebuginfod1 package does not provide the debuginfod-find binary; .missing recorded in the N5-F run.
+# debian: the libdebuginfod1t64 package does not provide the debuginfod-find binary; .missing recorded in the N5-F run.
+
+subscription-manager rhel:subscription-manager
+# Tool name equals package name on rhel/AlmaLinux; sles/debian: not used in any row; human-approved in N5-D4 (2026-12-14).
