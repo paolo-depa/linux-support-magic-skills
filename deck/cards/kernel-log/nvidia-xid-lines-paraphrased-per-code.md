@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [grep, nvidia-smi]
 artifacts: [kernel-log, log]
 symptoms: [NVRM: Xid, Xid 79 GPU has fallen off the bus, Xid 63]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-04
 ---
@@ -34,7 +34,7 @@ The driver logs `NVRM: Xid` lines to the kernel log buffer; the number after the
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `grep "NVRM: Xid" <LOGFILE>` | unverified |
+| all | `grep "NVRM: Xid" <LOGFILE>` | man |
 
 ## Pitfalls
 - NVIDIA text only; package names, per-family log paths and releases: not checked.

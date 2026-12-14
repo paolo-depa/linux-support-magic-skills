@@ -37,7 +37,7 @@ The kernel records events that make later problems harder to trust. An oops head
 | - | - | - |
 | all | `cat /proc/sys/kernel/tainted` | unverified |
 | all | `t=$(cat /proc/sys/kernel/tainted); for i in $(seq 0 19); do [ $((t>>i&1)) = 1 ] && echo "bit $i"; done` | unverified |
-| all | `sh <CHKTAINT>` | unverified |
+| all | `sh <CHKTAINT>` | man |
 
 ## Pitfalls
 - Distro kernels may add or drop flags; no supported release was checked.

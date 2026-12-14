@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [dmesg]
 artifacts: [kernel-log]
 symptoms: [NFS4ERR_GRACE, stale clientid, lost locks]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-03
 ---
@@ -31,7 +31,7 @@ After a restart an NFSv4 server enters a grace period and refuses new work; drop
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `dmesg -T` | unverified |
+| all | `dmesg -T` | man |
 
 ## Pitfalls
 - No log excerpt; lines are source strings from upstream tags, not distro kernels.

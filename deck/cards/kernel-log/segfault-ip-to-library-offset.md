@@ -32,7 +32,7 @@ The `ip <IP>` of a segfault line is an absolute address; with address-space rand
 | - | - | - |
 | all | `cat /proc/<PID>/maps` | unverified |
 | all | `readelf -l -W <LIB>` | man |
-| all | `addr2line -f -e <LIB> <LIBADDR>` | unverified |
+| all | `addr2line -f -e <LIB> <LIBADDR>` | man |
 | all | `gdb -batch -ex "info symbol <LIBADDR>" <LIB>` | unverified |
 
 ## Pitfalls
