@@ -19,17 +19,24 @@ Checks are counted per distinct tag, not per release base: releases that share
 a tag are listed together in one cell.
 
 Result classes per message and tag:
-  found          the quoted wording is in the mapped source file
+  found          the quoted wording is in the mapped source file; a string macro
+                 joined to a neighbouring literal counts
+  found-words    the wording is not there as a whole, but its literal words form
+                 one run inside one string of one source statement, run-time
+                 values left out; weaker than found, the reviewer reads the detail
   changed        a message starts the same way but the ending differs
   absent         the mapping matches the message family, the wording is not there
   not-checkable  no source mapping, or no cached source for the tag
-  unchecked      a fixture line from userspace, which has no kernel source
+  unchecked      no verdict by rule: a fixture line from userspace, or a phrase
+                 cut at `...` whose head the tool did not find
 
+A quote that carries `...` is checked up to the ellipsis only.
 The report states its own limits; read them before trusting a verdict.
 Standard library only.
 """
 
 import argparse
+import itertools
 import json
 import re
 import sys
@@ -86,6 +93,40 @@ PLACEHOLDER = re.compile(r"(?:0x)?<[A-Za-z][A-Za-z0-9_]*>")
 
 # Topics whose backticked spans may quote kernel text with no keyword.
 KERNEL_LOG_TOPICS = ("kernel-log", "system-log")
+
+NO_SIGNATURE = "the message is too generic to have a signature"
+
+# A word-window match is only worth reporting for a quote with this many words.
+MIN_WORDS = 4
+
+ELLIPSIS = re.compile(r"\.\.\.|…")
+
+# A printf conversion, including flags, width, length modifier and %p extensions.
+FORMAT_SPECIFIER = re.compile(
+    r"%%|%[-+ #0-9.*]*(?:hh|h|ll|l|z|t|j|L|q)*(?:p[A-Za-z0-9]*|[a-zA-Z])")
+
+WORD_TOKEN = re.compile(r"[a-z0-9_]+")
+
+# An object-like string macro: an upper-case name and one literal body.
+STRING_MACRO_DEFINE = re.compile(
+    r'^[ \t]*#[ \t]*define[ \t]+([A-Z_][A-Z0-9_]*)[ \t]+'
+    r'("(?:\\.|[^"\\\n])*")[ \t]*(?:/\*.*?\*/|//.*)?$',
+    re.MULTILINE)
+
+# A comment, removed from a gap between two literals before the join test.
+COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+
+# The tokens the statement scanner keeps: string literals, comments and the
+# statement boundaries. Other source text is ignored.
+SOURCE_TOKEN = re.compile(
+    r'"(?:\\.|[^"\\\n])*"'
+    r'|/\*.*?\*/'
+    r'|//[^\n]*'
+    r'|[;{}]',
+    re.DOTALL)
+
+# The statement list of a cached file, keyed by path and file identity.
+STATEMENT_CACHE = {}
 
 
 class CheckError(Exception):
@@ -268,8 +309,204 @@ def window_containing(text, needle, span=260):
     return text[max(0, index - span):index + span]
 
 
-def check_message(message, source, tag, offline):
-    """Return (result, detail) for one message against one tag."""
+def on_define_line(text, position):
+    """True when position lies on a line that defines a string macro."""
+    start = text.rfind("\n", 0, position) + 1
+    return STRING_MACRO_DEFINE.match(text, start) is not None
+
+
+def expand_string_macros(text):
+    """Replace an upper-case string macro by its literal where it touches a literal.
+
+    A macro the compiler joins to a neighbouring string is part of the printed
+    text. Only a define in this same file is known, and only such a neighbour is
+    expanded; a macro used on its own is left as it is.
+    """
+    for match in list(STRING_MACRO_DEFINE.finditer(text)):
+        name, body = match.group(1), match.group(2)
+        escaped = re.escape(name)
+        text = re.sub(
+            r'(")([ \t\n]*)\b' + escaped + r'\b(?![ \t\n]*")',
+            lambda m: (m.group(0) if on_define_line(text, m.start())
+                       else m.group(1) + m.group(2) + body),
+            text)
+        text = re.sub(
+            r'\b' + escaped + r'\b([ \t\n]*)(?=")',
+            lambda m: (m.group(0) if on_define_line(text, m.start())
+                       else body + m.group(1)),
+            text)
+    return text
+
+
+def cut_at_ellipsis(text):
+    """Split a shorthand quote at its first ellipsis; return (head, was_cut)."""
+    match = ELLIPSIS.search(text)
+    if match is None:
+        return text, False
+    return text[:match.start()].rstrip(" \t[(:,;-"), True
+
+
+def display_string(text):
+    """One source string made readable: escapes as spaces, whitespace squeezed."""
+    for escape in ("\\n", "\\t", "\\r", '\\"'):
+        text = text.replace(escape, " ")
+    return re.sub(r"\s+", " ", text).strip()[:120]
+
+
+def quote_words(text):
+    """The literal words of a quote, in order: placeholders and specifiers dropped."""
+    kept = []
+    for token in substitute_placeholders(strip_prefix(text)).split():
+        if "%" in token:
+            continue
+        if any(pattern.match(token) for pattern in VARIABLE):
+            continue
+        kept.append(token)
+    joined = re.sub(r"\bVAR\b", " ", " ".join(kept)).lower()
+    return [word for word in WORD_TOKEN.findall(joined) if word != "0x"]
+
+
+def words(text):
+    """The literal words of one source string, in order: specifiers and escapes dropped."""
+    out = FORMAT_SPECIFIER.sub(" ", text)
+    for escape in ("\\n", "\\t", "\\r", '\\"'):
+        out = out.replace(escape, " ")
+    return [word for word in WORD_TOKEN.findall(out.lower()) if word != "0x"]
+
+
+def source_statements(text):
+    """The string literals of a source file, grouped per C statement.
+
+    Adjacent literals are joined, as the compiler joins them; a comment is
+    ignored and does not break the join; `;`, `{` and `}` end a statement. Text
+    outside string literals is never read, so a comment never counts as a match.
+    The gap is measured from the previous literal, with comments removed, so
+    other text between two literals keeps them apart even across a comment.
+    """
+    statements, current, last_end = [], [], 0
+    for match in SOURCE_TOKEN.finditer(text):
+        token = match.group(0)
+        if token.startswith('"'):
+            # The gap runs from the end of the previous literal or boundary,
+            # with comments removed: only whitespace may sit between the two.
+            gap = COMMENT.sub("", text[last_end:match.start()])
+            if current and gap.strip() == "":
+                current[-1] += token[1:-1]
+            else:
+                current.append(token[1:-1])
+            last_end = match.end()
+        elif token in (";", "{", "}"):
+            if current:
+                statements.append(current)
+                current = []
+            last_end = match.end()
+    if current:
+        statements.append(current)
+    return statements
+
+
+def filled_slots(text, fillers):
+    """Replace the first len(fillers) `%s` slots of a format string, in order."""
+    parts, start = [], 0
+    for filler in fillers:
+        index = text.find("%s", start)
+        if index == -1:
+            break
+        parts.append(text[start:index])
+        parts.append(filler)
+        start = index + 2
+    parts.append(text[start:])
+    return "".join(parts)
+
+
+def statement_candidates(literals):
+    """Every string one statement can print, as (text, filled) pairs.
+
+    Each literal is a candidate. A literal with `%s` slots gains candidates with
+    its first two slots filled from the other literals of the same statement,
+    which is what a format string with a string-literal argument prints.
+    """
+    out = [(literal, False) for literal in literals]
+    for index, literal in enumerate(literals):
+        slots = min(literal.count("%s"), 2)
+        if not slots:
+            continue
+        pool = [other for position, other in enumerate(literals) if position != index][:6]
+        if not pool:
+            continue
+        combos = 0
+        for fillers in itertools.product(pool, repeat=slots):
+            if combos >= 16:
+                break
+            out.append((filled_slots(literal, fillers), True))
+            combos += 1
+    return out
+
+
+def contains_run(haystack, needle):
+    """True when needle is one contiguous sublist of haystack."""
+    span = len(needle)
+    if span == 0 or span > len(haystack):
+        return False
+    return any(haystack[i:i + span] == needle
+               for i in range(len(haystack) - span + 1))
+
+
+def cached_statements(path):
+    """The statement list of one cached file, rebuilt only when the file changes."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return []
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if key not in STATEMENT_CACHE:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return []
+        STATEMENT_CACHE[key] = source_statements(expand_string_macros(text))
+    return STATEMENT_CACHE[key]
+
+
+def find_words(path, quote):
+    """First source string whose words contain the quote words as one run."""
+    for literals in cached_statements(path):
+        for candidate, filled in statement_candidates(literals):
+            if contains_run(words(candidate), quote):
+                return candidate, filled
+    return None
+
+
+def first_pass(message, path, tag, flat):
+    """The full-quote check: the same family at the same tag, and the wording after it."""
+    sig = signature(message)
+    if sig is None:
+        return "not-checkable", NO_SIGNATURE
+
+    head = norm_text(sig)[:40]
+    family = " ".join(norm_text(sig).split()[:3])
+
+    window = window_containing(flat, head[:24]) or window_containing(flat, family)
+    if window is None:
+        return "absent", f"neither '{family}' nor the full quote is in {path} at {tag}"
+
+    if head not in window:
+        index = window.find(family)
+        snippet = window[max(0, index - 30):index + 120]
+        return "changed", f"the same family now reads: ...{snippet}..."
+
+    missing = [label for label in tail_tokens(message) if norm_text(label) not in window]
+    if missing:
+        return "changed", f"starts the same, but '{', '.join(missing)}' is missing at {tag}"
+    return "found", f"{path} at {tag}"
+
+
+def check_message(message, source, tag, offline, shorthand=True):
+    """Return (result, detail) for one message against one tag.
+
+    A quote that carries `...` is checked up to the ellipsis; a fixture line is
+    real log text and passes shorthand=False, so its `...` is not cut.
+    """
     if source is None:
         return "not-checkable", "no source mapping; add the message family to tools/kmsg-check/sources.txt"
     cached = CACHE / tag / source["path"]
@@ -280,29 +517,32 @@ def check_message(message, source, tag, offline):
             fetch(tag, source["path"])
         except CheckError as exc:
             return "not-checkable", str(exc)
-    text = normalize_source(cached.read_text(encoding="utf-8", errors="replace"))
-
-    sig = signature(message)
-    if sig is None:
-        return "not-checkable", "the message is too generic to have a signature"
-
+    text = normalize_source(expand_string_macros(
+        cached.read_text(encoding="utf-8", errors="replace")))
     flat = norm_text(text)
-    head = norm_text(sig)[:40]
-    family = " ".join(norm_text(sig).split()[:3])
 
-    window = window_containing(flat, head[:24]) or window_containing(flat, family)
-    if window is None:
-        return "absent", f"neither '{family}' nor the full quote is in {source['path']} at {tag}"
+    quote, truncated = (cut_at_ellipsis(strip_prefix(message))
+                        if shorthand else (message, False))
+    result, detail = first_pass(quote, source["path"], tag, flat)
 
-    if head not in window:
-        index = window.find(family)
-        snippet = window[max(0, index - 30):index + 120]
-        return "changed", f"the same family now reads: ...{snippet}..."
+    if result in ("changed", "absent") or (result == "not-checkable" and detail == NO_SIGNATURE):
+        quote_seq = quote_words(quote)
+        if len(quote_seq) >= MIN_WORDS:
+            hit = find_words(cached, quote_seq)
+            if hit is not None:
+                candidate, filled = hit
+                prefix = "%s filled in: " if filled else ""
+                result, detail = "found-words", (
+                    f"{prefix}{display_string(candidate)}; full quote: {result}")
 
-    missing = [label for label in tail_tokens(message) if norm_text(label) not in window]
-    if missing:
-        return "changed", f"starts the same, but '{', '.join(missing)}' is missing at {tag}"
-    return "found", f"{source['path']} at {tag}"
+    if truncated:
+        if result in ("found", "found-words"):
+            detail = f"head only (cut at ...): {detail}"
+        elif result in ("changed", "absent") or (result == "not-checkable" and detail == NO_SIGNATURE):
+            detail = (f"truncated phrase (...), head not found as a quote: "
+                      f"{result}: {detail}")
+            result = "unchecked"
+    return result, detail
 
 
 def fetch(tag, path):
@@ -408,7 +648,8 @@ def check_fixtures(lines, sources, tag_groups, offline):
             source = pick_source(strip_prefix(item["text"]), sources)
             checks = []
             for tag, releases in tag_groups:
-                result, detail = check_message(item["text"], source, tag, offline)
+                result, detail = check_message(item["text"], source, tag, offline,
+                                               shorthand=False)
                 checks.append({"tag": tag, "releases": releases,
                                "result": result, "detail": detail})
         records.append({**item, "checks": checks})
@@ -427,7 +668,7 @@ def render_markdown(records, images, tag_groups, fixtures=None):
     out.append(f"- {len(records)} messages from {len({r['id'] for r in records})} cards, "
                f"{total} message-tag checks.")
     out.append(f"- {len(tag_groups)} distinct tags over {len(images)} release bases.")
-    for name in ("found", "changed", "absent", "not-checkable"):
+    for name in ("found", "found-words", "changed", "absent", "not-checkable", "unchecked"):
         if name in counts:
             out.append(f"- {name}: {counts[name]}")
     if fixtures is not None:
@@ -441,7 +682,7 @@ def render_markdown(records, images, tag_groups, fixtures=None):
                     f"{len({item['fixture'] for item in fixtures})} fixtures: "
                     f"{len(kernel)} kernel lines, {len(userspace)} userspace lines unchecked.",
                 f"- {sum(len(item['checks']) for item in kernel)} kernel-line tag checks."]
-        for name in ("found", "changed", "absent", "not-checkable", "unchecked"):
+        for name in ("found", "found-words", "changed", "absent", "not-checkable", "unchecked"):
             if name in fcounts:
                 out.append(f"- {name}: {fcounts[name]}")
     out += ["", "## Release bases", "", "| Release | Tag | Note |", "| - | - | - |"]
@@ -474,10 +715,20 @@ def render_markdown(records, images, tag_groups, fixtures=None):
             "are based on; confirm them with the package manager on a real host.",
             "- A match is evidence that the wording exists in that source file, not that the "
             "message appears on a given configuration.",
-            "- A message whose words come from a `%s` argument is reported `changed`, "
-            "because the argument renders at run time (the x86 fault headline is one: "
-            "`paging request` is an argument on 4.18, a literal on 5.14 and later). Read "
-            "the snippet before deciding.",
+            "- A message whose words come from a `%s` argument is `found-words` when the "
+            "argument is a string literal of the same call (the x86 fault headline at 4.18), "
+            "and `changed` when it is not, for example a variable. `paging request` is an "
+            "argument on 4.18 and has no literal on 5.14 and later, where the source reads "
+            "`BUG: unable to handle page fault for address:`. Read the detail.",
+            "- `found-words` is evidence that the words exist in a string, not that the whole "
+            "line or its field order matches; it adds nothing for a quote that drops or adds a "
+            "leading or trailing run-time value; a quote with fewer than four literal words, or "
+            "with a concrete value that is not a placeholder, gets no fallback.",
+            "- A quote with `...` is checked up to the ellipsis only; if that head is not found "
+            "the result is `unchecked`, with the first verdict in the detail. Fixture lines are "
+            "real log text and are not cut.",
+            "- A string macro is expanded only when it is defined in the mapped file and sits "
+            "next to a string literal there.",
             "- Changelog lines, vendor driver text and messages built from `%s` tables are "
             "`not-checkable` and go to the reviewer.",
             "- A fixture line comes from `deck/eval/logs/<name>/log.txt`: a kernel line is "

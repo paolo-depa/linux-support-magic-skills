@@ -3,6 +3,7 @@
 
 import importlib.machinery
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -205,6 +206,322 @@ class KmsgTest(unittest.TestCase):
         lines = kmsg.fixture_lines(self.root / "logs")
         self.assertEqual([line["where"] for line in lines], ["kernel", "userspace"])
         self.assertEqual(lines[0]["text"], "[ 1.000000] nf_conntrack: table full, dropping packet")
+
+    # -- N11: word-window fallback (T167 fix B3) -----------------------------
+
+    BUG_C = (
+        'static void report_bug(unsigned long bugaddr)\n{\n'
+        '\tpr_crit("Kernel BUG at %pB [verbose debug info unavailable]\\n",\n'
+        '\t\t(void *)bugaddr);\n}\n')
+
+    FAULT_418 = (
+        'static void no_context(struct pt_regs *regs, unsigned long error_code,\n'
+        '\t\t       unsigned long address)\n{\n'
+        '\tpr_alert("BUG: unable to handle kernel %s at %px\\n",\n'
+        '\t\t address < PAGE_SIZE ? "NULL pointer dereference" : "paging request",\n'
+        '\t\t (void *)address);\n}\n')
+
+    FAULT_514 = (
+        'static void no_context(struct pt_regs *regs, unsigned long error_code,\n'
+        '\t\t       unsigned long address)\n{\n'
+        '\tpr_alert("BUG: unable to handle page fault for address: %px\\n",\n'
+        '\t\t (void *)address);\n}\n')
+
+    SHOW_SIGNAL = (
+        'static void show_signal(struct task_struct *tsk, struct pt_regs *regs)\n{\n'
+        '\tpr_info("%s[%d] %s%s ip:%lx sp:%lx error:%lx",\n'
+        '\t\ttsk->comm, 0, type, desc, regs->ip, regs->sp, error_code);\n}\n')
+
+    GATE = {"match": "x", "path": "mm/oom_kill.c", "note": ""}
+
+    def test_bug_headline_words_are_found_in_the_literal(self):
+        self.write("v6.1", "lib/bug.c", self.BUG_C)
+        source = kmsg.pick_source("Kernel BUG at verbose debug info unavailable", self.sources)
+        result, detail = kmsg.check_message(
+            "Kernel BUG at verbose debug info unavailable", source, "v6.1", offline=True)
+        self.assertEqual(result, "found-words", detail)
+        result, detail = kmsg.check_message(
+            "Kernel BUG at <SYMBOL> [verbose debug info unavailable]", source, "v6.1",
+            offline=True)
+        self.assertEqual(result, "found", detail)
+
+    def test_fault_headlines_fill_a_string_argument(self):
+        self.write("v4.18", "arch/x86/mm/fault.c", self.FAULT_418)
+        self.write("v5.14", "arch/x86/mm/fault.c", self.FAULT_514)
+        for message in ("BUG: unable to handle kernel paging request at",
+                        "BUG: unable to handle kernel NULL pointer dereference at"):
+            source = kmsg.pick_source(message, self.sources)
+            result, detail = kmsg.check_message(message, source, "v4.18", offline=True)
+            self.assertEqual(result, "found-words", detail)
+            self.assertIn("filled in", detail)
+            result, detail = kmsg.check_message(message, source, "v5.14", offline=True)
+            self.assertEqual(result, "changed", detail)
+
+    def test_string_macro_joined_to_a_literal_is_found(self):
+        filler = "".join(f"\t/* line {number} */\n" for number in range(60))
+        text = (
+            '#define GPFSTR "general protection fault"\n\n'
+            'static void exc_general_protection(struct pt_regs *regs)\n{\n'
+            '\tchar desc[sizeof(GPFSTR) + 50 + 2*sizeof(unsigned long) + 1] = GPFSTR;\n'
+            + filler
+            + '\t\tsnprintf(desc, sizeof(desc), "segment-related " GPFSTR);\n'
+            '}\n')
+        message = "segment-related general protection fault"
+        source = kmsg.pick_source(message, self.sources)
+        self.write("v6.1", "arch/x86/kernel/traps.c", text)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+
+        self.write("v6.1", "arch/x86/kernel/traps.c",
+                   text.replace('#define GPFSTR "general protection fault"\n\n', ""))
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+
+        self.write("v6.1", "arch/x86/kernel/traps.c",
+                   '#define GPFSTR "general protection fault"\n'
+                   'static void x(void)\n{\n'
+                   '\tchar d[] = "segment-related ";\n'
+                   '\tchar e[] = GPFSTR;\n}\n')
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+
+    def test_truncated_head_is_unchecked_when_not_a_literal(self):
+        self.write("v6.1", "arch/x86/kernel/traps.c", self.SHOW_SIGNAL)
+        for message in ("general protection fault ip:...",
+                        "<COMM>[<PID>] general protection fault ip:..."):
+            source = kmsg.pick_source(message, self.sources)
+            result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+            self.assertEqual(result, "unchecked", detail)
+            self.assertIn("truncated", detail)
+            self.assertTrue("changed" in detail or "absent" in detail, detail)
+
+        self.write("v6.1", "arch/x86/kernel/traps.c",
+                   'static void show_signal(void)\n{\n'
+                   '\tpr_info("%s general protection fault ip:%lx sp:%lx",\n'
+                   '\t\tcomm, regs->ip, regs->sp);\n}\n')
+        source = kmsg.pick_source("general protection fault ip:...", self.sources)
+        result, detail = kmsg.check_message("general protection fault ip:...", source,
+                                            "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertTrue(detail.startswith("head only"), detail)
+
+    def test_drift_rows_do_not_flip_to_found_words(self):
+        self.write("v4.18", "arch/x86/mm/fault.c",
+                   'static void no_context(unsigned long address)\n{\n'
+                   '\tpr_alert("BUG: unable to handle kernel %s at %px\\n",\n'
+                   '\t\t (void *)address);\n'
+                   '\tpaging = "paging request";\n}\n')
+        message = "BUG: unable to handle kernel paging request at"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v4.18", offline=True)
+        self.assertEqual(result, "changed", detail)
+
+        self.write("v4.18", "drivers/net/bonding/bond_main.c",
+                   'pr_info("link status definitely up for interface %s, %u Mbps %s duplex\\n",\n'
+                   '\tslave->dev->name, slave->speed, slave->duplex ? "full" : "half");\n')
+        message = "link status definitely up, %u Mbps %s duplex"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v4.18", offline=True)
+        self.assertEqual(result, "changed", detail)
+
+        self.write("v5.14", "fs/xfs/xfs_fsops.c",
+                   'xfs_alert(mp, "Log I/O Error (0x%x) detected at %pS (%s:%d). '
+                   'Shutting down filesystem", error, __this_address, __func__, __LINE__);\n')
+        message = "Log I/O Error Detected.  Shutting down filesystem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v5.14", offline=True)
+        self.assertEqual(result, "changed", detail)
+
+        self.write("v6.8", "net/sched/sch_generic.c",
+                   'pr_err("NETDEV WATCHDOG: CPU: %d: transmit queue %u timed out %u ms\\n",\n'
+                   '\tq->dev->cpu, q->dev->qdisc->limit, jiffies_to_msecs(jiffies - dev->trans_start));\n')
+        message = "NETDEV WATCHDOG: %s (%s): transmit queue %u timed out"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.8", offline=True)
+        self.assertEqual(result, "absent", detail)
+
+        self.write("v6.1", "mm/oom_kill.c",
+                   '/* alpha/beta gamma delta */\nstatic void x(void)\n{\n\treturn;\n}\n')
+        result, detail = kmsg.check_message("alpha beta gamma delta", self.GATE, "v6.1",
+                                            offline=True)
+        self.assertEqual(result, "absent", detail)
+
+        self.write("v6.1", "mm/oom_kill.c",
+                   'static void x(void)\n{\n\tpr_info("alpha beta");\n'
+                   '\tpr_info("gamma delta");\n}\n')
+        result, detail = kmsg.check_message("alpha beta gamma delta", self.GATE, "v6.1",
+                                            offline=True)
+        self.assertEqual(result, "absent", detail)
+
+    def test_fewer_than_four_words_gets_no_fallback(self):
+        self.write("v6.1", "mm/oom_kill.c", 'pr_info("alpha beta gamma delta\\n");\n')
+        result, detail = kmsg.check_message("0x1000 alpha beta gamma", self.GATE, "v6.1",
+                                            offline=True)
+        self.assertEqual(result, "not-checkable", detail)
+        result, detail = kmsg.check_message("0x1000 alpha beta gamma delta", self.GATE,
+                                            "v6.1", offline=True)
+        self.assertEqual(result, "found-words", detail)
+
+    def test_no_signature_quote_gets_the_fallback(self):
+        self.write("v6.1", "mm/oom_kill.c",
+                   'pr_warn("%s invoked oom-killer: gfp_mask=%#x(%pGg), order=%d, '
+                   'oom_score_adj=%hd\\n", current->comm, gfp_mask, order, ...);\n')
+        message = "<COMM> invoked oom-killer: gfp_mask=<MASK>, order=<ORDER>"
+        source = kmsg.pick_source(kmsg.strip_prefix(message), self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found-words", detail)
+        result, detail = kmsg.check_message(message, source, "v4.18", offline=True)
+        self.assertEqual(result, "not-checkable", detail)
+        result, detail = kmsg.check_message(message, self.GATE, "v5.14", offline=True)
+        self.assertEqual(result, "not-checkable", detail)
+        result, detail = kmsg.check_message(message, None, "v6.1", offline=True)
+        self.assertEqual(result, "not-checkable", detail)
+
+    def test_a_found_quote_never_downgrades(self):
+        self.write("v6.1", "mm/oom_kill.c",
+                   "static void x(void)\n{\n\tpr_info(\"Out of memory: \" " + NEW_END + ");\n}\n")
+        message = "Out of memory: Killed process 4242 (java) total-vm:1000kB, " \
+                  "anon-rss:500kB, file-rss:100kB, shmem-rss:0kB, UID:1000 " \
+                  "pgtables:100kB oom_score_adj:0"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+
+    def test_quote_words_keep_literals_and_drop_data(self):
+        self.assertEqual(kmsg.quote_words("BUG: unable to handle kernel <ADDR> at"),
+                         ["bug", "unable", "to", "handle", "kernel", "at"])
+        self.assertEqual(kmsg.quote_words("%s: Failing path %s."), ["failing", "path"])
+        self.assertEqual(kmsg.quote_words("process 4242 killed"), ["process", "killed"])
+        self.assertEqual(kmsg.quote_words("I/O segment-related Kernel BUG"),
+                         ["i", "o", "segment", "related", "kernel", "bug"])
+
+    def test_source_words_drop_specifiers_and_escapes(self):
+        self.assertEqual(
+            kmsg.words("Kernel BUG at %pB [verbose debug info unavailable]\\n"),
+            ["kernel", "bug", "at", "verbose", "debug", "info", "unavailable"])
+        self.assertEqual(kmsg.words("0x%lx"), [])
+        self.assertEqual(kmsg.words("100%% done\\tnow"), ["100", "done", "now"])
+
+    def test_cut_at_ellipsis(self):
+        self.assertEqual(kmsg.cut_at_ellipsis("general protection fault...: <ERR>"),
+                         ("general protection fault", True))
+        self.assertEqual(kmsg.cut_at_ellipsis("fault…: x"), ("fault", True))
+        self.assertEqual(kmsg.cut_at_ellipsis("error message received from ..."),
+                         ("error message received from", True))
+        self.assertEqual(kmsg.cut_at_ellipsis("no ellipsis"), ("no ellipsis", False))
+
+    def test_source_statements(self):
+        self.assertEqual(kmsg.source_statements('f("a" "b");'), [["ab"]])
+        self.assertEqual(kmsg.source_statements('f("a"); g("b");'), [["a"], ["b"]])
+        self.assertEqual(kmsg.source_statements('f("a" /* c */ "b");'), [["ab"]])
+        self.assertEqual(kmsg.source_statements('f("a;b");'), [["a;b"]])
+        self.assertEqual(kmsg.source_statements('/* "a"\n b */ f("c");'), [["c"]])
+        self.assertEqual(kmsg.source_statements('f("a" + "b");'), [["a", "b"]])
+
+    def test_source_statements_comment_after_text(self):
+        self.assertEqual(kmsg.source_statements('f("a", /* c */ "b");'), [["a", "b"]])
+
+    def test_fixture_text_with_ellipsis_is_not_cut(self):
+        self.write("v6.1", "arch/x86/kernel/traps.c",
+                   'pr_info("%s general protection fault ip:%lx sp:%lx",\n'
+                   '\tcomm, regs->ip, regs->sp);\n')
+        records = kmsg.check_fixtures(
+            [{"fixture": "fx", "line": 1, "where": "kernel",
+              "text": "general protection fault ip:... more"}],
+            self.sources, [("v6.1", ["debian12"])], offline=True)
+        self.assertEqual(records[0]["checks"][0]["result"], "changed",
+                         records[0]["checks"][0]["detail"])
+
+    def test_report_shows_found_words_and_unchecked(self):
+        tag_groups = [("v6.1", ["debian12"])]
+        records = [{"id": "c", "where": "body", "text": "quote", "source": "lib/bug.c",
+                    "checks": [{"tag": "v6.1", "releases": ["debian12"],
+                                "result": "found-words",
+                                "detail": "Kernel BUG at ...; full quote: changed"}]}]
+        fixtures = [{"fixture": "fx", "line": 1, "where": "kernel", "text": "quote",
+                     "checks": [{"tag": "v6.1", "releases": ["debian12"],
+                                 "result": "unchecked",
+                                 "detail": "truncated phrase (...)"}]}]
+        text = kmsg.render_markdown(records, kmsg.load_releases(), tag_groups, fixtures)
+        self.assertIn("- found-words: 1", text)
+        self.assertIn("- unchecked: 1", text)
+        self.assertIn("| found-words |", text)
+        self.assertIn('"result": "found-words"', json.dumps(records))
+
+
+REAL_CACHE = kmsg.lib.ROOT / "dev" / "cache" / "kmsg-check"
+
+
+@unittest.skipUnless(
+    (REAL_CACHE / "v4.18" / "arch/x86/mm/fault.c").is_file()
+    and (REAL_CACHE / "v5.14" / "arch/x86/kernel/traps.c").is_file()
+    and (REAL_CACHE / "v6.12" / "lib/bug.c").is_file(),
+    "the real check-kmsg cache is not present")
+class RealCacheTest(unittest.TestCase):
+    """The five false cases and the known drift rows, against the real cache."""
+
+    def setUp(self):
+        self.saved_cache = kmsg.CACHE
+        kmsg.CACHE = REAL_CACHE
+        self.sources = kmsg.load_sources()
+        self.tags = [tag for tag, _ in kmsg.distinct_tags(kmsg.load_releases())]
+
+    def tearDown(self):
+        kmsg.CACHE = self.saved_cache
+
+    def results(self, message):
+        source = kmsg.pick_source(kmsg.strip_prefix(message), self.sources)
+        return {tag: kmsg.check_message(message, source, tag, offline=True)
+                for tag in self.tags}
+
+    def test_bug_headline_is_found_words_at_every_tag(self):
+        for tag, (result, detail) in self.results(
+                "Kernel BUG at verbose debug info unavailable").items():
+            self.assertEqual(result, "found-words", f"{tag}: {detail}")
+
+    def test_fault_headlines_fill_the_argument_at_4_18_only(self):
+        for message in ("BUG: unable to handle kernel paging request at",
+                        "BUG: unable to handle kernel NULL pointer dereference at"):
+            results = self.results(message)
+            self.assertEqual(results["v4.18"][0], "found-words", results["v4.18"][1])
+            for tag in ("v5.14", "v6.12", "v6.4", "v6.1", "v5.15", "v6.8"):
+                self.assertNotIn(results[tag][0], ("found", "found-words"),
+                                 f"{message} at {tag}: {results[tag][1]}")
+
+    def test_macro_join_finds_the_segment_line(self):
+        results = self.results("segment-related general protection fault")
+        self.assertEqual(results["v4.18"][0], "absent", results["v4.18"][1])
+        for tag in ("v5.14", "v6.12", "v6.4", "v6.1", "v5.15", "v6.8"):
+            self.assertEqual(results[tag][0], "found", f"{tag}: {results[tag][1]}")
+
+    def test_truncated_gpf_line_is_unchecked_at_every_tag(self):
+        for message in ("general protection fault ip:...",
+                        "<COMM>[<PID>] general protection fault ip:..."):
+            for tag, (result, detail) in self.results(message).items():
+                self.assertEqual(result, "unchecked", f"{tag}: {detail}")
+                self.assertIn("truncated", detail)
+
+    def test_invalid_opcode_truncated_stays_found(self):
+        for tag, (result, detail) in self.results(
+                "invalid opcode: <ERR> [#<N>] ...").items():
+            self.assertEqual(result, "found", f"{tag}: {detail}")
+            self.assertTrue(detail.startswith("head only"), f"{tag}: {detail}")
+
+    def test_known_drift_rows_keep_the_class_they_had(self):
+        self.assertEqual(self.results("BUG: kernel NULL pointer dereference, address:")["v4.18"][0],
+                         "absent")
+        self.assertEqual(
+            self.results("link status definitely up, %u Mbps %s duplex")["v4.18"][0], "changed")
+        for tag in ("v6.8", "v6.12"):
+            self.assertEqual(
+                self.results("NETDEV WATCHDOG: %s (%s): transmit queue %u timed out")[tag][0],
+                "absent")
+        self.assertIn(self.results("Log I/O Error Detected.  Shutting down filesystem")["v5.14"][0],
+                      ("changed", "absent"))
+        self.assertEqual(self.results("%s: Failing path %s.")["v4.18"][0], "absent")
+        for tag, (result, detail) in self.results(
+                "segfault at %lx ip %px sp %px error %lx").items():
+            self.assertEqual(result, "found", f"{tag}: {detail}")
 
 
 if __name__ == "__main__":
