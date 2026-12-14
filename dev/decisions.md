@@ -374,3 +374,16 @@ This list is a pointer; the Status line of each entry is the record.
       - (g) the push is the human's (13 commits local after the batch).
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) answered; (b) to (g) recorded.
+
+47. Run N12 completion (level-B re-judgement) and open items.
+    - Context: the human approved the N12 plan on 2026-12-14 (the level-B judgement re-run, the capstone of the completed B1 to B5 fix set). Lanes: N12-0 preflight (HEAD 49d8cb6, state per the N11 handoff, 13 commits ahead); N12-B (H) re-judged the 19-message table on the N11 report, written to a new document (dev/log-eval-levelb-rejudgement.md): headline figure 16 of 19 (84%) with found-words counted as a pass, strict 13 of 19 (68%), original 12 of 19 (63%); the spec target (100%) is not met on the raw figure but is met for every message the tool can judge (16 of 16); B3 resolved Nos 3, 12, 13 and 17; No 18 became unchecked (no verdict); Nos 4 and 19 remain (B6 and B7 territory); DRIFT is now 11 and the drift rule is tool-demonstrable for 11 messages; the per-tag grid and class totals (found 67, found-words 9, changed 26, absent 10, not-checkable 14, unchecked 7) were independently re-derived by the orchestrator from the N11 JSON (0 mismatches). No code or card changes; 1100 tests OK (unchanged).
+    - Options and status:
+      - (a) the found-words reading is a policy choice for the human: headline 84% (100% of the judgable) versus strict 68%; if the strict reading is wanted, Nos 3, 12 and 13 become "needs a reading" with the evidence in the re-judgement document;
+      - (b) No 18 needs a decision: leave it as a hand-checked fact, or add a rule that checks the tail "ip:" plus the %s%s assembly (no tool rule can settle it today);
+      - (c) the remaining B items: B6 (37 of 130 messages, 22 cards, without a verdict; the sources.txt header; H confirmation, the D3 fetch for the TCP and martian lines), B7 (the v5.1 and v5.2 tags absent from the cache; human decision D3), B8 (the crash tool warning; an L report label);
+      - (d) the N9 and N10 deferrals stand: COMMAND_STARTS names for stress-ng and valgrind; the <dev-name> marker note;
+      - (e) the level C eval is the human's (named model, runner, grader);
+      - (f) the core-fixture lab epic (entry 7) remains a candidate;
+      - (g) the push is the human's (16 commits local after the batch).
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) and (b) open for the human; (c) to (g) recorded.
