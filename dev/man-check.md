@@ -39,6 +39,7 @@ The report records the exact image and marks results from proxies as `proxy`. A 
    - `not-checkable`: interactive sessions (`crash>`, `gdb`), kernel paths, sysctl keys, pipelines.
    A row that names a subcommand is checked only against that subcommand's own help text, so a flag found only in the tool's global options is not enough and a missing subcommand help makes the row `not-checkable`.
 6. Propose `man` only when every needed image gives `confirmed`. Mixed results propose `unverified` plus a suggestion to split the row by family.
+   A row that names a path (a token starting with `/`, or with `<` and holding `/`, such as `<KERNEL_SRC>/arch/x86/include/asm/trap_pf.h`) or a gdb `-ex`/`-iex` option stays `unverified` even when every image gives `confirmed`: the tool's own help cannot confirm a path or a script text.
 
 ## Out of scope
 

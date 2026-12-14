@@ -313,3 +313,15 @@ This list is a pointer; the Status line of each entry is the record.
       - (f) the push is the human's.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) answered by the human (plain commit approved); (b) to (f) recorded.
+
+42. Run N7 completion and open items.
+    - Context: the human approved the N7 plan on 2026-12-14 (tooling follow-ups, entry 41 (a) + (b)), with the two tools/ edits named: N7-A (taskcommit guard refinement) and N7-B (check-man demote extension); no network. Lanes: N7-0 preflight (HEAD 9d78645, state per the N6 handoff); N7-A the guard now refuses a debug name only when the last component does not end in .md, so vmcoreinfo-note-contents.md passes while vmcore, vmlinux, core, core.x, *.debug and the folder deck/cards/vmcore/ stay refused; the dev/taskcommit.md doc line updated; note: the lane's original acceptance named x.core but core.* is a prefix glob, so the test uses core.x (logged in N7-A); N7-B the demote extension (a token starting with < and holding / also demotes; 2 new tests; whole-deck dry run: proposed man 111 -> 110, sole delta x86-page-fault-error-code-decode row 1, all 721 results unchanged); N7-R (H review) approved both changes with no fix list, minor notes logged, and one doc line for dev/man-check.md item 6 with exact wording, which the orchestrator applied. 1068 tests OK (1065 + 1 + 2).
+    - Options and status:
+      - (a) entry 41 (a) answered: the taskcommit guard refinement landed in N7-A; .md card names pass the debug-name check, real artifact names and the vmcore/ folder stay refused;
+      - (b) entry 41 (b) answered: the demote heuristic now covers <PLACEHOLDER>/literal/path tokens (N7-B); the x86-page-fault row now proposes unverified (the card is already unverified at HEAD, so no card change);
+      - (c) N7-R minor notes: the demote also catches tokens like <PID>/ (only errs towards unverified); the guard checks the last path component only (a directory named vmcore.md/ would pass); recorded, no action;
+      - (d) the man-check doc line (dev/man-check.md item 6 sub-line) was applied by the orchestrator with N7-R's exact wording (delegated in the N7-R log);
+      - (e) the core-fixture lab epic (entry 7) and the check-kmsg extractor gate (entry 8) remain the next-run candidates;
+      - (f) the push is the human's.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) and (b) answered; (c) to (f) recorded.
