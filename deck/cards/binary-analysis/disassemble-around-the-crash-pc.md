@@ -34,7 +34,7 @@ After a core names the faulting `$pc`, the code around it shows what the program
 | - | - | - |
 | all | `gdb --batch --nx -ex 'disassemble /s' <BIN> <CORE>` | unverified |
 | all | `gdb --batch --nx -ex 'x/<N>i $pc' -ex 'info line *$pc' <BIN> <CORE>` | unverified |
-| all | `objdump -d --start-address=<START> --stop-address=<STOP> <BIN>` | unverified |
+| all | `objdump -d --start-address=<START> --stop-address=<STOP> <BIN>` | man |
 
 ## Pitfalls
 - A start inside an instruction decodes plausibly wrong: both tools showed `movl` for the tail of a `movq`. Start at a function start.

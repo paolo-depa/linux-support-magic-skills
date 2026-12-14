@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [readelf, objdump, ldd]
 artifacts: [binary]
 symptoms: [what libraries does this binary need, libfoo.so not found, is it safe to run ldd, readelf -d NEEDED]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-01
 ---
@@ -34,8 +34,8 @@ CONFIRM WITH HUMAN: ldd may execute the program it is given; use it only on bina
 | Family | Command | Verified |
 | - | - | - |
 | all | `readelf -d <FILE>` | man |
-| all | `objdump -p <FILE>` | unverified |
-| all | `ldd <FILE>` | unverified |
+| all | `objdump -p <FILE>` | man |
+| all | `ldd <FILE>` | man |
 
 ## Pitfalls
 - Never run ldd on a customer or untrusted binary; readelf -d and objdump -p need no execution.

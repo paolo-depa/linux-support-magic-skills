@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [readelf, objcopy, gdb]
 artifacts: [binary, debuginfo]
 symptoms: [no debugging symbols found, gnu_debuglink, source file not found in gdb]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-01
 ---
@@ -38,8 +38,8 @@ CONFIRM WITH HUMAN: the `objcopy` rows write a file or change `<BIN>` in place; 
 | all | `readelf -S -W <BIN>` | man |
 | all | `readelf --debug-dump=info --debug-dump=no-follow-links <BIN>` | man |
 | all | `readelf --string-dump=.gnu_debuglink <BIN>` | man |
-| all | `objcopy --only-keep-debug <BIN> <DEBUGFILE>` | unverified |
-| all | `objcopy --add-gnu-debuglink=<DEBUGFILE> <BIN>` | unverified |
+| all | `objcopy --only-keep-debug <BIN> <DEBUGFILE>` | man |
+| all | `objcopy --add-gnu-debuglink=<DEBUGFILE> <BIN>` | man |
 
 ## Related
 - build-id-links-binary-core-and-debug-file: matching the debug file to the binary

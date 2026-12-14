@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [nm, strip, addr2line, file, readelf]
 artifacts: [binary]
 symptoms: [nm says no symbols, binary is stripped, no function names in backtrace, which symbols survive strip]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-01
 ---
@@ -30,13 +30,13 @@ CONFIRM WITH HUMAN: strip rewrites the file named in its arguments in place and 
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `file <FILE>` | unverified |
-| all | `nm <FILE>` | unverified |
-| all | `nm -D <FILE>` | unverified |
-| all | `nm -C -n --defined-only <FILE>` | unverified |
-| all | `addr2line -f -e <FILE> <ADDR>` | unverified |
-| all | `cp <FILE> <COPY>` | unverified |
-| all | `strip <COPY>` | unverified |
+| all | `file <FILE>` | man |
+| all | `nm <FILE>` | man |
+| all | `nm -D <FILE>` | man |
+| all | `nm -C -n --defined-only <FILE>` | man |
+| all | `addr2line -f -e <FILE> <ADDR>` | man |
+| all | `cp <FILE> <COPY>` | man |
+| all | `strip <COPY>` | man |
 
 ## Pitfalls
 - strip(1) modifies the files given on its command line and writes no copy, so a loop over originals destroys them.

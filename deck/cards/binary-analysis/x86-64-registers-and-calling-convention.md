@@ -35,7 +35,7 @@ This card records what one compiler did, not what the System V x86-64 ABI docume
 | Family | Command | Verified |
 | - | - | - |
 | all | `gcc -S -O0 -o <ASM> <SRC>.c` | unverified |
-| all | `objdump -d <BIN>` | unverified |
+| all | `objdump -d <BIN>` | man |
 | all | `gdb --batch --nx -ex "info registers" <BIN> <CORE>` | unverified |
 
 ## Pitfalls

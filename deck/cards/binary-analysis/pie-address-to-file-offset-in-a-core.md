@@ -35,9 +35,9 @@ A position-independent executable (PIE) loads at a base chosen per run, so `rip`
 | - | - | - |
 | all | `gdb -batch -iex "set debuginfod enabled off" -ex "info proc mappings" <BIN> <CORE>` | unverified |
 | all | `readelf -n <CORE>` | man |
-| all | `eu-unstrip -n --core <CORE>` | unverified |
+| all | `eu-unstrip -n --core <CORE>` | man |
 | all | `readelf -l -W <BIN>` | man |
-| all | `addr2line -f -e <BIN> <FADDR>` | unverified |
+| all | `addr2line -f -e <BIN> <FADDR>` | man |
 
 ## Pitfalls
 - 0x555555554000 is gdb's no-randomization base here, not a rule.

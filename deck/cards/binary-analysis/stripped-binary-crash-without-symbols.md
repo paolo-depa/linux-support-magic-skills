@@ -35,7 +35,7 @@ A stripped file lost its `.symtab`, so gdb on a core prints `?? ()` for its code
 | - | - | - |
 | all | `readelf -n <BIN>` | man |
 | all | `gdb -batch -iex "set debuginfod enabled off" -ex "bt" -ex 'x/i $pc' <BIN> <CORE>` | unverified |
-| all | `addr2line -f -e <FULL> <FADDR>` | unverified |
+| all | `addr2line -f -e <FULL> <FADDR>` | man |
 
 ## Pitfalls
 - A named frame under an `?? ()` frame is the caller, not the crash site: resolve frame #0 by offset.
