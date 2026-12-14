@@ -35,7 +35,7 @@ CONFIRM WITH HUMAN: `w`, `l`, `t` and `m` each print a large burst to the log an
 | all | `echo l > /proc/sysrq-trigger` | unverified |
 | all | `echo t > /proc/sysrq-trigger` | unverified |
 | all | `echo m > /proc/sysrq-trigger` | unverified |
-| all | `dmesg` | unverified |
+| all | `dmesg` | man |
 | all | `journalctl -k` | unverified |
 
 ## Pitfalls

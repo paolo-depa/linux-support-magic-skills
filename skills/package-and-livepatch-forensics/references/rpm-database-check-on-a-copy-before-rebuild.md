@@ -34,15 +34,15 @@ CONFIRM WITH HUMAN: `rpmdb --rebuilddb` rebuilds the indices of the live databas
 | - | - | - |
 | rhel | `rpm --eval '%_dbpath %_db_backend'` | lab |
 | sles | `rpm --eval '%_dbpath %_db_backend'` | lab |
-| rhel | `cp -a <DBDIR> <COPY>` | unverified |
-| sles | `cp -a <DBDIR> <COPY>` | unverified |
-| rhel | `rpmdb --verifydb --dbpath <COPY>` | unverified |
+| rhel | `cp -a <DBDIR> <COPY>` | man |
+| sles | `cp -a <DBDIR> <COPY>` | man |
+| rhel | `rpmdb --verifydb --dbpath <COPY>` | man |
 | sles | `rpmdb --verifydb --dbpath <COPY>` | unverified |
 | rhel | `rpm --dbpath <COPY> -qa` | lab |
 | sles | `rpm --dbpath <COPY> -qa` | lab |
 | debian | `dpkg --audit` | man |
-| rhel | `rpmdb --rebuilddb` | unverified |
-| sles | `rpmdb --rebuilddb` | unverified |
+| rhel | `rpmdb --rebuilddb` | man |
+| sles | `rpmdb --rebuilddb` | man |
 
 ## Pitfalls
 - Path and backend per release are not checked.

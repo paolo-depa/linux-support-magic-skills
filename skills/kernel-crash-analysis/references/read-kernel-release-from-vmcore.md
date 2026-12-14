@@ -36,7 +36,7 @@ Before opening a vmcore, find which kernel produced it. The debug symbols must m
 | - | - | - |
 | all | `crash --osrelease <VMCORE>` | man |
 | all | `crash --build-id <VMCORE>` | unverified |
-| all | `readelf -n <VMLINUX>` | unverified |
+| all | `readelf -n <VMLINUX>` | man |
 
 ## Pitfalls
 - A dump from another host carries that host's release, which may not exist in the local repositories.

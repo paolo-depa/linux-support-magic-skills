@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [readelf, crash]
 artifacts: [vmcore]
 symptoms: [which kernel made this dump, vmcoreinfo note, readelf note unreadable, dump metadata]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-01
 sources: [https://docs.kernel.org/admin-guide/kdump/kdump.html]
@@ -31,7 +31,7 @@ A kernel vmcore is an ELF file with an extra note, `VMCOREINFO`, written by the 
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `readelf -n <VMCORE>` | unverified |
+| all | `readelf -n <VMCORE>` | man |
 | all | `crash --osrelease <VMCORE>` | man |
 
 ## Pitfalls

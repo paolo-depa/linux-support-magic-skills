@@ -30,19 +30,19 @@ The vendor decides what counts as supported. Record these read-only facts and as
 | Family | Command | Verified |
 | - | - | - |
 | all | `cat /etc/os-release` | unverified |
-| all | `uname -r` | unverified |
+| all | `uname -r` | man |
 | all | `cat /proc/sys/kernel/tainted` | unverified |
 | all | `cat /proc/cmdline` | unverified |
-| all | `lsmod` | unverified |
-| all | `modinfo -F license <MODULE>` | unverified |
+| all | `lsmod` | man |
+| all | `modinfo -F license <MODULE>` | man |
 | all | `mokutil --sb-state` | unverified |
 | rhel | `rpm -qi <PACKAGE>` | unverified |
 | sles | `rpm -qi <PACKAGE>` | unverified |
-| rhel | `rpm -V <PACKAGE>` | unverified |
-| sles | `rpm -V <PACKAGE>` | unverified |
+| rhel | `rpm -V <PACKAGE>` | man |
+| sles | `rpm -V <PACKAGE>` | man |
 | sles | `zypper lifecycle` | unverified |
-| debian | `dpkg -s <PACKAGE>` | unverified |
-| debian | `dpkg -V <PACKAGE>` | unverified |
+| debian | `dpkg -s <PACKAGE>` | man |
+| debian | `dpkg -V <PACKAGE>` | man |
 
 ## Pitfalls
 - On one host (openSUSE Tumbleweed) `modinfo` was off the non-root PATH; the binary was `/usr/sbin/modinfo` there. Other families: not checked.

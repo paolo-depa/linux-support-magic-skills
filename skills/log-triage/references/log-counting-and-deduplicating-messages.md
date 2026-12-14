@@ -32,7 +32,7 @@ Counting answers how often a line repeats and which message dominates a period. 
 | Family | Command | Verified |
 | - | - | - |
 | all | `awk '{ m = $0; sub(/^[^ ]+ /, "", m); gsub(/[0-9]+/, "<N>", m); print m }' <TEXT_LOG>` | unverified |
-| all | `uniq -c` | unverified |
+| all | `uniq -c` | man |
 | all | `sort -rn` | unverified |
 | all | `cut -c1-13 <TEXT_LOG>` | unverified |
 
