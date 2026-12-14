@@ -73,6 +73,13 @@ VARIABLE = (
     re.compile(r"^\d+:\d+$"),
 )
 
+# A card may quote a placeholder, <NAME> or 0x<NAME>, where the kernel prints a
+# run-time value. Replace it before the message checks so it is treated as data.
+PLACEHOLDER = re.compile(r"(?:0x)?<[A-Za-z][A-Za-z0-9_]*>")
+
+# Topics whose backticked spans may quote kernel text with no keyword.
+KERNEL_LOG_TOPICS = ("kernel-log", "system-log")
+
 
 class CheckError(Exception):
     pass
@@ -115,9 +122,18 @@ def strip_prefix(text):
     return out.strip()
 
 
+def substitute_placeholders(text):
+    """Replace <NAME> and 0x<NAME> markers by one variable token.
+
+    The matcher already treats a variable token as run-time data, so a quoted
+    span may carry a placeholder without looking like a command.
+    """
+    return PLACEHOLDER.sub("VAR", text)
+
+
 def is_message(text):
     """A quoted span is a message when it reads like log text, not like a command."""
-    s = strip_prefix(text)
+    s = substitute_placeholders(strip_prefix(text))
     words = s.split()
     if len(s) < 12 or len(words) < 3:
         return False
@@ -133,6 +149,22 @@ def is_message(text):
         r"not responding|reset|timeout|watchdog|denied|Killed process|Call Trace)\b",
         s) is not None
     return (has_colon and has_keyword) or has_format or (has_keyword and len(words) >= 4)
+
+
+def span_is_message(text, topic, sources):
+    """A card span is worth checking: is_message, or mapped log text in a log card."""
+    if is_message(text):
+        return True
+    if topic not in KERNEL_LOG_TOPICS:
+        return False
+    s = substitute_placeholders(strip_prefix(text))
+    if len(s.split()) < 3:
+        return False
+    if s.lower().startswith(COMMAND_STARTS):
+        return False
+    if any(ch in s for ch in "|><") or " -> " in s:
+        return False
+    return pick_source(s, sources) is not None
 
 
 def is_symptom_text(text):
@@ -265,16 +297,17 @@ def fetch(tag, path):
         raise CheckError(f"cannot fetch {url}: {exc}")
 
 
-def card_candidates(cards):
+def card_candidates(cards, sources):
     """Messages a card quotes: every symptom, and backticked spans that read like log text."""
     found = []
     for card in cards:
+        topic = card.path.parent.name
         for phrase in card.fm.get("symptoms") or []:
             text = str(phrase)
             if is_symptom_text(text):
                 found.append({"id": card.fm["id"], "where": "symptoms", "text": text})
         for span in re.findall(r"`([^`\n]+)`", card.body):
-            if is_message(span):
+            if span_is_message(span, topic, sources):
                 found.append({"id": card.fm["id"], "where": "body", "text": span})
     unique, seen = [], set()
     for item in found:
@@ -350,7 +383,7 @@ def main(argv=None):
         print("check-kmsg: no cards found", file=sys.stderr)
         return 2
 
-    messages = card_candidates(cards)
+    messages = card_candidates(cards, sources)
     for text in args.message:
         messages.append({"id": "(command line)", "where": "argument", "text": text})
     if not messages:

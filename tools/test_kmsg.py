@@ -90,6 +90,48 @@ class KmsgTest(unittest.TestCase):
         self.assertTrue(kmsg.is_symptom_text("Tainted P W O"))
         self.assertTrue(kmsg.is_symptom_text("BUG: unable to handle kernel paging request"))
 
+    def make_card(self, topic, card_id, body):
+        return kmsg.lib.Card(path=Path("/cards") / topic / f"{card_id}.md",
+                             text="", fm={"id": card_id}, body=body)
+
+    def test_placeholder_spans_are_messages(self):
+        for text in (
+            "EXT4-fs error (device <DEV>): <FUNC>:<LINE>: comm <COMM>: <REASON>",
+            "I/O tag <T> (<CID>) opcode 0x<OP> (<OPNAME>) QID <QID> timeout, "
+            "aborting req_op:<NAME>(<N>) size:<N>",
+        ):
+            self.assertTrue(kmsg.is_message(text), text)
+
+    def test_arrow_and_pipe_command_forms_are_still_rejected(self):
+        for text in (
+            "error text -> another place",
+            "I/O error on <DEV> | tee out.txt",
+            "copy <DEV> -> /tmp/out",
+        ):
+            self.assertFalse(kmsg.is_message(text), text)
+
+    def test_mapped_kernel_log_span_without_keyword_is_a_candidate(self):
+        body = "The kernel says `nf_conntrack: table full, dropping packet` here."
+        card = self.make_card("kernel-log", "nf", body)
+        texts = [item["text"] for item in kmsg.card_candidates([card], self.sources)]
+        self.assertIn("nf_conntrack: table full, dropping packet", texts)
+
+    def test_mapped_system_log_span_without_keyword_is_a_candidate(self):
+        body = "Text `<FUNC>: <N> callbacks suppressed` in a service log."
+        card = self.make_card("system-log", "svc", body)
+        texts = [item["text"] for item in kmsg.card_candidates([card], self.sources)]
+        self.assertIn("<FUNC>: <N> callbacks suppressed", texts)
+
+    def test_unmapped_kernel_log_span_still_needs_the_keyword_gate(self):
+        body = "Text `some vendor message with no family row` in the log."
+        card = self.make_card("kernel-log", "vendor", body)
+        self.assertEqual(kmsg.card_candidates([card], self.sources), [])
+
+    def test_mapped_span_on_another_topic_is_not_a_candidate(self):
+        body = "See `nf_conntrack: table full, dropping packet` in the dump."
+        card = self.make_card("vmcore", "dump", body)
+        self.assertEqual(kmsg.card_candidates([card], self.sources), [])
+
     def test_signature_cuts_at_a_variable(self):
         sig = kmsg.signature("BUG: unable to handle kernel paging request at ffffffffa0b0c1d0")
         self.assertEqual(sig, "BUG: unable to handle kernel paging request at")
