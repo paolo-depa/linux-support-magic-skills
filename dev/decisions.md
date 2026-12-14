@@ -301,3 +301,15 @@ This list is a pointer; the Status line of each entry is the record.
       - (e) the push is the human's.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) and (b) recorded; (c) to (e) stay open.
+
+41. Run N6 completion and open items.
+    - Context: the human approved the N6 plan on 2026-12-14 (whole-deck retag, candidate a) with two named approvals: N6-D (the tools/ edit, the check-man demote fix) and N6-R (the man-check run, expected cache-only). Lanes: N6-0 preflight (HEAD 4cd4ce8, state per the N5 handoff; the handoff's push claim was wrong, origin unchanged); N6-D the demote fix (names_path_or_script: a literal / path token or a gdb -ex/-iex option demotes a confirmed row to unverified; 28 tests); N6-R the whole-deck dry run (cache-only, no pull or install, ~1 s; results identical to N5-F on all 721 rows; 40 rows demoted, 111 proposed man); N6-W1-* seven per-topic --apply lanes; N6-RV (H review) found one defect: x86-page-fault-error-code-decode row 1 (grep ... <KERNEL_SRC>/arch/x86/include/asm/trap_pf.h) names a literal path with a placeholder prefix that the N6-D guard misses; the card was rejected, N6-FX reverted it to HEAD, and the N6-RV re-review confirmed fixed. Final: 58 unverified->man flips in 28 cards across 7 topics, 8 card-level verified: flips (forced by the card-spec lowest-tag rule), 40 path/-ex rows stay unverified, 0 man/lab downgrades; eval 0.98 overall (no topic below 0.94).
+    - Options and status:
+      - (a) tools/taskcommit's debug-name guard (DEBUG_GLOBS vmcore* and friends) refuses the card file vmcoreinfo-note-contents.md (the glob matches the filename; no allow override exists); answered 2026-12-14: the human approved one plain orchestrator commit for that single file (commit N6-VC, 2 lines), recorded in dev/logs/N6-Z.md; refining the guard (do not refuse .md card names) stays a later tooling task;
+      - (b) advisory: extend names_path_or_script in tools/check-man to catch <PLACEHOLDER>/literal/path tokens (N6-RV); a new tools/ change, a later run;
+      - (c) advisory: the awk '/<PATTERN>/ ...' row (system-log) and sh <CHKTAINT> (kernel-log) are tagged man on the tool alone; N6-RV approved them as is;
+      - (d) the placeholder-path flips (packages: ls -l <LOCKFILE>, cp -a <DBDIR> <COPY>) are approved under decision 15 by N6-RV (a placeholder, not a literal path);
+      - (e) the core-fixture lab epic (entry 7) remains the other candidate for the next run;
+      - (f) the push is the human's.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) answered by the human (plain commit approved); (b) to (f) recorded.
