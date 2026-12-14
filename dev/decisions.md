@@ -348,3 +348,16 @@ This list is a pointer; the Status line of each entry is the record.
       - (f) the push is the human's.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) answered; (b) to (f) recorded.
+
+45. Run N10 completion and open items.
+    - Context: the human approved the N10 plan on 2026-12-14 (the D4 remainder of the T167 log-eval fix list: B4 and B5), with the tools/ edit named (N10-K); no network (the report re-run is --offline). Lanes: N10-0 preflight (HEAD 3df9510, state per the N9 handoff, 4 commits ahead); N10-K applied B4 (checks counted and printed per distinct tag: 10 releases over 7 distinct tags, the releases sharing a tag listed in one cell; total checks 1300 to 910 over the 130 card messages) and B5 (a --fixtures input, default deck/eval/logs: a line's date, host and kernel: field are stripped, each kernel line is checked, userspace lines are listed unchecked; 80 lines from 21 fixtures: 47 kernel, 33 userspace, 362 fixture checks); 5 new tests (14 to 19); N10-R (H review) approved both, no fix list, two non-blocking notes. 1079 tests OK.
+    - Options and status:
+      - (a) the D4-recommended set (B1, B2, B4, B5) is complete; the next level-B judgement can run on the re-derived coverage figure;
+      - (b) the remaining B items: B3 (run-time assembled text; H, design first), B6 (unmapped strings and the sources.txt header; H confirmation, the D3 fetch for the TCP and martian lines), B7 (the v5.1/v5.2 tags absent from the cache; human decision D3), B8 (the crash tool warning; an L report label);
+      - (c) N10-R notes (non-blocking): a line with a date but no host is read as userspace (no real fixture does this); the undated-line None case has no test; recorded;
+      - (d) the N9 deferrals stand: COMMAND_STARTS names for stress-ng and valgrind; the <dev-name> marker note;
+      - (e) the level C eval is the human's (named model, runner, grader);
+      - (f) the core-fixture lab epic (entry 7) remains a candidate;
+      - (g) the push is the human's (8 commits local after the batch).
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) answered; (b) to (g) recorded.
