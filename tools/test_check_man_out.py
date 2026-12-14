@@ -11,6 +11,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 import shutil
 import tempfile
@@ -149,6 +150,65 @@ class CheckManOutTest(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         after = [digest(path) for path in TRACKED]
         self.assertEqual(before, after)
+
+
+class TopicFilterTest(unittest.TestCase):
+    """`--topic` scopes a whole run (report and --apply) to one topic."""
+
+    def setUp(self):
+        self.original_default = man.DEFAULT_OUT
+        self.original_cache = man.CACHE_ROOT
+        self.tmp = make_tmpdir()
+        man.CACHE_ROOT = self.tmp / "cache"
+        self.out = self.tmp / "report"
+        self.cards = self.tmp / "cards"
+        self.add_card("alpha", "alpha-card", "alphacmd --flag")
+        self.add_card("beta", "beta-card", "betacmd --other")
+
+    def tearDown(self):
+        man.DEFAULT_OUT = self.original_default
+        man.CACHE_ROOT = self.original_cache
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def add_card(self, topic, card_id, command):
+        folder = self.cards / topic
+        folder.mkdir(parents=True, exist_ok=True)
+        text = (f"---\nid: {card_id}\ntopic: {topic}\nverified: unverified\n"
+                f"---\n# {topic}\n\n## Commands\n"
+                f"| Family | Command | Tag |\n| - | - | - |\n"
+                f"| all | {command} | unverified |\n")
+        (folder / f"{card_id}.md").write_text(text, encoding="utf-8")
+
+    def run_tool(self, *args):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = man.main([str(arg) for arg in args])
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def offline(self, *args):
+        return self.run_tool("--offline", "--cards-dir", self.cards,
+                             "--out", self.out, *args)
+
+    def report_cards(self):
+        report = json.loads(Path(f"{self.out}.json").read_text(encoding="utf-8"))
+        return {record["card"] for record in report["records"]}
+
+    def test_topic_limits_the_report_to_one_topic(self):
+        code, out, err = self.offline("--topic", "alpha")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.report_cards(), {"alpha-card"})
+
+    def test_no_topic_covers_every_topic(self):
+        code, out, err = self.offline()
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.report_cards(), {"alpha-card", "beta-card"})
+
+    def test_unknown_topic_is_a_clean_error(self):
+        code, out, err = self.offline("--topic", "nosuchtopic")
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("no cards with topic 'nosuchtopic'", err)
+        self.assertNotIn("Traceback", err)
+        self.assertFalse(Path(f"{self.out}.json").exists())
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ Markdown summary under `/tmp/opencode/man-check/` and proposes `man` or
 Usage:
   tools/check-man                     dry run against deck/cards, write report
   tools/check-man --cards-dir DIR     use another card tree
+  tools/check-man --topic TOPIC       process only cards of one topic
   tools/check-man --out PREFIX        write PREFIX.json and PREFIX.md
   tools/check-man --offline           use only dev/cache/man-check
   tools/check-man --apply             rewrite Verified cells and `verified:`
@@ -259,7 +260,10 @@ def parse_unit(piece):
         if word == "env":
             index += 1
             while index < len(words) and (words[index].startswith("-") or ASSIGN_RE.match(words[index])):
+                option = words[index]
                 index += 1
+                if option in ("-u", "--unset", "-C", "--chdir", "-S", "--split-string") and index < len(words):
+                    index += 1
             continue
         if ASSIGN_RE.match(word):
             index += 1
@@ -848,6 +852,9 @@ def main(argv=None):
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cards-dir", type=Path,
                         help="card tree to read (default: deck/cards)")
+    parser.add_argument("--topic", default=None,
+                        help="process only cards whose front matter topic equals TOPIC "
+                             "(for example debug-artifacts)")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT,
                         help=f"report prefix without extension (default: {display(DEFAULT_OUT)})")
     parser.add_argument("--apply", action="store_true",
@@ -864,6 +871,15 @@ def main(argv=None):
     if not cards:
         print(f"check-man: no cards under {cards_dir}", file=sys.stderr)
         return 2
+    if args.topic is not None:
+        # Scope the whole run (report and --apply) to one topic. Filtering the
+        # card list here also scopes the per-image install set, which is
+        # derived from the rows of the cards processed.
+        cards = [card for card in cards if card.fm.get("topic") == args.topic]
+        if not cards:
+            print(f"check-man: no cards with topic {args.topic!r} under {cards_dir}",
+                  file=sys.stderr)
+            return 2
 
     global PACKAGES
     PACKAGES = load_packages()
