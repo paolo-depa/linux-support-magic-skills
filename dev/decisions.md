@@ -400,3 +400,15 @@ This list is a pointer; the Status line of each entry is the record.
       - (g) the push is the human's (20 commits local after the batch).
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) to (g) recorded.
+
+49. Run N14 completion and open items.
+    - Context: the human approved the N14 plan on 2026-12-14 and directed it to run unattended within the hard stops (no network - the D3 fetch stays the human's gate; no push; no card changes; no level C; no lab runs). Lanes: N14-0 preflight (HEAD 787f8cf, state per the N13 handoff, 20 commits ahead); N14-K (M) B8 (the crash-tool span gets one n/a unchecked check with a user-space tool detail, through USERSPACE_MARKERS, the marker text copied from the card) plus COMMAND_STARTS (stress-ng, valgrind); 2 new tests (46 to 48); N14-A (M) A5 (the informational recall@1/recall@3 block, 16 lines appended at the end, the gated output byte-identical, --fail-under and --baseline unchanged); 3 new tests; N14-E (H) the core-fixture lab epic plan draft (dev/lab-epic-core-fixtures.md: 3 scenarios, 24-cell matrix, 12 cells runnable on the listed images, 12 blocked on missing image rows, all VM, the sources.txt additions listed for the human); N14-B (H) the fresh level-B snapshot on the N14 report (dev/log-eval-levelb-rejudgement-2.md: headline 16 of 19 84%, strict 13 of 19 68%, 16 of 16 judgable, no-verdict Nos 4, 18 and 19; only No 19 changed, not-checkable to unchecked); N14-R (H) approved both code changes, no fix list. Report delta vs N13: messages 143 to 139 (the 4 command records), message not-checkable 285 to 250, unchecked 19 to 20, fixtures identical. 1111 tests OK.
+    - Options and status:
+      - (a) the lab epic draft is ready for the human's review and approval (the ADR 0014 gate): dev/lab-epic-core-fixtures.md - 12 of 24 cells runnable on the listed images today; the other 12 blocked on missing image rows (rhel8, rhel10, sles15sp6, debian12); sources.txt additions requested (gdb for sles, elfutils for eu-unstrip on all three families, glibc-devel for rhel and sles if gcc does not pull it in, and images for the four missing releases); the package names are flagged recalled and unchecked in the draft;
+      - (b) the D3 fetch list stands at three items: v5.1 and v5.2 (B7), and the files for TCP: out of memory and the martian line; the human's call, network;
+      - (c) the level C eval remains the human's (D1: named model, runner, grader);
+      - (d) the deferrals: the <dev-name> marker note stands; the COMMAND_STARTS noise item is closed;
+      - (e) entry 6 (card-level verified semantics) stays open;
+      - (f) the push is the human's (27 commits local after the batch).
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) to (f) recorded.
