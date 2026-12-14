@@ -336,3 +336,15 @@ This list is a pointer; the Status line of each entry is the record.
       - (e) the card-level verified semantics (entry 6) stay open.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-14; (a) answered by the human; (b) to (e) recorded.
+
+44. Run N9 completion and open items.
+    - Context: the human approved the N9 plan on 2026-12-14 (the check-kmsg extractor gate, entry 8: B1 and B2 of the T167 log-eval fix list), with the tools/ edit named (N9-K); no network (the report re-run is --offline). Lanes: N9-0 preflight (HEAD 7dfa583, origin in sync after the push, state per the N8 handoff); N9-K applied B1 (<NAME> and 0x<NAME> substituted to a variable token before the is_message checks, arrow and pipe command forms still rejected) and B2 (a 3+ word span with a sources.txt family match is accepted only in kernel-log and system-log cards, the keyword gate untouched for other topics); 6 new tests (8 to 14); the offline re-report (dev/logs/kmsg-check-n9-2026-12-14) holds 49 to 130 messages with 0 missing and 0 changed and 81 added, and the section-2 coverage figures recomputed (kernel-log 112/19/90 to 148/22/95, system-log 3/0/2 to 26/2/4); N9-R (H review) approved the code, the delta and the figures, with one test gap F1 (the pipe case was masked by the keyword gate, so the pipe-reject mutation survived); N9-FX applied F1 (the pipe case is now "I/O error on <DEV> | tee out.txt", mutation-verified) and the N9-R re-review approved with F1 fixed. 1074 tests OK.
+    - Options and status:
+      - (a) entry 8 (the check-kmsg extractor gate, B1 and B2) is answered; its D4 remainder (B4 and B5, recommended before the next level-B judgement) stays open;
+      - (b) deferred (N9-R side effect): is_message is shared by all topics, so a command holding a placeholder whose program name is not in COMMAND_STARTS now passes; exactly 4 of the 81 added records are such commands (3 stress-ng, 1 valgrind), all unmapped, so every check is not-checkable - noise only; the follow-up is to add stress-ng and valgrind to COMMAND_STARTS;
+      - (c) deferred (N9-R note): a marker starting with a hyphen or a digit (<dev-name>) is not substituted; the prescription names <NAME> only; recorded;
+      - (d) the level C eval still needs a named local model, a runner and a grader (T167 STATUS: NEEDS_INPUT); the human's;
+      - (e) the core-fixture lab epic (entry 7) remains a next-run candidate;
+      - (f) the push is the human's.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-14; (a) answered; (b) to (f) recorded.
