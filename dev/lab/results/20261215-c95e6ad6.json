@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "run_id": "20261215-c95e6ad6",
+ "mode": "lab",
+ "goal": "command",
+ "card": "x86-64-syscall-registers-at-a-crash",
+ "row": {
+  "family": "sles",
+  "command": "grep -w '__NR_<NAME>' /usr/include/asm/unistd_64.h",
+  "fingerprint": "aa0d8f50244e388e1b589e724484d0797edf085ffdfb277296157103f86c26a4"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/x86-64-syscall-registers-at-a-crash.toml",
+  "sha256": "096ad7477caa3eb9e1ab3654f8e926a718a7307c0eb17370880a92df6c69d8d2"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-lg",
+  "image_digest": "sha256:70f47f6403707e026c176bc3688f80b0081ca51bb224ca0f9c6520d68c249650",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T14:02:46Z",
+ "finished": "2026-12-15T14:02:46Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 44,
+   "stdout_bytes": 15035,
+   "stdout_sha256": "f3d00320353fab775099fa175afaaf60f4a4694055137be82a42c322001684b8",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Desktop_Applications_Module_15_SP7_x86_64'. Refreshing service 'Development_Tools_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Retrieving repository 'SLE-Module-Basesystem15-SP7-Updates' metadata [.. Looking for gpg ke",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 8692,
+   "stdout_sha256": "50f9d136f974f8070d538ea136b4a4e528b984021ab8152680c0d26f00c30ecd",
+   "excerpt": "2026-12-15 14:01:44|install|libdebuginfod1|0.185-150400.5.8.2|x86_64||Basesystem_Module_15_SP7_x86_64:SLE-Module-Basesystem15-SP7-Updates|ac65e08a8e3dfb6c52e958f608c5ac5216763c84ea31e9136b7c74bb5153b9d6| 2026-12-15 14:01:44|install|libgomp1|16.2.0+git9497-150000.1.6.1|x86_64||Basesystem_Module_15_SP7_x86_64:SLE-Module-Basesystem15-SP7-Updates|192b56f599a4d9db5f59c85271e77b777e72f983dee5658541a85c5ab98b7161| 2026-12-15 14:01:45|install|libicu65_1-ledata|65.1-150200.4.15.1|noarch||Basesystem_Module_15_SP7_x86",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 20,
+   "stdout_sha256": "1e2bbde417514357b3ec925f7af415cc1d519ed5379768fa66660ba465b22a42",
+   "excerpt": "#define __NR_read 0 ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  },
+  {
+   "form": "regex",
+   "spec": "^#define __NR_read 0[ \\t\\r]*$",
+   "passed": true,
+   "detail": "line 1"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "unverified"
+}
