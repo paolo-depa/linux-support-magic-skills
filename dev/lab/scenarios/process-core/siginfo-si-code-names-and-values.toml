@@ -1,0 +1,125 @@
+# Epic dev/lab-epic-core-fixtures.md, scenarios S1 (kernel-written core) and S3
+# (SI_KERNEL). Every row is a VM row: `pre` sets core_pattern to a plain file
+# and core_uses_pid to 0, then crashes an own specimen, so the guest kernel
+# writes /var/tmp/lab.core, the fixture is `natural` and the read-only card
+# keeps changes_state = false. Exploration batch: one exit_code check per row,
+# so a row is reported "no output check" and earns no tag. Expected
+# observations: S1 si_signo = 11; S3 hlt and non-canonical si_signo 11, si_code
+# 128, si_addr 0x0; S3 int3 si_signo 5, si_code 128.
+
+schema = 1
+card = "siginfo-si-code-names-and-values"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "gdb"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-lg"
+packages = ["gcc", "gdb"]
+
+# Card row 1 (its only Commands row), scenario S1 kernel-written core. The pre
+# builds a specimen that stores through a NULL pointer and crashes it; the guest
+# kernel writes /var/tmp/lab.core and gdb reads its NT_SIGINFO note. Expected
+# observation of a correct run: si_signo = 11.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/crash", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){volatile int*p=(int*)0;return*p;}\\n' > /tmp/crash.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/crash /tmp/crash.c; /tmp/crash; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 1, scenario S3 SI_KERNEL, `hlt`: the specimen executes `hlt` in user
+# mode, so the fault carries no memory address. Expected observation of a
+# correct run: si_signo 11, si_code 128, si_addr 0x0.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/hlt", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){__asm__ volatile(\"hlt\");return 0;}' > /tmp/hlt.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/hlt /tmp/hlt.c; /tmp/hlt; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 1, scenario S3 SI_KERNEL, non-canonical pointer: the specimen loads
+# through a non-canonical address held in a named register (the read goes
+# through rax, so the <REG> of the companion scenario is static). Expected
+# observation of a correct run: si_signo 11, si_code 128, si_addr 0x0.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/noncanon", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){register unsigned long a __asm__(\"rax\");a=0x4000000000000008UL;int v=*(int*)a;return v;}' > /tmp/noncanon.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/noncanon /tmp/noncanon.c; /tmp/noncanon; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 1, scenario S3 SI_KERNEL, `int3`: the specimen executes `int3` in
+# user mode, so the fatal signal is SIGTRAP with a kernel sender code. Expected
+# observation of a correct run: si_signo 5, si_code 128.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/int3", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){__asm__ volatile(\"int3\");return 0;}' > /tmp/int3.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/int3 /tmp/int3.c; /tmp/int3; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0

@@ -1,0 +1,131 @@
+# Epic dev/lab-epic-core-fixtures.md, scenarios S1 (kernel-written core) and S2
+# (PIE specimen). Every row is a VM row: `pre` sets core_pattern to a plain file
+# and core_uses_pid to 0, then crashes an own specimen, so the guest kernel
+# writes the core, the fixture is `natural` and the read-only card keeps
+# changes_state = false. Exploration batch: one exit_code check per row, so a
+# row is reported "no output check" and earns no tag. Expected observations: S1
+# header Type CORE and notes NT_PRSTATUS/NT_SIGINFO/NT_FILE with a Page size
+# field; S2 Type DYN (label recorded, not asserted: binutils) and first LOAD
+# VirtAddr 0.
+
+schema = 1
+card = "elf-headers-and-notes-with-readelf"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "binutils"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc", "binutils"]
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "binutils"]
+
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-lg"
+packages = ["gcc", "binutils"]
+
+# Card row 1, scenario S1 kernel-written core. The pre builds a specimen that
+# stores through a NULL pointer and crashes it; the guest kernel writes
+# /var/tmp/lab.core, and `readelf -h` reads that core. Expected observation of
+# a correct run: header Type CORE.
+[[row]]
+family = "all"
+command = "readelf -h <FILE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { FILE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){volatile int*p=(int*)0;return*p;}\\n' > /tmp/crash.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/crash /tmp/crash.c; /tmp/crash; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 4, scenario S1 kernel-written core. Same fixture as the row above;
+# `readelf -n` reads the notes of the kernel-written core. Expected observation
+# of a correct run: the notes list NT_PRSTATUS, NT_SIGINFO and NT_FILE, and the
+# NT_FILE note prints a Page size field (the value is recorded; a gdb-made core
+# said 1).
+[[row]]
+family = "all"
+command = "readelf -n <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){volatile int*p=(int*)0;return*p;}\\n' > /tmp/crash.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/crash /tmp/crash.c; /tmp/crash; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 1 again, scenario S2 PIE specimen. This command is deliberately the
+# same card cell as the S1 header row (same family cell, same normalized
+# command, so the same fingerprint): the two runs evidence that one card row
+# with two specimens. The pre builds the PIE specimen and its non-PIE twin and
+# crashes the PIE, so the guest kernel writes /var/tmp/lab.core for it.
+# Expected observation of a correct run: header Type DYN; the label text is
+# recorded, not asserted (binutils version difference, epic section 2).
+[[row]]
+family = "all"
+command = "readelf -h <FILE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { FILE = "/tmp/pie.bin" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 2, scenario S2 PIE specimen. Same fixture as the PIE header row
+# above; `readelf -l -W` prints the program headers of the PIE. Expected
+# observation of a correct run: the first LOAD segment has VirtAddr 0.
+[[row]]
+family = "all"
+command = "readelf -l -W <FILE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { FILE = "/tmp/pie.bin" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
