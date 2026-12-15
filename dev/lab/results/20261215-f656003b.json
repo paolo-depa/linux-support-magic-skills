@@ -1,0 +1,114 @@
+{
+ "schema": 1,
+ "run_id": "20261215-f656003b",
+ "mode": "lab",
+ "goal": "command",
+ "card": "elf-headers-and-notes-with-readelf",
+ "row": {
+  "family": "all",
+  "command": "readelf -h <FILE>",
+  "fingerprint": "aa5ba5db8c94c0403de91c2b2fd7eb5abfa894cbd66ae8a4f8f6b64811480585"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/elf-headers-and-notes-with-readelf.toml",
+  "sha256": "27ed7d2f25ecce299f1b90c050719deff9d54a3e047a867c7aa0e0f95de33172"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-lg",
+  "image_digest": "sha256:70f47f6403707e026c176bc3688f80b0081ca51bb224ca0f9c6520d68c249650",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T10:44:23Z",
+ "finished": "2026-12-15T10:44:24Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 26,
+   "stdout_bytes": 12194,
+   "stdout_sha256": "bd4489f4d1b5bb1290e8a0690b45ea9276e22f94124146d30803292399aab6dc",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Desktop_Applications_Module_15_SP7_x86_64'. Refreshing service 'Development_Tools_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Retrieving repository 'SLE-Module-Basesystem15-SP7-Updates' metadata [.. Looking for gpg ke",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 11886,
+   "stdout_sha256": "a03f6ae94866e1abd3518f8f17f510de94cbde5edf0f89a79c50dd9f3c764273",
+   "excerpt": "2026-12-15 10:43:07|rurl   |https://updates.suse.com/SUSE/Products/SLE-Module-Server-Applications/15-SP7/x86_64/product?nWDs6-TlV8Bixi1YYc9JgxDZchfXvy9nSu9Fo9ObCuir0tWZ4gnsYurLnu54_IsDRaq_cj7RFMyQt7WtWng3n4cyum3w9JwZvs_qznqWlMaseha7XW0g2dkAXa2cxvYiBNLxFOuP-HCDkq50roAs9PvLJWN1ROTZj-00XttQ6Ou4iPC0nJx4RThNz7A|https://updates.suse.com/SUSE/Products/SLE-Module-Server-Applications/15-SP7/x86_64/product?paIk50oeCVQn4aVNghWbIEyAGI2rSdaqqfwIEOgckwdDdMAxKYELUEU7VdQ4wsfDaHyeOevyOtceK01YwS8jF8x0xJtplR8SF6x8AGeJvci5oLG3",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 977,
+   "stdout_sha256": "609e4a46c5f2ab087b1a0fe9916298d82f95bd4d308f656192189225146ed641",
+   "excerpt": "ELF Header:   Magic:   7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00    Class:                             ELF64   Data:                              2's complement, little endian   Version:                           1 (current)   OS/ABI:                            UNIX - System V   ABI Version:                       0   Type:                              DYN (Position-Independent Executable file)   Machine:                           Advanced Micro Devices X86-64   Version:                           0x1  ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "man"
+}

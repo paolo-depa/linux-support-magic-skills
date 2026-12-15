@@ -1,0 +1,114 @@
+{
+ "schema": 1,
+ "run_id": "20261215-87d00b10",
+ "mode": "lab",
+ "goal": "command",
+ "card": "pie-address-to-file-offset-in-a-core",
+ "row": {
+  "family": "all",
+  "command": "readelf -l -W <BIN>",
+  "fingerprint": "3ac69034ef35b20009fe9243c6e48e887e92f372eb6a11ba652668f622ea561e"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/pie-address-to-file-offset-in-a-core.toml",
+  "sha256": "45b81f3eaa5ee502ffb6c11f61c06472ab0f4d5f651c1f0ce1944b5261b731ff"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T10:52:58Z",
+ "finished": "2026-12-15T10:52:59Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 21,
+   "stdout_bytes": 8928,
+   "stdout_sha256": "b847c3f50960c596c67f23a4adea3b69226357f5ea9a39dbe97503d624c7b10b",
+   "excerpt": "AlmaLinux 9 - AppStream                         7.0 MB/s |  18 MB     00:02     AlmaLinux 9 - BaseOS                            6.3 MB/s |  17 MB     00:02     AlmaLinux 9 - Extras                             63 kB/s |  33 kB     00:00     Package binutils-2.35.2-72.el9.x86_64 is already installed. Dependencies resolved. ================================================================================  Package               Arch      Version                     Repository    Size ============================",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 4509,
+   "stdout_sha256": "3ea7c4c194c3e4adea5a2de2a96e8e519098a71149cd8c2575039c9a9b1655c8",
+   "excerpt": "2026-12-15T10:52:19+0000 INFO Transaction test succeeded. 2026-12-15T10:52:19+0000 DDEBUG timer: transaction test: 639 ms 2026-12-15T10:52:19+0000 INFO Running transaction 2026-12-15T10:52:19+0000 DEBUG RPMDB altered outside of DNF. 2026-12-15T10:52:19+0000 DDEBUG RPM transaction start. 2026-12-15T10:52:22+0000 DDEBUG RPM transaction over. 2026-12-15T10:52:22+0000 DDEBUG timer: verify transaction: 90 ms 2026-12-15T10:52:22+0000 DDEBUG timer: transaction: 2637 ms 2026-12-15T10:52:22+0000 DEBUG Completion plu",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 2083,
+   "stdout_sha256": "24a00507e413095d58deb350e69be1f5c9d941e20b3d51377e4afb9df9f6864f",
+   "excerpt": " Elf file type is DYN (Shared object file) Entry point 0x1040 There are 13 program headers, starting at offset 64  Program Headers:   Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align   PHDR           0x000040 0x0000000000000040 0x0000000000000040 0x0002d8 0x0002d8 R   0x8   INTERP         0x000318 0x0000000000000318 0x0000000000000318 0x00001c 0x00001c R   0x1       [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]   LOAD           0x000000 0x000000000000",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "man"
+}

@@ -1,0 +1,114 @@
+{
+ "schema": 1,
+ "run_id": "20261215-41105c24",
+ "mode": "lab",
+ "goal": "command",
+ "card": "pie-address-to-file-offset-in-a-core",
+ "row": {
+  "family": "all",
+  "command": "addr2line -f -e <BIN> <FADDR>",
+  "fingerprint": "8fc1bf1f418f67e2acb97094ed7208497591360a950c44372f364455648accfd"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/pie-address-to-file-offset-in-a-core.toml",
+  "sha256": "45b81f3eaa5ee502ffb6c11f61c06472ab0f4d5f651c1f0ce1944b5261b731ff"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T10:51:46Z",
+ "finished": "2026-12-15T10:51:46Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 19,
+   "stdout_bytes": 22396,
+   "stdout_sha256": "81e1e321648b76f5938310df156cb52888a11b046de69f820df00256dc6fd287",
+   "excerpt": "Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B] Get:2 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B] Get:3 https://deb.debian.org/debian trixie InRelease [140 kB] Get:4 https://deb.debian.org/debian trixie-updates InRelease [47.3 kB] Get:5 https://deb.debian.org/debian trixie-backports InRelease [54.0 kB] Get:6 https://deb.debian.org/debian-security trixie-security InRelease [43.4 kB] Get:7 https://deb.debian.org/debian trixie/main Sources [10.5 MB] Get:8 https://deb.debian.org/debia",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 2513,
+   "stdout_sha256": "49eee6be492d30bd84d4b885042036b098eef62b6c9b084fe0585f2cf7aa34a9",
+   "excerpt": " Start-Date: 2026-12-15  10:51:19 Commandline: apt-get install -y --no-install-recommends gcc libc6-dev gdb binutils elfutils Requested-By: lab (1000) Install: libgomp1:amd64 (14.2.0-19, automatic), libngtcp2-16:amd64 (1.11.0-1+deb13u1, automatic), libgcc-14-dev:amd64 (14.2.0-19, automatic), gcc-14:amd64 (14.2.0-19, automatic), libctf-nobfd0:amd64 (2.44-3, automatic), gcc-x86-64-linux-gnu:amd64 (4:14.2.0-1, automatic), libtsan2:amd64 (14.2.0-19, automatic), libngtcp2-crypto-gnutls8:amd64 (1.11.0-1+deb13u1, ",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 8,
+   "stdout_sha256": "4dd7e57a23dd061cae57207f7d79621457a22ed32d4d002a7535f5826958d635",
+   "excerpt": "?? ??:0 ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "man"
+}
