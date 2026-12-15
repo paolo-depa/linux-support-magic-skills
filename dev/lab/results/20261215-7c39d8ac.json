@@ -1,0 +1,114 @@
+{
+ "schema": 1,
+ "run_id": "20261215-7c39d8ac",
+ "mode": "lab",
+ "goal": "command",
+ "card": "x86-64-syscall-registers-at-a-crash",
+ "row": {
+  "family": "all",
+  "command": "gdb --batch --nx -ex 'catch syscall <NUMBER>' <BIN>",
+  "fingerprint": "9198ee7e9b1cbcd5f412063e04c2e57b95adeb7c87d62e47b97a8d7716cc3dfa"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/x86-64-syscall-registers-at-a-crash.toml",
+  "sha256": "8d319328a6b50dcf54b0c5ed3656b1056870e49e442d2119c52dd7d9bec0e4ec"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T11:16:12Z",
+ "finished": "2026-12-15T11:16:13Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 23,
+   "stdout_bytes": 8465,
+   "stdout_sha256": "53b9f709b54bdfd346039ddb7fd5a0be78f0b23099df91117eac2e2740b164dc",
+   "excerpt": "AlmaLinux 9 - AppStream                         7.5 MB/s |  18 MB     00:02     AlmaLinux 9 - BaseOS                            3.1 MB/s |  17 MB     00:05     AlmaLinux 9 - Extras                             49 kB/s |  33 kB     00:00     Dependencies resolved. ================================================================================  Package               Arch      Version                     Repository    Size ================================================================================ Install",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 4419,
+   "stdout_sha256": "0c4763e2623587d035347e12c11a7e9fdd4e7e19715332394338b37b3f8a9f8c",
+   "excerpt": "2026-12-15T11:14:36+0000 INFO Transaction check succeeded. 2026-12-15T11:14:36+0000 INFO Running transaction test 2026-12-15T11:14:37+0000 INFO Transaction test succeeded. 2026-12-15T11:14:37+0000 DDEBUG timer: transaction test: 617 ms 2026-12-15T11:14:37+0000 INFO Running transaction 2026-12-15T11:14:37+0000 DEBUG RPMDB altered outside of DNF. 2026-12-15T11:14:37+0000 DDEBUG RPM transaction start. 2026-12-15T11:14:39+0000 DDEBUG RPM transaction over. 2026-12-15T11:14:39+0000 DDEBUG timer: verify transactio",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 34,
+   "stdout_sha256": "596bc1c29444dbb87511635364d3054e63820f19adcd1543c6287709af4fb5dd",
+   "excerpt": "Catchpoint 1 (syscall 'read' [0]) ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  }
+ ],
+ "guard": {
+  "positive_check": false,
+  "passed": false
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": false,
+ "previous_tag": "unverified"
+}
