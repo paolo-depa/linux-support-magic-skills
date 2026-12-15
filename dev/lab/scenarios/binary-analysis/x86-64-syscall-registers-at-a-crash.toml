@@ -1,0 +1,103 @@
+# Epic dev/lab-epic-core-fixtures.md, stretch row of S1 (kernel-written core), card
+# x86-64-syscall-registers-at-a-crash: all three card rows. pre writes a one-byte
+# read specimen, points core_pattern at /var/tmp/lab.core, blocks it on a FIFO
+# and kills it with SIGSEGV, so the guest kernel writes the core (fixture
+# natural); a correct run exits 0. The later anchored checks read the registers
+# the card names (rax -512, orig_rax 0), the catch gdb sets and the __NR_read
+# line. The header path is not checked per family (the card says so); glibc-devel
+# is absent from the target packages, so a missing header adds that row later.
+
+schema = 1
+card = "x86-64-syscall-registers-at-a-crash"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "gdb"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-lg"
+packages = ["gcc", "gdb"]
+
+# Card row 1. The specimen reads one byte from a FIFO that no writer closes, so
+# it is blocked on input; SIGSEGV then interrupts it and the kernel writes the
+# core. The C has no header include and declares `read` itself, so the build
+# needs no glibc-devel. The trailing `;
+# true` is there because the crasher exits non-zero by design and a pre entry
+# must exit 0.
+# Expected observation (card Details): a read blocked on input, interrupted by a
+# core-dumping signal - rax -512, orig_rax 0, rdi 0, rdx 1; `x/2i $pc-2` shows
+# the syscall instruction first.
+[[row]]
+family = "all"
+command = "gdb --batch --nx -ex 'info registers rax orig_rax rdi rsi rdx r10 r8 r9' -ex 'x/2i $pc-2' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/block", CORE = "/var/tmp/lab.core" }
+fixture = "natural"
+pre = [
+"printf 'long read(int,void*,unsigned long);int main(void){char c;int r=read(0,&c,1);return r;}' > /tmp/block.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/block /tmp/block.c 2>/dev/null; mkfifo /tmp/fifo; (sleep 60 > /tmp/fifo &); /tmp/block < /tmp/fifo & B=$!; sleep 3; kill -SEGV $B; wait $B; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 2. Only the build is needed here: the row asks gdb which catch it
+# sets for the call number. The build is the same self-declaring specimen
+# as in row 1.
+# Expected observation: gdb prints the catch it set. The executable is loaded
+# first, which the card's Pitfall requires: without a loaded program gdb answers
+# from the i386 table.
+[[row]]
+family = "all"
+command = "gdb --batch --nx -ex 'catch syscall <NUMBER>' <BIN>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { NUMBER = "0", BIN = "/tmp/block" }
+fixture = "natural"
+pre = [
+"printf 'long read(int,void*,unsigned long);int main(void){char c;int r=read(0,&c,1);return r;}' > /tmp/block.c",
+"gcc -g -O0 -o /tmp/block /tmp/block.c 2>/dev/null; true",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 3. No pre: the row reads the family's own header directly.
+# Expected observation: the header line that defines __NR_read.
+[[row]]
+family = "all"
+command = "grep -w '__NR_<NAME>' /usr/include/asm/unistd_64.h"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { NAME = "read" }
+fixture = "natural"
+[[row.check]]
+form = "exit_code"
+equals = 0

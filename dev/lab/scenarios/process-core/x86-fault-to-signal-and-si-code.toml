@@ -1,0 +1,123 @@
+# Epic dev/lab-epic-core-fixtures.md, scenario S3 (SI_KERNEL): the four card rows
+# of x86-fault-to-signal-and-si-code, three faults without a memory address (hlt,
+# a non-canonical pointer, int3) and a NULL store as the control. Each pre writes
+# one specimen, points core_pattern at /var/tmp/lab.core and crashes it, so the
+# guest kernel writes the core (fixture natural); a correct run exits 0. The
+# later anchored checks read si_signo, si_code and si_addr: SIGSEGV with 128 and
+# si_addr 0 for hlt and the non-canonical pointer, SIGTRAP with 128 for int3,
+# and si_code 1 with si_addr 0x8 for the control.
+
+schema = 1
+card = "x86-fault-to-signal-and-si-code"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "gdb"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-lg"
+packages = ["gcc", "gdb"]
+
+# Card row 1, specimen `hlt`: a privileged instruction in user mode. The trailing
+# `; true` is there because the crasher exits non-zero by design and a pre entry
+# must exit 0.
+# Expected observation: SIGSEGV, si_code 128, si_addr 0; the instruction at $pc
+# is the hlt, so this is a general protection fault, not a page fault.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' -ex 'x/i $pc' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/hlt", CORE = "/var/tmp/lab.core" }
+fixture = "natural"
+pre = [
+"printf 'int main(void){__asm__ volatile(\"hlt\");return 0;}' > /tmp/hlt.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/hlt /tmp/hlt.c; /tmp/hlt; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 2, specimen non-canonical: a read through the address
+# 0x4000000000000008, which is not canonical on x86_64. The pointer goes through
+# a named register (rax) so a later check can read <ADDR> from a static place.
+# Expected observation: SIGSEGV, si_code 128, si_addr 0.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' -ex 'x/i $pc' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/noncanon", CORE = "/var/tmp/lab.core" }
+fixture = "natural"
+pre = [
+"printf 'int main(void){register unsigned long a __asm__(\"rax\");a=0x4000000000000008UL;int v=*(int*)a;return v;}' > /tmp/noncanon.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/noncanon /tmp/noncanon.c; /tmp/noncanon; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 3, specimen int3: a breakpoint instruction outside a debugger.
+# Expected observation: SIGTRAP, si_code 128, si_addr 0; $pc is after the int3.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' -ex 'x/i $pc' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/int3", CORE = "/var/tmp/lab.core" }
+fixture = "natural"
+pre = [
+"printf 'int main(void){__asm__ volatile(\"int3\");return 0;}' > /tmp/int3.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/int3 /tmp/int3.c; /tmp/int3; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 4, the control specimen: a store through a NULL struct pointer. Field
+# `a` sits at offset 0x8, so the fault address is the field offset and not 0,
+# matching the card's seen case.
+# Expected observation (card Details): si_code 1, si_addr the field offset 0x8 -
+# the card's seen case `mov 0x8(%rax),%rdx` with rax 0.
+[[row]]
+family = "all"
+command = "gdb -batch -ex 'p $_siginfo' -ex 'x/i $pc' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { BIN = "/tmp/nullctl", CORE = "/var/tmp/lab.core" }
+fixture = "natural"
+pre = [
+"printf 'struct s{int x[2];int a;};int main(void){struct s*p=0;p->a=1;return 0;}' > /tmp/nullctl.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/nullctl /tmp/nullctl.c; /tmp/nullctl; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0

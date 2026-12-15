@@ -36,6 +36,7 @@ image | alma9-container | rhel | rhel9 | oci://docker.io/library/almalinux:9 | n
 package | gcc | debian | - | distro | none:distro repository package | 512 | no | yes
 package | libc6-dev | debian | - | distro | none:distro repository package | 128 | no | yes
 package | gdb | debian | - | distro | none:distro repository package | 256 | no | yes
+package | elfutils | debian | - | distro | none:distro repository package | 512 | no | yes
 package | strace | debian | - | distro | none:distro repository package | 64 | no | yes
 package | valgrind | debian | - | distro | none:distro repository package | 256 | no | yes
 package | binutils | debian | - | distro | none:distro repository package | 128 | no | yes
@@ -44,6 +45,7 @@ package | systemd-coredump | debian | - | distro | none:distro repository packag
 package | gcc | rhel | - | distro | none:distro repository package | 512 | yes | yes
 package | libasan | rhel | - | distro | none:distro repository package | 64 | yes | yes
 package | gdb | rhel | - | distro | none:distro repository package | 256 | yes | yes
+package | elfutils | rhel | - | distro | none:distro repository package | 512 | yes | yes
 package | strace | rhel | - | distro | none:distro repository package | 64 | yes | yes
 package | valgrind | rhel | - | distro | none:distro repository package | 256 | yes | yes
 package | binutils | rhel | - | distro | none:distro repository package | 128 | yes | yes
@@ -54,6 +56,8 @@ image | sles16-minimal-cloud | sles | sles16 | manual:SLES-16.0-Minimal-VM.x86_6
 image | sles16-lg | sles | sles16 | manual:sles16-lg.qcow2 | none:manual file; grown copy of the registered sles16-minimal-cloud base, never fetched | 3072 | no | yes
 package | gcc | sles | - | distro | none:distro repository package | 512 | no | yes
 package | binutils | sles | - | distro | none:distro repository package | 128 | no | yes
+package | gdb | sles | - | distro | none:distro repository package | 256 | no | yes
+package | elfutils | sles | - | distro | none:distro repository package | 512 | no | yes
 package | strace | sles | - | distro | none:distro repository package | 64 | no | yes
 package | psmisc | sles | - | distro | none:distro repository package | 64 | no | yes
 package | valgrind | sles | - | distro | none:distro repository package | 256 | no | yes
