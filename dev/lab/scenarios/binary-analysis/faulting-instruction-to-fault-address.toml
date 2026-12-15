@@ -1,0 +1,99 @@
+# Epic dev/lab-epic-core-fixtures.md, scenario S3 (SI_KERNEL faults): all three
+# rows of this card are S3 (faulting-instruction-to-fault-address). Each pre
+# writes one specimen, sets kernel.core_pattern to /var/tmp/lab.core and crashes
+# it, so the guest kernel writes the core. A correct run: the instruction at $pc
+# carries a memory operand with rax for the non-canonical read (si_code 128, a
+# general protection fault, not a page fault); hlt gives si_code 128 and si_addr
+# 0; int3 gives SIGTRAP, si_code 128, with $pc at the instruction after the int3.
+# The NULL-store control case (si_code 1, si_addr the field offset) lives in the
+# x86-fault-to-signal-and-si-code scenario, not here. Batch 1: exit_code only.
+
+schema = 1
+card = "faulting-instruction-to-fault-address"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "gdb"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "gdb"]
+
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-lg"
+packages = ["gcc", "gdb"]
+
+# Card row 1: the non-canonical pointer read, made through a named register so
+# <REG> is static. Expected (card Details): the instruction at $pc has a memory
+# operand with rax, si_code 128 (a general protection fault, not a page fault).
+[[row]]
+family = "all"
+command = "gdb --batch --nx -ex 'x/i $pc' -ex 'info registers <REG>' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { REG = "rax", BIN = "/tmp/noncanon", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){register unsigned long a __asm__(\"rax\");a=0x4000000000000008UL;int v=*(int*)a;return v;}' > /tmp/noncanon.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/noncanon /tmp/noncanon.c; /tmp/noncanon; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 2: the hlt specimen. Expected (card Details): hlt gave si_code 128,
+# si_addr 0.
+[[row]]
+family = "all"
+command = "gdb --batch --nx -ex 'p $_siginfo.si_code' -ex 'p $_siginfo._sifields._sigfault.si_addr' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { BIN = "/tmp/hlt", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){__asm__ volatile(\"hlt\");return 0;}' > /tmp/hlt.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/hlt /tmp/hlt.c; /tmp/hlt; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 3: the int3 specimen. Expected (card Details; companion card
+# x86-fault-to-signal-and-si-code): int3 gave SIGTRAP, si_code 128; $pc is the
+# instruction after the int3.
+[[row]]
+family = "all"
+command = "gdb --batch --nx -ex 'set disassembly-flavor intel' -ex 'x/i $pc' <BIN> <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { BIN = "/tmp/int3", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'int main(void){__asm__ volatile(\"int3\");return 0;}' > /tmp/int3.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/int3 /tmp/int3.c; /tmp/int3; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0

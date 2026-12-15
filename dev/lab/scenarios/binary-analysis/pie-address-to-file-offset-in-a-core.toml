@@ -1,0 +1,137 @@
+# Epic dev/lab-epic-core-fixtures.md, scenario S2 (PIE specimen): every row of
+# this card is S2. pre builds the PIE /tmp/pie.bin and the non-PIE twin
+# /tmp/nopie.bin (the twin is evidence for the card's Type EXEC detail row, not
+# a row target here), sets kernel.core_pattern to /var/tmp/lab.core and crashes
+# the PIE, so the guest kernel writes the core. A correct run: the mapping table
+# shows /tmp/pie.bin at a base above the non-PIE address; NT_FILE lists it with a
+# Page size field; readelf -l -W shows first LOAD VirtAddr 0; addr2line prints
+# the crashing function. The ASLR base is random, so no check names a base value.
+
+schema = 1
+card = "pie-address-to-file-offset-in-a-core"
+
+[[target]]
+name = "deb13"
+family = "debian"
+release = "debian13"
+image = "debian13-genericcloud"
+packages = ["gcc", "libc6-dev", "gdb", "binutils", "elfutils"]
+
+[[target]]
+name = "alma9"
+family = "rhel"
+release = "rhel9"
+image = "alma9-genericcloud"
+packages = ["gcc", "gdb", "binutils", "elfutils"]
+
+[[target]]
+name = "sles15sp7"
+family = "sles"
+release = "sles15sp7"
+image = "sles15sp7-lg"
+packages = ["gcc", "gdb", "binutils", "elfutils"]
+
+[[target]]
+name = "sles16"
+family = "sles"
+release = "sles16"
+image = "sles16-lg"
+packages = ["gcc", "gdb", "binutils", "elfutils"]
+
+# Card row 1. Expected (epic section 2): the mapping table shows /tmp/pie.bin
+# at a base above the non-PIE address; the ASLR base is random, so no check
+# names a base value.
+[[row]]
+family = "all"
+command = 'gdb -batch -iex "set debuginfod enabled off" -ex "info proc mappings" <BIN> <CORE>'
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { BIN = "/tmp/pie.bin", CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 2. Expected: the NT_FILE note lists /tmp/pie.bin with a Page size
+# field.
+[[row]]
+family = "all"
+command = "readelf -n <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 3. eu-unstrip comes from the elfutils package (listed in the targets
+# above). Expected: the mapping table of the core.
+[[row]]
+family = "all"
+command = "eu-unstrip -n --core <CORE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { CORE = "/var/tmp/lab.core" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 4. Expected: first LOAD VirtAddr 0 (a usual PIE).
+[[row]]
+family = "all"
+command = "readelf -l -W <BIN>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { BIN = "/tmp/pie.bin" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+# Card row 5. <FADDR> is TENTATIVE: 0x0 is a placeholder only. The real value is
+# the crashing function's file address, read from `nm /tmp/pie.bin` during the
+# exploration run (epic section 4; placeholder values are static); the later
+# batch sets the real per-target value and the anchored check on `set_field`.
+# Expected: addr2line prints the crashing function `set_field`.
+[[row]]
+family = "all"
+command = "addr2line -f -e <BIN> <FADDR>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { BIN = "/tmp/pie.bin", FADDR = "0x0" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
