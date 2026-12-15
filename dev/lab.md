@@ -162,7 +162,7 @@ equals = "10"
 
 ## 6. Result file
 
-`dev/lab/results/<run-id>.json`, UTF-8, LF, written once (an existing file is never overwritten: exit 1). **Run id** `YYYYMMDD-<h8>`: UTC start date, then the first 8 hex of the sha256 of fingerprint, target name, scenario hash, image digest and start timestamp (newline-joined); deterministic, sorts by date. A file is at most 16 KiB; an excerpt at most 512 bytes after `lib.printable`, with `(?i)(password|token|secret|key)=\S+` masked. A file is written for every run that reached its command and passed, and for failures of class `card disagreement`; other failures live in the session file only.
+`dev/lab/results/<run-id>.json`, UTF-8, LF, written once (an existing file is never overwritten: exit 1). **Run id** `YYYYMMDD-<h8>`: UTC start date, then the first 8 hex of the sha256 of fingerprint, target name, scenario hash, image digest, start timestamp and the 1-based position of the scenario row, or of the claim's step for a claim (newline-joined; 0 for a run that is no scenario step at all, such as `collect` or a hand record); deterministic, sorts by date. A file is at most 16 KiB; an excerpt at most 512 bytes after `lib.printable`, with `(?i)(password|token|secret|key)=\S+` masked. A file is written for every run that reached its command and passed, and for failures of class `card disagreement`; other failures live in the session file only.
 
 | Field | Content |
 | - | - |

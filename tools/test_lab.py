@@ -223,7 +223,7 @@ class LabCase(unittest.TestCase):
 
     def result(self, card=None, card_row=None, stdout=b"bash-5.2.26-4.el9\n",
                started=T0, checks=None, release="rhel9", family="rhel",
-               name="alma9", stand_in=True,
+               name="alma9", stand_in=True, row_index=1,
                guest={"kernel": None, "os_release_id": "almalinux", "version_id": "9.4"}):
         card = card or self.card()
         card_row = card_row or lab.card_rows(card)[0]
@@ -235,7 +235,8 @@ class LabCase(unittest.TestCase):
                   "release": release, "image": "img", "image_digest": "sha256:" + "b" * 64,
                   "stand_in": stand_in, "stand_in_for": release if stand_in else None}
         step = lab.make_step(0, "command", 0, 1, stdout)
-        return lab.build_result(card_id=card.id, card_row=card_row, target=target,
+        return lab.build_result(card_id=card.id, card_row=card_row, row_index=row_index,
+                                target=target,
                                 started=started, finished=started + datetime.timedelta(seconds=1),
                                 steps=[step], evaluation=evaluation,
                                 previous_tag=card_row["tag"], scenario=scen, guest=guest)
@@ -600,6 +601,23 @@ class ResultTest(LabCase):
         self.assertEqual(self.result()["run_id"], self.result()["run_id"])
         self.assertNotEqual(self.result()["run_id"],
                             self.result(started=T0 + datetime.timedelta(seconds=1))["run_id"])
+
+    def test_run_id_differs_by_row_index(self):
+        # N18-M1: two scenario rows of one fingerprint that start in the same
+        # second differ only by their row index; they must keep distinct ids
+        # (N17 lost three records to the collision this prevents).
+        first, second = self.result(row_index=1), self.result(row_index=2)
+        self.assertEqual(first["row"], second["row"])
+        self.assertEqual(first["target"], second["target"])
+        self.assertEqual((first["scenario"], first["started"]),
+                         (second["scenario"], second["started"]))
+        self.assertNotEqual(first["run_id"], second["run_id"])
+
+    def test_run_id_stable_for_one_row_index(self):
+        # the id stays a pure function of its inputs: the same full set
+        # including the row index yields the same id, over and over.
+        ids = {self.result(row_index=3)["run_id"] for _ in range(3)}
+        self.assertEqual(len(ids), 1)
 
     def test_overwrite_refused(self):
         result = self.result()
@@ -7634,6 +7652,8 @@ class RunScenarioTest(ProtCase):
         scen_sha = lab.sha256_hex((self.root / self.SCEN).read_bytes())
         digest = "sha256:" + lab.sha256_hex(BASE_DATA)
         by_row = {f["row"]["command"]: f for f in files}
+        row_index = {lib.normalize_command(row["command"]): index for index, row
+                     in enumerate(lab.load_scenario(self.root / self.SCEN)["rows"], 1)}
         for card_row in (card_rows[0], card_rows[2]):
             result = by_row[lib.normalize_command(card_row["command"])]
             self.assertEqual(lab.check_result(result), [])
@@ -7641,7 +7661,8 @@ class RunScenarioTest(ProtCase):
                 .replace(tzinfo=datetime.timezone.utc)
             self.assertRegex(result["run_id"], r"^20261206-[0-9a-f]{8}$")
             self.assertEqual(result["run_id"], lab.make_run_id(
-                card_row["fingerprint"], "alma9", scen_sha, digest, started))
+                card_row["fingerprint"], "alma9", scen_sha, digest, started,
+                row_index[lib.normalize_command(card_row["command"])]))
             self.assertEqual(result["row"]["fingerprint"], card_row["fingerprint"])
             self.assertEqual(result["target"], {
                 "name": "alma9", "kind": "vm", "family": "rhel", "release": "rhel9",
@@ -7675,6 +7696,23 @@ class RunScenarioTest(ProtCase):
                                             "#!/bin/bash\ncat /proc/sys/kernel/core_pattern\n"])
         self.assertEqual((self.paths.logs / first / "console.log").read_bytes(),
                          b"boot ok\nboot ok\n")
+        self.assert_cleaned()
+
+    def test_two_rows_of_one_fingerprint_in_one_second_keep_both_records(self):
+        # N18-M1: the same card cell exercised twice (the elf-headers case)
+        # starts both rows in the same second. The row index keeps the ids
+        # apart, so both records are written instead of the second refused.
+        self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 0)]
+        out = self.go(step_toml(), step_toml())
+        self.assertEqual([p.outcome for p in out.pairs], ["pass", "pass"])
+        files = self.results_files()
+        self.assertEqual(len(files), 2)
+        self.assertEqual(sorted(out.run_ids), sorted(f["run_id"] for f in files))
+        self.assertEqual(len({f["run_id"] for f in files}), 2)
+        self.assertEqual(len({f["row"]["fingerprint"] for f in files}), 1)
+        self.assertEqual(len({f["started"] for f in files}), 1)
+        for result in files:
+            self.assertEqual(lab.check_result(result), [])
         self.assert_cleaned()
 
     def test_row_without_positive_check_is_no_check(self):

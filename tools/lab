@@ -1014,11 +1014,15 @@ def iso(moment):
     return moment.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def make_run_id(fingerprint, target_name, scenario_hash, image_digest, started):
-    """YYYYMMDD-<h8> from the UTC start and a hash of the run's inputs."""
+def make_run_id(fingerprint, target_name, scenario_hash, image_digest, started, row_index):
+    """YYYYMMDD-<h8> from the UTC start and a hash of the run's inputs.
+    `row_index` is the 1-based position of the scenario row, or of the claim's
+    step for a claim, so two rows of one fingerprint that start in the same
+    second keep distinct ids (0 for a run that is no scenario step at all:
+    collect, hand)."""
     stamp = iso(started)
     joined = "\n".join([fingerprint, target_name, scenario_hash or "",
-                        image_digest or "", stamp])
+                        image_digest or "", stamp, str(row_index)])
     return stamp[:10].replace("-", "") + "-" + sha256_hex(joined.encode("utf-8"))[:8]
 
 
@@ -1040,19 +1044,22 @@ def make_step(index, phase, exit_code, duration_s, output, truncated=False):
             "truncated": bool(truncated)}
 
 
-def build_result(*, card_id, card_row, target, started, finished, steps,
+def build_result(*, card_id, card_row, row_index, target, started, finished, steps,
                  evaluation, previous_tag, scenario=None, guest=None,
                  host=None, network="off", fixture="natural", snapshot=None,
                  cls=None, mode="lab", firmware=None):
     """A command result dict (section 6). `card_row` is from card_rows();
-    `target` holds the target keys of the result; `evaluation` is evaluate().
-    `firmware` is `bios` or `uefi:<file>` for a VM target, None otherwise."""
+    `row_index` is the 1-based position of the scenario row, or of the claim's
+    step for a claim (0 when the run is no scenario step at all); `target`
+    holds the target keys of the result;
+    `evaluation` is evaluate(). `firmware` is `bios` or `uefi:<file>` for a
+    VM target, None otherwise."""
     fingerprint = lib.row_fingerprint(card_row["family"], card_row["command"])
     scenario_info = (None if scenario is None else
                      {"path": display(scenario["path"]), "sha256": scenario["sha256"]})
     run_id = make_run_id(fingerprint, target["name"],
                          scenario_info["sha256"] if scenario_info else "",
-                         target.get("image_digest") or "", started)
+                         target.get("image_digest") or "", started, row_index)
     target_out = {key: target.get(key) for key in TARGET_RESULT_KEYS}
     target_out["stand_in"] = bool(target_out["stand_in"])
     outcome = evaluation["outcome"]
@@ -5220,7 +5227,7 @@ def collect(vm, run_id=None, root=None):
                                    port=check_port(meta.get("port")))
     if run_id is None:
         run_id = make_run_id("collect", target["name"], scenario["sha256"],
-                             meta.get("base"), NOW())
+                             meta.get("base"), NOW(), 0)
     lines = []
     for guest_path, local, note in collect_files(handle, target["collect"], run_id):
         where = display(local) if local is not None else "-"
@@ -5470,8 +5477,8 @@ def _build(pair, card, scenario, scenario_path, rtarget, started, steps, evaluat
         card_row = {"family": pair.step["family"], "command": pair.step["command"]}
         previous = card.fm.get("verified")
         previous = previous if previous in lib.TAGS else "unverified"
-    result = build_result(card_id=card.id, card_row=card_row, target=rtarget,
-                          started=started, finished=NOW(), steps=steps,
+    result = build_result(card_id=card.id, card_row=card_row, row_index=pair.index + 1,
+                          target=rtarget, started=started, finished=NOW(), steps=steps,
                           evaluation=evaluation, previous_tag=previous, scenario=scenario,
                           guest=guest,
                           host={"kernel": os.uname().release, "qemu": qemu,
@@ -5486,7 +5493,8 @@ def _build(pair, card, scenario, scenario_path, rtarget, started, steps, evaluat
         result["goal"] = "claim"
         result["claim"] = {"statement": statement, "sha256": digest}
         result["run_id"] = make_run_id(digest, rtarget["name"], scenario["sha256"],
-                                       rtarget.get("image_digest") or "", started)
+                                       rtarget.get("image_digest") or "", started,
+                                       pair.index + 1)
     return result
 
 
@@ -7353,7 +7361,7 @@ def build_hand_result(card, row, release, image_name, kernel, date, note, stand_
     # The run id hashes the observation too, so two hand records of one row
     # on one day get different ids (make_run_id's scenario slot is free here).
     observed = sha256_hex("\n".join([release, image_name, kernel, note]).encode("utf-8"))
-    run_id = make_run_id(fingerprint, HAND_TARGET, observed, "", started)
+    run_id = make_run_id(fingerprint, HAND_TARGET, observed, "", started, 0)
     return {
         "schema": 1, "run_id": run_id, "mode": "hand", "goal": "command",
         "card": card.id,
