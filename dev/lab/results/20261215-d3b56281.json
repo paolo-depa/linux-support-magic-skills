@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261215-d3b56281",
+ "mode": "lab",
+ "goal": "command",
+ "card": "elf-headers-and-notes-with-readelf",
+ "row": {
+  "family": "all",
+  "command": "readelf -h <FILE>",
+  "fingerprint": "aa5ba5db8c94c0403de91c2b2fd7eb5abfa894cbd66ae8a4f8f6b64811480585"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/elf-headers-and-notes-with-readelf.toml",
+  "sha256": "ebc02e60aa73ba02cfa991db36317fe536cde583e81544d735ff4c921dde587e"
+ },
+ "target": {
+  "name": "sles16",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles16",
+  "image": "sles16-lg",
+  "image_digest": "sha256:35f6164cff716995c1b7ac7a2ad71eca494d606d7e26b3b8f479c431a46bd6d1",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.0-160000.40-default",
+  "os_release_id": "sles",
+  "version_id": "16.0"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T12:22:27Z",
+ "finished": "2026-12-15T12:22:29Z",
+ "duration_s": 2,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 10,
+   "stdout_bytes": 6111,
+   "stdout_sha256": "739f8ef4aa2a363f9ae11ea9c12ead4be199b07617998eda9df875fcd3f462bb",
+   "excerpt": "Retrieving repository 'SLE-Product-SLES-16.0' metadata [... Looking for gpg keys in repository SLE-Product-SLES-16.0.   gpgkey=*** ............done] Building repository 'SLE-Product-SLES-16.0' cache [....done] All repositories have been refreshed. Loading repository data... Reading installed packages... Resolving package dependencies...  The following 21 NEW packages are going to be installed:   binutils cpp cpp15 gcc gcc15 glibc-devel libasan8 libatomic1 libctf0 libctf-nobfd0 libgomp1 libhwasan0 libisl23 l",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 8406,
+   "stdout_sha256": "043af21ecd368725951815ed737e6c2a72d8188a93f4b9ada66933c9f16dc2c4",
+   "excerpt": "# Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK 2026-12-10 10:15:18|radd",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 979,
+   "stdout_sha256": "7f6055c462a846c3a592690fe6558ae82a9baeb9b4d41f919efa241555765218",
+   "excerpt": "ELF Header:   Magic:   7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00    Class:                             ELF64   Data:                              2's complement, little endian   Version:                           1 (current)   OS/ABI:                            UNIX - System V   ABI Version:                       0   Type:                              DYN (Position-Independent Executable file)   Machine:                           Advanced Micro Devices X86-64   Version:                           0x1  ",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  },
+  {
+   "form": "field",
+   "spec": "^[ \\t]*Type:[ \\t]+(?P<v>[A-Z]+)\\b equals DYN",
+   "passed": true,
+   "detail": "line 8"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "man"
+}

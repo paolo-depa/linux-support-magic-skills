@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261215-62b8fe74",
+ "mode": "lab",
+ "goal": "command",
+ "card": "pie-address-to-file-offset-in-a-core",
+ "row": {
+  "family": "all",
+  "command": "readelf -l -W <BIN>",
+  "fingerprint": "3ac69034ef35b20009fe9243c6e48e887e92f372eb6a11ba652668f622ea561e"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/pie-address-to-file-offset-in-a-core.toml",
+  "sha256": "07bf5f6b6e86168e0d03f570ef2e75ae4b9fdc05b39a1fee56291f6409be1291"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T12:23:15Z",
+ "finished": "2026-12-15T12:23:15Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 13,
+   "stdout_bytes": 22396,
+   "stdout_sha256": "35c716ad3e774b3aed525f531aa8941e8b306675a58fe714c23ceccbeb4f78c6",
+   "excerpt": "Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B] Get:2 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B] Get:3 https://deb.debian.org/debian trixie InRelease [140 kB] Get:4 https://deb.debian.org/debian trixie-updates InRelease [47.3 kB] Get:5 https://deb.debian.org/debian trixie-backports InRelease [54.0 kB] Get:6 https://deb.debian.org/debian-security trixie-security InRelease [43.4 kB] Get:7 https://deb.debian.org/debian trixie/main Sources [10.5 MB] Get:8 https://deb.debian.org/debia",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 2513,
+   "stdout_sha256": "a44691ad97da7cf6a4ce19be0e86b1a151a82e14dbf7de5d838b1ccf1b20872c",
+   "excerpt": " Start-Date: 2026-12-15  12:22:50 Commandline: apt-get install -y --no-install-recommends gcc libc6-dev gdb binutils elfutils Requested-By: lab (1000) Install: libgomp1:amd64 (14.2.0-19, automatic), libngtcp2-16:amd64 (1.11.0-1+deb13u1, automatic), libgcc-14-dev:amd64 (14.2.0-19, automatic), gcc-14:amd64 (14.2.0-19, automatic), libctf-nobfd0:amd64 (2.44-3, automatic), gcc-x86-64-linux-gnu:amd64 (4:14.2.0-1, automatic), libtsan2:amd64 (14.2.0-19, automatic), libngtcp2-crypto-gnutls8:amd64 (1.11.0-1+deb13u1, ",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 2184,
+   "stdout_sha256": "f692c0477d52f90a37d9fafb2823600fa5fd09ba8270f8548299fb39c43c764d",
+   "excerpt": " Elf file type is DYN (Position-Independent Executable file) Entry point 0x1040 There are 14 program headers, starting at offset 64  Program Headers:   Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align   PHDR           0x000040 0x0000000000000040 0x0000000000000040 0x000310 0x000310 R   0x8   INTERP         0x000394 0x0000000000000394 0x0000000000000394 0x00001c 0x00001c R   0x1       [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]   LOAD           0x000",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  },
+  {
+   "form": "field",
+   "spec": "^[ \\t]*LOAD[ \\t]+0x[0-9a-f]+[ \\t]+(?P<v>0x[0-9a-f]+)\\b matches 0x0+",
+   "passed": true,
+   "detail": "line 11"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "man"
+}

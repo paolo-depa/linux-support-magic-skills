@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261215-29906cec",
+ "mode": "lab",
+ "goal": "command",
+ "card": "elf-headers-and-notes-with-readelf",
+ "row": {
+  "family": "all",
+  "command": "readelf -n <CORE>",
+  "fingerprint": "027adadd6188dcad8597685c231471300c39f440a2cce5157be947aa2de12265"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/elf-headers-and-notes-with-readelf.toml",
+  "sha256": "ebc02e60aa73ba02cfa991db36317fe536cde583e81544d735ff4c921dde587e"
+ },
+ "target": {
+  "name": "deb13",
+  "kind": "vm",
+  "family": "debian",
+  "release": "debian13",
+  "image": "debian13-genericcloud",
+  "image_digest": "sha256:449aa2fd8c4c1449fe9c914bb367fd5805518d78d0ca9622432570d5d07e777f",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "os_release_id": "debian",
+  "version_id": "13"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T12:18:24Z",
+ "finished": "2026-12-15T12:18:25Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 11,
+   "stdout_bytes": 17019,
+   "stdout_sha256": "404a79151ec808ea8a66adf17a452727c427441dbbc1a6765d484afe2843bad8",
+   "excerpt": "Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B] Get:2 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B] Get:3 https://deb.debian.org/debian trixie InRelease [140 kB] Get:4 https://deb.debian.org/debian trixie-updates InRelease [47.3 kB] Get:5 https://deb.debian.org/debian trixie-backports InRelease [54.0 kB] Get:6 https://deb.debian.org/debian-security trixie-security InRelease [43.4 kB] Get:7 https://deb.debian.org/debian trixie/main Sources [10.5 MB] Get:8 https://deb.debian.org/debia",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 1814,
+   "stdout_sha256": "39aca5b3b517bbbb4a821c24018dceb8e18945a75fc4c948eb7006656c2dc2c1",
+   "excerpt": " Start-Date: 2026-12-15  12:18:01 Commandline: apt-get install -y --no-install-recommends gcc libc6-dev binutils Requested-By: lab (1000) Install: libgomp1:amd64 (14.2.0-19, automatic), libgcc-14-dev:amd64 (14.2.0-19, automatic), gcc-14:amd64 (14.2.0-19, automatic), libctf-nobfd0:amd64 (2.44-3, automatic), gcc-x86-64-linux-gnu:amd64 (4:14.2.0-1, automatic), libtsan2:amd64 (14.2.0-19, automatic), cpp:amd64 (4:14.2.0-1, automatic), gcc:amd64 (4:14.2.0-1), libhwasan0:amd64 (14.2.0-19, automatic), libbinutils:a",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 10590,
+   "stdout_sha256": "fd4b6259d0107dd9f8a37c56a6479f0e93305fe98a6f2e4768073153d9f58dfc",
+   "excerpt": " Displaying notes found at file offset 0x00000548 with length 0x00001480:   Owner                Data size  Description   CORE                 0x00000150 NT_PRSTATUS (prstatus structure)   CORE                 0x00000088 NT_PRPSINFO (prpsinfo structure)   CORE                 0x00000080 NT_SIGINFO (siginfo_t data)   CORE                 0x00000170 NT_AUXV (auxiliary vector)   CORE                 0x0000034e NT_FILE (mapped files)     Page size: 4096                  Start                 End         Page Of",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  },
+  {
+   "form": "regex",
+   "spec": "NT_PRSTATUS[\\s\\S]*NT_SIGINFO[\\s\\S]*NT_FILE",
+   "passed": true,
+   "detail": "line 4"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "man"
+}

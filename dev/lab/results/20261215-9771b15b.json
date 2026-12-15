@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "run_id": "20261215-9771b15b",
+ "mode": "lab",
+ "goal": "command",
+ "card": "pie-address-to-file-offset-in-a-core",
+ "row": {
+  "family": "all",
+  "command": "readelf -n <CORE>",
+  "fingerprint": "027adadd6188dcad8597685c231471300c39f440a2cce5157be947aa2de12265"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/pie-address-to-file-offset-in-a-core.toml",
+  "sha256": "07bf5f6b6e86168e0d03f570ef2e75ae4b9fdc05b39a1fee56291f6409be1291"
+ },
+ "target": {
+  "name": "sles16",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles16",
+  "image": "sles16-lg",
+  "image_digest": "sha256:35f6164cff716995c1b7ac7a2ad71eca494d606d7e26b3b8f479c431a46bd6d1",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.12.0-160000.40-default",
+  "os_release_id": "sles",
+  "version_id": "16.0"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T12:27:18Z",
+ "finished": "2026-12-15T12:27:20Z",
+ "duration_s": 2,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 10,
+   "stdout_bytes": 7686,
+   "stdout_sha256": "13cf7635accca9e47e8653b0de1c885ad4b140663a34942188050c3d16d58e8b",
+   "excerpt": "Retrieving repository 'SLE-Product-SLES-16.0' metadata [... Looking for gpg keys in repository SLE-Product-SLES-16.0.   gpgkey=*** ............done] Building repository 'SLE-Product-SLES-16.0' cache [....done] All repositories have been refreshed. Loading repository data... Reading installed packages... 'elfutils' is already installed. No update candidate for 'elfutils-0.192-160000.3.1.x86_64'. The highest available version is already installed. Resolving package dependencies...  The following 27 NEW packag",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 10287,
+   "stdout_sha256": "e17b620a41cfd4c923e3d3a2c12d7dec2894949c14c0c9bc4c31d7e74dab6b36",
+   "excerpt": "# Header SHA1 digest: OK # Header V3 RSA/SHA512 Signature, key ID 09d9ea69: NOKEY # Header SHA256 digest: OK # Header SHA1 digest: OK 2026-12-10 10:15:18|radd   |SUSE_Linux_Enterprise_Server_16.0_x86_64:SLE-Product-SLES-16.0|https://updates.suse.com/SUSE/Products/SLE-Product-SLES/16.0/x86_64/product?tNxwLa3-GmQjPj3dyG0jyuhNj3waHS9y5yvimqwj469SCD9RbR58x4cE3LanH4d-cml1oWb7iVAMiUvRNmUsrWCSUSa6Sit0ev-qLnXlKUdEYG2qksn5yxLTQCgtrA1ealFXocmp50UIgBjagwu61DV9rnSQt6EJXp92Mg| 2026-12-10 10:15:18|radd   |SUSE_Linux_Ente",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 1,
+   "stdout_bytes": 10469,
+   "stdout_sha256": "6abe83d7367280fb3ba8096b4da919671d527a8f1c19442fc0e13236ef33e4c2",
+   "excerpt": " Displaying notes found at file offset 0x00000548 with length 0x000013f4:   Owner                Data size  Description   CORE                 0x00000150 NT_PRSTATUS (prstatus structure)   CORE                 0x00000088 NT_PRPSINFO (prpsinfo structure)   CORE                 0x00000080 NT_SIGINFO (siginfo_t data)   CORE                 0x00000170 NT_AUXV (auxiliary vector)   CORE                 0x000002c2 NT_FILE (mapped files)     Page size: 4096                  Start                 End         Page Of",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  },
+  {
+   "form": "regex",
+   "spec": "Page size: [0-9]+",
+   "passed": true,
+   "detail": "line 9"
+  },
+  {
+   "form": "regex",
+   "spec": "NT_FILE[\\s\\S]*/tmp/pie\\.bin",
+   "passed": true,
+   "detail": "line 8"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "man"
+}

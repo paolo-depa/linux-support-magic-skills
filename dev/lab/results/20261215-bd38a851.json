@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261215-bd38a851",
+ "mode": "lab",
+ "goal": "command",
+ "card": "elf-headers-and-notes-with-readelf",
+ "row": {
+  "family": "all",
+  "command": "readelf -n <CORE>",
+  "fingerprint": "027adadd6188dcad8597685c231471300c39f440a2cce5157be947aa2de12265"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/elf-headers-and-notes-with-readelf.toml",
+  "sha256": "ebc02e60aa73ba02cfa991db36317fe536cde583e81544d735ff4c921dde587e"
+ },
+ "target": {
+  "name": "alma9",
+  "kind": "vm",
+  "family": "rhel",
+  "release": "rhel9",
+  "image": "alma9-genericcloud",
+  "image_digest": "sha256:93fbe00e236361b6166bf8a6228e350a19a5aaaafa49178578968cd844445a96",
+  "stand_in": true,
+  "stand_in_for": "rhel9"
+ },
+ "guest": {
+  "kernel": "5.14.0-741.27.1.el9_9.x86_64",
+  "os_release_id": "almalinux",
+  "version_id": "9.9"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T12:19:27Z",
+ "finished": "2026-12-15T12:19:28Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 13,
+   "stdout_bytes": 6107,
+   "stdout_sha256": "3493f6fb9047926ffb0c793a6ab1e4de66f086e217060e2cd86aec41578fe3db",
+   "excerpt": "AlmaLinux 9 - AppStream                          21 MB/s |  18 MB     00:00     AlmaLinux 9 - BaseOS                             18 MB/s |  17 MB     00:00     AlmaLinux 9 - Extras                             43 kB/s |  33 kB     00:00     Package binutils-2.35.2-72.el9.x86_64 is already installed. Dependencies resolved. ================================================================================  Package               Arch      Version                     Repository    Size ============================",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 3878,
+   "stdout_sha256": "d97955a4e457ed0607c6480134f5a6616f748e6aa0751fbd7cde36d6d599e894",
+   "excerpt": " Transaction Summary ================================================================================ Install  12 Packages  2026-12-15T12:18:48+0000 INFO Total download size: 47 M 2026-12-15T12:18:48+0000 INFO Installed size: 126 M 2026-12-15T12:18:48+0000 INFO Downloading Packages: 2026-12-15T12:18:51+0000 INFO -------------------------------------------------------------------------------- 2026-12-15T12:18:51+0000 INFO Total                                            20 MB/s |  47 MB     00:02      2026-1",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 10160,
+   "stdout_sha256": "4ffe4f00e3de708365a33903fd5a4cfc3a118e0ac6e0a7c56b5ff337c09b6480",
+   "excerpt": " Displaying notes found at file offset 0x00000548 with length 0x00001374:   Owner                Data size  Description   CORE                 0x00000150 NT_PRSTATUS (prstatus structure)   CORE                 0x00000088 NT_PRPSINFO (prpsinfo structure)   CORE                 0x00000080 NT_SIGINFO (siginfo_t data)   CORE                 0x00000150 NT_AUXV (auxiliary vector)   CORE                 0x000002b8 NT_FILE (mapped files)     Page size: 4096                  Start                 End         Page Of",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  },
+  {
+   "form": "regex",
+   "spec": "NT_PRSTATUS[\\s\\S]*NT_SIGINFO[\\s\\S]*NT_FILE",
+   "passed": true,
+   "detail": "line 4"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "man"
+}

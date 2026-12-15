@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "run_id": "20261215-6753497a",
+ "mode": "lab",
+ "goal": "command",
+ "card": "pie-address-to-file-offset-in-a-core",
+ "row": {
+  "family": "all",
+  "command": "readelf -l -W <BIN>",
+  "fingerprint": "3ac69034ef35b20009fe9243c6e48e887e92f372eb6a11ba652668f622ea561e"
+ },
+ "scenario": {
+  "path": "dev/lab/scenarios/binary-analysis/pie-address-to-file-offset-in-a-core.toml",
+  "sha256": "07bf5f6b6e86168e0d03f570ef2e75ae4b9fdc05b39a1fee56291f6409be1291"
+ },
+ "target": {
+  "name": "sles15sp7",
+  "kind": "vm",
+  "family": "sles",
+  "release": "sles15sp7",
+  "image": "sles15sp7-lg",
+  "image_digest": "sha256:70f47f6403707e026c176bc3688f80b0081ca51bb224ca0f9c6520d68c249650",
+  "stand_in": false,
+  "stand_in_for": null
+ },
+ "guest": {
+  "kernel": "6.4.0-150700.53.90-default",
+  "os_release_id": "sles",
+  "version_id": "15.7"
+ },
+ "host": {
+  "kernel": "7.3.8-1-default",
+  "qemu": "11.1.3",
+  "tool": "lab/1"
+ },
+ "firmware": "bios",
+ "started": "2026-12-15T12:26:13Z",
+ "finished": "2026-12-15T12:26:14Z",
+ "duration_s": 1,
+ "network": "setup",
+ "fixture": "natural",
+ "snapshot": {
+  "taken": false,
+  "reverted": false
+ },
+ "steps": [
+  {
+   "index": 0,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 27,
+   "stdout_bytes": 15056,
+   "stdout_sha256": "da5818ad7bf0b44aae2e365a15cac4bfaa225527fb3afe54283ac4c82423e7d3",
+   "excerpt": "Refreshing service 'Basesystem_Module_15_SP7_x86_64'. Refreshing service 'Desktop_Applications_Module_15_SP7_x86_64'. Refreshing service 'Development_Tools_Module_15_SP7_x86_64'. Refreshing service 'Python_3_Module_15_SP7_x86_64'. Refreshing service 'SUSE_Linux_Enterprise_Server_15_SP7_x86_64'. Refreshing service 'Server_Applications_Module_15_SP7_x86_64'. Refreshing service 'Systems_Management_Module_15_SP7_x86_64'. Retrieving repository 'SLE-Module-Basesystem15-SP7-Updates' metadata [.. Looking for gpg ke",
+   "truncated": false
+  },
+  {
+   "index": 1,
+   "phase": "setup",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 8713,
+   "stdout_sha256": "68135df44fc54e7a320cfdfc0c21881d3afadd3dfe20a8742f92d1a5795c7997",
+   "excerpt": "2026-12-15 12:25:15|install|libdebuginfod1|0.185-150400.5.8.2|x86_64||Basesystem_Module_15_SP7_x86_64:SLE-Module-Basesystem15-SP7-Updates|ac65e08a8e3dfb6c52e958f608c5ac5216763c84ea31e9136b7c74bb5153b9d6| 2026-12-15 12:25:15|install|libgomp1|16.2.0+git9497-150000.1.6.1|x86_64||Basesystem_Module_15_SP7_x86_64:SLE-Module-Basesystem15-SP7-Updates|192b56f599a4d9db5f59c85271e77b777e72f983dee5658541a85c5ab98b7161| 2026-12-15 12:25:15|install|libicu65_1-ledata|65.1-150200.4.15.1|noarch||Basesystem_Module_15_SP7_x86",
+   "truncated": false
+  },
+  {
+   "index": 2,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 0,
+   "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "excerpt": "",
+   "truncated": false
+  },
+  {
+   "index": 3,
+   "phase": "pre",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 65,
+   "stdout_sha256": "105f830ce59ae85b24dd7847f56f2cfef4661de840e8d69c168e0d348ed8a335",
+   "excerpt": "kernel.core_pattern = /var/tmp/lab.core kernel.core_uses_pid = 0 ",
+   "truncated": false
+  },
+  {
+   "index": 4,
+   "phase": "command",
+   "exit_code": 0,
+   "duration_s": 0,
+   "stdout_bytes": 1981,
+   "stdout_sha256": "837a7b33663e2618fef72993a45e7b58df031623aa1260db373df7ed33eb64a2",
+   "excerpt": " Elf file type is DYN (Position-Independent Executable file) Entry point 0x5d0 There are 12 program headers, starting at offset 64  Program Headers:   Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align   PHDR           0x000040 0x0000000000000040 0x0000000000000040 0x0002a0 0x0002a0 R   0x8   INTERP         0x000304 0x0000000000000304 0x0000000000000304 0x00001c 0x00001c R   0x1       [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]   LOAD           0x0000",
+   "truncated": false
+  }
+ ],
+ "checks": [
+  {
+   "form": "exit_code",
+   "spec": "equals 0",
+   "passed": true,
+   "detail": "exit code 0"
+  },
+  {
+   "form": "field",
+   "spec": "^[ \\t]*LOAD[ \\t]+0x[0-9a-f]+[ \\t]+(?P<v>0x[0-9a-f]+)\\b matches 0x0+",
+   "passed": true,
+   "detail": "line 11"
+  }
+ ],
+ "guard": {
+  "positive_check": true,
+  "passed": true
+ },
+ "outcome": "pass",
+ "class": null,
+ "tag_eligible": true,
+ "previous_tag": "man"
+}
