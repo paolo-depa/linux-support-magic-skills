@@ -11,21 +11,21 @@ artifacts: [kernel-log]
 symptoms: [nf_conntrack: table full dropping packet, TCP: out of memory, table full dropping packet]
 verified: unverified
 risk: read-only
-updated: 2026-12-01
+updated: 2026-12-15
 ---
 
 # Read a connection tracking table full line and TCP memory pressure
 
 ## Summary
-`nf_conntrack: table full, dropping packet` means a new flow arrived while the table held its maximum entries and a short eviction pass freed nothing, so the packet was dropped. TCP socket memory limits are a separate event; the line for them is not in the cached tree (unverified).
+`nf_conntrack: table full, dropping packet` means a new flow arrived while the table held its maximum entries and a short eviction pass freed nothing, so the packet was dropped. TCP socket memory limits are a separate event; their line is formatted in `tcp_check_oom` in `net/ipv4/tcp.c`.
 
 ## Details
 - the allocator counts the entry, compares the count with the table maximum and, if over, tries the eviction pass; the line prints when it frees nothing (`nf_conntrack_core.c`, same text at all seven tags).
 - the eviction pass looks at 8 neighbouring hash buckets (`NF_CT_EVICTION_RANGE`, read at v4.18, v5.14, v5.15, v6.12).
 - if the line appears in bursts at a high new-flow rate -> the table is full for that traffic; established connections keep their entries and only new flows fail.
 - the line is rate limited, so missing repeats do not mean the drops stopped.
-- `tcp_out_of_memory()` in `include/net/tcp.h` tests write memory above `SOCK_MIN_SNDBUF` and charged memory above the protocol limit (index 2); present at v4.18 to v6.8, not found at v6.12; the message it feeds is not cached.
-- no cached file formats `TCP: out of memory`: unverified; read socket memory with `ss -m -t` (`-m` shows socket memory usage).
+- `tcp_out_of_memory()` in `include/net/tcp.h` tests write memory above `SOCK_MIN_SNDBUF` and charged memory above the protocol limit (index 2); present at v4.18 to v6.8, absent at v6.12; the line it feeds is formatted in `net/ipv4/tcp.c`.
+- `TCP: out of memory -- consider tuning tcp_mem` is formatted in `tcp_check_oom` in `net/ipv4/tcp.c`; read socket memory with `ss -m -t` (`-m` shows socket memory usage).
 
 ## Commands
 

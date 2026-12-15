@@ -11,13 +11,13 @@ artifacts: [kernel-log]
 symptoms: [martian source, rp_filter, reverse path filter drop]
 verified: unverified
 risk: read-only
-updated: 2026-12-01
+updated: 2026-12-15
 ---
 
 # Martian source lines and reverse-path filter drops
 
 ## Summary
-A martian source line reports a packet whose source address failed the kernel's source validation, so the packet is dropped. The validation is in `net/ipv4/fib_frontend.c`; the message text, its logging switch and the caller that logs it are not in the cached tree.
+A martian source line reports a packet whose source address failed the kernel's source validation, so the packet is dropped. The validation is in `net/ipv4/fib_frontend.c`; `ip_handle_martian_source` in `net/ipv4/route.c` formats the line.
 
 ## Details
 - fast path (same at all seven tags): with the filter off, no custom local routes or rules, and no route-classid users, no route lookup is done. Only a source that is one of this host's own addresses is refused, unless `accept_local` is set.
@@ -37,7 +37,7 @@ A martian source line reports a packet whose source address failed the kernel's 
 | all | `cat /proc/sys/net/ipv4/conf/all/rp_filter /proc/sys/net/ipv4/conf/<DEV>/rp_filter` | unverified |
 
 ## Pitfalls
-- no cached file formats the `martian source` line; the words appear only in a comment of `fib_frontend.c` at v6.1 and later, so the text is unverified.
+- the `martian source` line is formatted in `net/ipv4/route.c` at all seven tags from v4.18 to v6.12 with the same wording; `fib_frontend.c` names it only in a comment at v6.1 and later.
 - a filter refusal and a non-unicast or local-address refusal return different codes (`-EXDEV`, `-EINVAL`); what the caller does with each is not cached.
 
 ## Related
