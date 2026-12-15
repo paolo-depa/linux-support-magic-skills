@@ -3,7 +3,7 @@
 # a non-canonical pointer, int3) and a NULL store as the control. Each pre writes
 # one specimen, points core_pattern at /var/tmp/lab.core and crashes it, so the
 # guest kernel writes the core (fixture natural); a correct run exits 0. The
-# later anchored checks read si_signo, si_code and si_addr: SIGSEGV with 128 and
+# anchored checks read si_signo, si_code and si_addr: SIGSEGV with 128 and
 # si_addr 0 for hlt and the non-canonical pointer, SIGTRAP with 128 for int3,
 # and si_code 1 with si_addr 0x8 for the control.
 
@@ -60,9 +60,15 @@ pre = [
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 11, si_errno = [^,]+, si_code = 128,[\\s\\S]*?_sigfault = \\{si_addr = 0x0\\b"
+
 # Card row 2, specimen non-canonical: a read through the address
 # 0x4000000000000008, which is not canonical on x86_64. The pointer goes through
-# a named register (rax) so a later check can read <ADDR> from a static place.
+# a named register (rax) so the register holding the pointer is static (the
+# companion scenario faulting-instruction-to-fault-address reads it); the check
+# here reads si_addr, which is 0.
 # Expected observation: SIGSEGV, si_code 128, si_addr 0.
 [[row]]
 family = "all"
@@ -80,6 +86,10 @@ pre = [
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 11, si_errno = [^,]+, si_code = 128,[\\s\\S]*?_sigfault = \\{si_addr = 0x0\\b"
 
 # Card row 3, specimen int3: a breakpoint instruction outside a debugger.
 # Expected observation: SIGTRAP, si_code 128, si_addr 0; $pc is after the int3.
@@ -99,6 +109,10 @@ pre = [
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 5, si_errno = [^,]+, si_code = 128,[\\s\\S]*?_sigfault = \\{si_addr = 0x0\\b"
 
 # Card row 4, the control specimen: a store through a NULL struct pointer. Field
 # `a` sits at offset 0x8, so the fault address is the field offset and not 0,
@@ -121,3 +135,7 @@ pre = [
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 11, si_errno = [^,]+, si_code = 1,[\\s\\S]*?_sigfault = \\{si_addr = 0x8\\b"

@@ -6,7 +6,8 @@
 # general protection fault, not a page fault); hlt gives si_code 128 and si_addr
 # 0; int3 gives SIGTRAP, si_code 128, with $pc at the instruction after the int3.
 # The NULL-store control case (si_code 1, si_addr the field offset) lives in the
-# x86-fault-to-signal-and-si-code scenario, not here. Batch 1: exit_code only.
+# x86-fault-to-signal-and-si-code scenario, not here. Every row carries the
+# anchored positive check(s) of N18-H (the spec in dev/logs/N18-H.md).
 
 schema = 1
 card = "faulting-instruction-to-fault-address"
@@ -59,6 +60,14 @@ pre = [
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "regex"
+pattern = "^=> 0x[0-9a-f]+[^\\n]*:[ \\t]+[a-z][a-z0-9]*[ \\t]+[^\\n]*\\(%rax[,)]"
+
+[[row.check]]
+form = "regex"
+pattern = "^rax[ \\t]+0x4000000000000008[ \\t]"
+
 # Card row 2: the hlt specimen. Expected (card Details): hlt gave si_code 128,
 # si_addr 0.
 [[row]]
@@ -77,6 +86,10 @@ pre = [
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^\\$1 = 128[ \\t\\r]*\\n\\$2 = \\(void \\*\\) 0x0[ \\t\\r]*$"
 
 # Card row 3: the int3 specimen. Expected (card Details; companion card
 # x86-fault-to-signal-and-si-code): int3 gave SIGTRAP, si_code 128; $pc is the
@@ -97,3 +110,7 @@ pre = [
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^=> 0x[0-9a-f]+[^\\n]*:[ \\t]+[a-z][a-z0-9]*[ \\t]+[^%$\\n,]+,[^%$\\n]+$"

@@ -2,9 +2,9 @@
 # (SI_KERNEL). Every row is a VM row: `pre` sets core_pattern to a plain file
 # and core_uses_pid to 0, then crashes an own specimen, so the guest kernel
 # writes /var/tmp/lab.core, the fixture is `natural` and the read-only card
-# keeps changes_state = false. Exploration batch: one exit_code check per row,
-# so a row is reported "no output check" and earns no tag. Expected
-# observations: S1 si_signo = 11; S3 hlt and non-canonical si_signo 11, si_code
+# keeps changes_state = false. Every row carries the anchored positive check(s)
+# of N18-H (the spec in dev/logs/N18-H.md). Expected observations: S1
+# si_signo = 11; S3 hlt and non-canonical si_signo 11, si_code
 # 128, si_addr 0x0; S3 int3 si_signo 5, si_code 128.
 
 schema = 1
@@ -60,6 +60,10 @@ fixture = "natural"
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 11, si_errno = [^,]+, si_code = 1,"
+
 # Card row 1, scenario S3 SI_KERNEL, `hlt`: the specimen executes `hlt` in user
 # mode, so the fault carries no memory address. Expected observation of a
 # correct run: si_signo 11, si_code 128, si_addr 0x0.
@@ -80,6 +84,10 @@ fixture = "natural"
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 11, si_errno = [^,]+, si_code = 128,[\\s\\S]*?_sigfault = \\{si_addr = 0x0\\b"
 
 # Card row 1, scenario S3 SI_KERNEL, non-canonical pointer: the specimen loads
 # through a non-canonical address held in a named register (the read goes
@@ -103,6 +111,10 @@ fixture = "natural"
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 11, si_errno = [^,]+, si_code = 128,[\\s\\S]*?_sigfault = \\{si_addr = 0x0\\b"
+
 # Card row 1, scenario S3 SI_KERNEL, `int3`: the specimen executes `int3` in
 # user mode, so the fatal signal is SIGTRAP with a kernel sender code. Expected
 # observation of a correct run: si_signo 5, si_code 128.
@@ -123,3 +135,7 @@ fixture = "natural"
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "si_signo = 5, si_errno = [^,]+, si_code = 128,"
