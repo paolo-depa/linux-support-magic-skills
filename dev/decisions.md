@@ -489,3 +489,13 @@ This list is a pointer; the Status line of each entry is the record.
       - (d) 54 commits local after this batch: 48 plus 6; the push stays the human's.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-15; (a) to (d) recorded.
+
+57. Run N22 completion (entry 6: card-level verified read per subject tool, ADR draft) and open items.
+    - Context: item 5 of the five-item sequence. Entry 6 (decisions.md): a card about one tool can show `verified: man` because unrelated rows pass while no text for the subject tool was checked; the human approved the per-tool direction, ADR draft first. Lanes: N22-0 preflight (54 local, clean, 0/2, 1123 OK but flaky, 399 questions, verify --all 579/6 orphan baseline, the eval gate exit 0 at overall 0.95; the verified distribution unverified=184/man=12/lab=10/none=6; 124 mixed-tool cards); N22-A (H) the ADR 0015 draft (option (b): an explicit optional `tool:` front-matter key; the rule - with `tool: T`, `verified` is the lowest tag over the rows not led by a different binary, or `unverified` if no row runs T, else today's rule; amends 0004; the recompute shared across validate/check-man/lab via _lib.py); N22-H (H) verdict fixed with 4 defects (a false dilution example, a decision 4/5 overlap needing a stated precedence, a missing `n/a:`-rows statement, an overstated gameability mitigation) plus 1 Consequences reader (tools/lab:5478), independently re-deriving the impact (0 at adoption, 38 can change / 168 cannot, 14 first-listed-tool); N22-FX (H) the 4 fixes and the reader, re-verifying the impact numbers unchanged. 1123 tests OK (flaky noted). The close needed a human-approved `allow-protected` override because dev/adr/ is a protected path in taskcommit (the plan's "no protected path" note was wrong).
+    - Options and status:
+      - (a) ADR 0015 is drafted (dev/adr/0015-verified-per-subject-tool.md, status: proposed, amends 0004) and reviewed;
+      - (b) awaiting the human's adoption (the open item "entry 6 ADR adoption"); after adoption N23 implements (validate.py, card-spec.md, the _lib.py shared recompute, check-man and lab, tests);
+      - (c) open at adoption: optional or required field, the key name, the value for a declared subject with no row (unverified), scalar or list, and who picks the first batch;
+      - (d) 59 commits local after this batch: 54 plus 5; the push stays the human's.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-15; (a) and (d) recorded; (b) awaiting adoption; (c) open.
