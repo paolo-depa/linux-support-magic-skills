@@ -18,6 +18,17 @@ syslog and ISO dates, host prefixes, `kernel:` and long numbers or addresses are
 removed, so a pasted line and the card text meet on words. `--no-normalize`
 turns that off.
 
+`--fixtures` scores the folders under `deck/eval/logs/` too: it ranks a folder's
+`log.txt` with the same normaliser and the same index the questions use, and
+reports recall@3 over the `cards` of its `expect.json`, one line per fixture
+with the ids that were not retrieved. Fixtures whose `expect.json` sets `noise`
+true go in a second sub-block, because their correct answer is "nothing
+actionable". Both sub-blocks are report only: `--fail-under` and `--baseline`
+keep judging the questions alone. `--logs-dir PATH` points that score at another
+folder; a missing folder, a folder with no fixture in it, a fixture without
+`log.txt` or `expect.json`, a fixture whose `expect.json` does not parse, and a
+`cards` value that is not a list of card ids each exit 2.
+
 Usage:
   tools/eval.py                 run the eval set against deck/index.jsonl
   tools/eval.py -k 5            override every question's k
@@ -26,6 +37,8 @@ Usage:
   tools/eval.py --show-misses --only-class log  focus on the pasted-log questions
   tools/eval.py --baseline base.txt  compare the per-topic recall with a saved run
   tools/eval.py --baseline base.txt --tolerance 0.05  allow a small drop per topic
+  tools/eval.py --fixtures      also score every log fixture's log.txt against its cards
+  tools/eval.py --fixtures --logs-dir path  score fixtures from another folder
 
 `--baseline` accepts only the saved standard output of a plain run. `-k`,
 `--only-class` and `--no-normalize` change the figures, and the file does not
@@ -48,6 +61,8 @@ import _lib as lib  # noqa: E402
 
 CHUNKS = lib.ROOT / "deck" / "index.jsonl"
 QUESTIONS = lib.ROOT / "deck" / "eval" / "questions.jsonl"
+LOGS_DIR = lib.ROOT / "deck" / "eval" / "logs"
+FIXTURE_K = 3
 TOKEN_RE = re.compile(r"[a-z0-9]+(?:[._+-][a-z0-9]+)*")
 
 # Log decorations that carry no meaning for retrieval.
@@ -326,6 +341,84 @@ def load_questions(path, known_ids, default_k):
     return questions
 
 
+def load_fixtures(root):
+    """Return (folder name, log text, cards, noise) for every fixture under `root`.
+
+    A fixture folder is one synthetic incident: `log.txt` is the pasted excerpt,
+    `expect.json` holds `cards` (the ids a correct answer must use) and `noise`.
+    Every problem is a one-line message and exit 2, never a traceback.
+    """
+    if not root.is_dir():
+        print(f"eval: --logs-dir {display(root)} does not exist or is not a directory",
+              file=sys.stderr)
+        raise SystemExit(2)
+    folders = sorted(path for path in root.iterdir() if path.is_dir())
+    if not folders:
+        print(f"eval: --logs-dir {display(root)} holds no fixture folder", file=sys.stderr)
+        raise SystemExit(2)
+
+    fixtures = []
+    for folder in folders:
+        where = display(folder)
+        log_path, expect_path = folder / "log.txt", folder / "expect.json"
+        for path in (log_path, expect_path):
+            if not path.is_file():
+                print(f"eval: fixture {where} has no {path.name}", file=sys.stderr)
+                raise SystemExit(2)
+        try:
+            text = log_path.read_text(encoding="utf-8")
+            expect = json.loads(expect_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"eval: fixture {where}: {exc}", file=sys.stderr)
+            raise SystemExit(2)
+        except json.JSONDecodeError as exc:
+            print(f"eval: fixture {where}/expect.json: {exc}", file=sys.stderr)
+            raise SystemExit(2)
+        if not isinstance(expect, dict):
+            print(f"eval: fixture {where}/expect.json: not a JSON object", file=sys.stderr)
+            raise SystemExit(2)
+        cards = expect.get("cards")
+        if (not isinstance(cards, list) or not cards
+                or not all(isinstance(card, str) and card for card in cards)):
+            print(f"eval: fixture {where}/expect.json: `cards` must be a non-empty list "
+                  "of card ids", file=sys.stderr)
+            raise SystemExit(2)
+        fixtures.append((folder.name, text, cards, expect.get("noise") is True))
+    return fixtures
+
+
+def report_fixtures(fixtures, retriever):
+    """Print the fixture block; the ranking is the one that scores the questions."""
+
+    def lines(group):
+        out = []
+        for name, text, cards, _ in group:
+            top = retriever.rank(text)[:FIXTURE_K]
+            miss = [card for card in cards if card not in top]
+            recall = (len(cards) - len(miss)) / len(cards)
+            line = f"{name:<32} recall@{FIXTURE_K}={recall:.2f}"
+            if miss:
+                line += f"  miss={miss}"
+            out.append(line)
+        return out
+
+    def count(number):
+        return f"{number} fixture{'' if number == 1 else 's'}"
+
+    incidents = [fixture for fixture in fixtures if not fixture[3]]
+    noise = [fixture for fixture in fixtures if fixture[3]]
+    print("")
+    print(f"--- log fixtures: recall@{FIXTURE_K} per fixture "
+          f"({count(len(incidents))}) ---")
+    for line in lines(incidents):
+        print(line)
+    print("")
+    print(f"--- log fixtures: noise fixtures ({count(len(noise))}; "
+          "the correct answer is nothing actionable) ---")
+    for line in lines(noise):
+        print(line)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -344,6 +437,11 @@ def main(argv=None):
                         help="saved output of a plain run; gate the per-topic recall")
     parser.add_argument("--tolerance", default="0.00",
                         help="allowed drop per topic with --baseline (default 0.00)")
+    parser.add_argument("--fixtures", action="store_true",
+                        help="also score every log fixture's log.txt against its cards")
+    parser.add_argument("--logs-dir", type=Path, default=LOGS_DIR,
+                        help="fixture folder to score with --fixtures "
+                             "(default deck/eval/logs)")
     args = parser.parse_args(argv)
     if not TOLERANCE_RE.match(args.tolerance):
         print("eval: --tolerance must be a number from 0 to 1 with at most two decimals",
@@ -370,6 +468,7 @@ def main(argv=None):
     if args.only_class:
         questions = [q for q in questions if q["class"] == args.only_class]
     retriever = BM25(docs)
+    fixtures = load_fixtures(args.logs_dir) if args.fixtures else None
 
     by_topic, by_class = {}, {}
     info_by_topic = {}
@@ -431,6 +530,9 @@ def main(argv=None):
     three = info_found[3] / expected_total if expected_total else 0.0
     print(f"{'overall':<18} recall@1={one:.2f}  recall@3={three:.2f}  "
           f"(recall over all expected ids)")
+
+    if fixtures is not None:
+        report_fixtures(fixtures, retriever)
 
     failed = False
     if args.fail_under is not None and overall < args.fail_under:

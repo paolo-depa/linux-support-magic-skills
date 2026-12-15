@@ -275,6 +275,150 @@ class EvalBaselineTest(unittest.TestCase):
                       "(recall over all expected ids)", out)
 
 
+class EvalFixturesTest(unittest.TestCase):
+    """A4: `--fixtures` scores a fixture's log.txt against the cards it expects."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="eval-fixtures-")
+        self.dir = Path(self.tmp.name)
+        self.chunks = self.dir / "chunks.jsonl"
+        self.questions = self.dir / "questions.jsonl"
+        self.write_jsonl(self.chunks, DOCS)
+        self.write_jsonl(self.questions, QUESTIONS)
+        self.logs = self.dir / "logs"
+        self.write_fixture("fx-match", "kernel: packet loss on the sockets\n", ["gamma"])
+        self.write_fixture("fx-miss", "zebra quantum\n", ["epsilon"])
+        self.write_fixture("fx-noise", "memory pages and the oom killer\n", ["beta"],
+                           noise=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_jsonl(self, path, records):
+        path.write_text("\n".join(json.dumps(record) for record in records) + "\n",
+                        encoding="utf-8")
+
+    def write_fixture(self, name, log_text, cards, noise=False):
+        folder = self.logs / name
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "log.txt").write_text(log_text, encoding="utf-8")
+        expect = {"cards": cards, "facts": ["(a)"], "forbidden": [], "noise": noise,
+                  "releases": ["rhel9"]}
+        (folder / "expect.json").write_text(json.dumps(expect) + "\n", encoding="utf-8")
+        return folder
+
+    def run_eval(self, *argv, with_logs_dir=True):
+        """Run main() the way the eval tests do; the logs dir is our synthetic one."""
+        out, err = io.StringIO(), io.StringIO()
+        args = ["--chunks", str(self.chunks), "--questions", str(self.questions)]
+        if with_logs_dir:
+            args += ["--logs-dir", str(self.logs)]
+        args += list(argv)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = eval_tool.main(args)
+            except SystemExit as exc:
+                code = exc.code if isinstance(exc.code, int) else 1
+        return code, out.getvalue(), err.getvalue()
+
+    def fixture_rows(self, text):
+        """The `fx-*` report lines, keyed by fixture id."""
+        rows = {}
+        for line in text.splitlines():
+            parts = line.split()
+            if parts and parts[0].startswith("fx-"):
+                rows[parts[0]] = line
+        return rows
+
+    def test_a_matching_fixture_scores_1_and_a_miss_lists_its_ids(self):
+        code, out, err = self.run_eval("--fixtures")
+        self.assertEqual(code, 0, err)
+        rows = self.fixture_rows(out)
+        self.assertIn("recall@3=1.00", rows["fx-match"])
+        self.assertNotIn("miss=", rows["fx-match"])
+        self.assertIn("recall@3=0.00", rows["fx-miss"])
+        self.assertIn("miss=['epsilon']", rows["fx-miss"])
+        # The block follows the informational section, which still ends a plain run.
+        self.assertGreater(out.index("--- log fixtures: recall@3 per fixture"),
+                           out.index("--- recall@1 / recall@3"))
+
+    def test_noise_fixtures_go_in_their_own_sub_block(self):
+        code, out, err = self.run_eval("--fixtures")
+        self.assertEqual(code, 0, err)
+        self.assertIn("--- log fixtures: recall@3 per fixture (2 fixtures) ---", out)
+        head, _, tail = out.partition("--- log fixtures: noise fixtures")
+        self.assertIn("fx-match", head)
+        self.assertIn("fx-miss", head)
+        self.assertNotIn("fx-noise", head)
+        self.assertIn("(1 fixture; the correct answer is nothing actionable)", tail)
+        self.assertIn("fx-noise", tail)
+        self.assertNotIn("fx-match", tail)
+
+    def test_fixtures_never_move_the_exit_code(self):
+        # A miss and an unheard-of card do not fail the run; only the questions gate.
+        code, out, err = self.run_eval("--fail-under", "0.60", "--fixtures")
+        self.assertEqual(code, 0, err)
+        code, _, _ = self.run_eval("--fail-under", "0.61", "--fixtures")
+        self.assertEqual(code, 1)
+
+    def test_a_fixture_without_log_txt_is_refused(self):
+        folder = self.logs / "fx-broken"
+        folder.mkdir()
+        (folder / "expect.json").write_text('{"cards": ["alpha"]}\n', encoding="utf-8")
+        code, out, err = self.run_eval("--fixtures")
+        self.assertEqual(code, 2)
+        self.assertIn("fx-broken has no log.txt", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out, "", "a refused fixture prints no report")
+
+    def test_bad_fixtures_and_bad_logs_dir_are_refused(self):
+        cases = [
+            ("a fixture without expect.json",
+             lambda folder: None,
+             "has no expect.json"),
+            ("an expect.json that does not parse",
+             lambda folder: (folder / "expect.json").write_text("{nope", encoding="utf-8"),
+             "expect.json"),
+            ("cards that are not a list of strings",
+             lambda folder: (folder / "expect.json").write_text('{"cards": [1]}',
+                                                               encoding="utf-8"),
+             "`cards` must be a non-empty list of card ids"),
+            ("cards that are a bare string",
+             lambda folder: (folder / "expect.json").write_text('{"cards": "alpha"}',
+                                                               encoding="utf-8"),
+             "`cards` must be a non-empty list of card ids"),
+        ]
+        for label, make, expected in cases:
+            folder = self.logs / "fx-broken"
+            folder.mkdir()
+            (folder / "log.txt").write_text("x\n", encoding="utf-8")
+            make(folder)
+            code, _, err = self.run_eval("--fixtures")
+            self.assertEqual(code, 2, label)
+            self.assertIn(expected, err, label)
+            self.assertNotIn("Traceback", err, label)
+            shutil.rmtree(folder)
+
+        for root in (self.dir / "no-such-dir", self.dir / "empty"):
+            if root.name == "empty":
+                root.mkdir()
+            code, _, err = self.run_eval("--fixtures", "--logs-dir", str(root))
+            self.assertEqual(code, 2, root.name)
+            self.assertIn("--logs-dir", err)
+            self.assertNotIn("Traceback", err)
+
+    def test_a_plain_run_is_byte_identical_to_before(self):
+        # The existing tests pin the end of a plain run; --fixtures alone may add to it.
+        code, plain, err = self.run_eval(with_logs_dir=False)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("fixture", plain)
+        self.assertTrue(plain.rstrip().endswith(
+            "overall            recall@1=0.60  recall@3=1.00  "
+            "(recall over all expected ids)"), plain[-120:])
+        # Naming the logs dir without --fixtures changes nothing, byte for byte.
+        self.assertEqual(plain, self.run_eval()[1])
+
+
 class ExportCardsDirTest(unittest.TestCase):
     def setUp(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
