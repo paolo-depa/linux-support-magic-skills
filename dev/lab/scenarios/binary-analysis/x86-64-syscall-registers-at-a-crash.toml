@@ -1,12 +1,13 @@
 # Epic dev/lab-epic-core-fixtures.md, stretch row of S1 (kernel-written core), card
-# x86-64-syscall-registers-at-a-crash: all three card rows. pre writes a one-byte
+# x86-64-syscall-registers-at-a-crash: all five card rows. pre writes a one-byte
 # read specimen, points core_pattern at /var/tmp/lab.core, blocks it on a FIFO
 # and kills it with SIGSEGV, so the guest kernel writes the core (fixture
 # natural); a correct run exits 0. The anchored checks assert the `x/2i $pc-2`
 # disassembly (the `syscall` line and the `=>` line), not the register values,
-# plus the catch gdb sets and the __NR_read line. The header path is not checked
-# per family (the card says so); glibc-devel is absent from the target packages,
-# so a missing header adds that row later.
+# plus the catch gdb sets and the __NR_read line. The header rows are split by
+# family (card rows 3 to 5): rhel and sles use /usr/include/asm/unistd_64.h,
+# proven by N18; debian uses the multiarch path
+# /usr/include/x86_64-linux-gnu/asm/unistd_64.h, unproven until this run.
 
 schema = 1
 card = "x86-64-syscall-registers-at-a-crash"
@@ -96,12 +97,51 @@ equals = 0
 form = "regex"
 pattern = "^Catchpoint 1 \\(syscall 'read' \\[0\\]\\)[ \\t\\r]*$"
 
-# Card row 3. No pre: the row reads the family's own header directly.
+# Card row 3 (rhel). No pre: the row reads the family's own header directly.
 # Expected observation: the header line that defines __NR_read.
 [[row]]
-family = "all"
+family = "rhel"
 command = "grep -w '__NR_<NAME>' /usr/include/asm/unistd_64.h"
-targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+targets = ["alma9"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { NAME = "read" }
+fixture = "natural"
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^#define __NR_read 0[ \\t\\r]*$"
+
+# Card row 4 (sles). No pre: the row reads the family's own header directly.
+# Expected observation: the header line that defines __NR_read.
+[[row]]
+family = "sles"
+command = "grep -w '__NR_<NAME>' /usr/include/asm/unistd_64.h"
+targets = ["sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+placeholders = { NAME = "read" }
+fixture = "natural"
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^#define __NR_read 0[ \\t\\r]*$"
+
+# Card row 5 (debian). No pre: the row reads the family's own header directly.
+# The multiarch path is unproven until the N19-T run.
+# Expected observation: the header line that defines __NR_read.
+[[row]]
+family = "debian"
+command = "grep -w '__NR_<NAME>' /usr/include/x86_64-linux-gnu/asm/unistd_64.h"
+targets = ["deb13"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true
