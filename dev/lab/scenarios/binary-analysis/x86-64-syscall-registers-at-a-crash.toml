@@ -2,10 +2,11 @@
 # x86-64-syscall-registers-at-a-crash: all three card rows. pre writes a one-byte
 # read specimen, points core_pattern at /var/tmp/lab.core, blocks it on a FIFO
 # and kills it with SIGSEGV, so the guest kernel writes the core (fixture
-# natural); a correct run exits 0. The later anchored checks read the registers
-# the card names (rax -512, orig_rax 0), the catch gdb sets and the __NR_read
-# line. The header path is not checked per family (the card says so); glibc-devel
-# is absent from the target packages, so a missing header adds that row later.
+# natural); a correct run exits 0. The anchored checks assert the `x/2i $pc-2`
+# disassembly (the `syscall` line and the `=>` line), not the register values,
+# plus the catch gdb sets and the __NR_read line. The header path is not checked
+# per family (the card says so); glibc-devel is absent from the target packages,
+# so a missing header adds that row later.
 
 schema = 1
 card = "x86-64-syscall-registers-at-a-crash"
@@ -58,11 +59,15 @@ placeholders = { BIN = "/tmp/block", CORE = "/var/tmp/lab.core" }
 fixture = "natural"
 pre = [
 "printf 'long read(int,void*,unsigned long);int main(void){char c;int r=read(0,&c,1);return r;}' > /tmp/block.c",
-"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/block /tmp/block.c 2>/dev/null; mkfifo /tmp/fifo; (sleep 60 > /tmp/fifo &); /tmp/block < /tmp/fifo & B=$!; sleep 3; kill -SEGV $B; wait $B; true'",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -o /tmp/block /tmp/block.c 2>/dev/null; mkfifo /tmp/fifo; (sleep 60 > /tmp/fifo 2>/dev/null </dev/null &); /tmp/block < /tmp/fifo & B=$!; sleep 3; kill -SEGV $B; wait $B; true'",
 ]
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^[ \\t]+0x[0-9a-f]+[^\\n]*:[ \\t]+syscall[ \\t\\r]*\\r?\\n=> 0x[0-9a-f]+"
 
 # Card row 2. Only the build is needed here: the row asks gdb which catch it
 # sets for the call number. The build is the same self-declaring specimen
@@ -87,6 +92,10 @@ pre = [
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "regex"
+pattern = "^Catchpoint 1 \\(syscall 'read' \\[0\\]\\)[ \\t\\r]*$"
+
 # Card row 3. No pre: the row reads the family's own header directly.
 # Expected observation: the header line that defines __NR_read.
 [[row]]
@@ -101,3 +110,7 @@ fixture = "natural"
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^#define __NR_read 0[ \\t\\r]*$"

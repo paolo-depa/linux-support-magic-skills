@@ -1,12 +1,14 @@
 # Epic dev/lab-epic-core-fixtures.md, scenarios S1 (kernel-written core) and S2
-# (PIE specimen). Every row is a VM row: `pre` sets core_pattern to a plain file
-# and core_uses_pid to 0, then crashes an own specimen, so the guest kernel
-# writes the core, the fixture is `natural` and the read-only card keeps
-# changes_state = false. Exploration batch: one exit_code check per row, so a
-# row is reported "no output check" and earns no tag. Expected observations: S1
-# header Type CORE and notes NT_PRSTATUS/NT_SIGINFO/NT_FILE with a Page size
-# field; S2 Type DYN (label recorded, not asserted: binutils) and first LOAD
-# VirtAddr 0.
+# (PIE specimen). Every row is a VM row with fixture `natural`, and the
+# read-only card keeps changes_state = false. In rows 1 to 4 `pre` sets
+# core_pattern to a plain file and core_uses_pid to 0, then crashes an own
+# specimen, so the guest kernel writes the core; row 5 (the non-PIE twin) only
+# builds a plain binary and never runs it. Every row carries the anchored
+# positive check(s) of N18-H (the spec in dev/logs/N18-H.md). Expected
+# observations: S1 header Type CORE and notes NT_PRSTATUS/NT_SIGINFO/NT_FILE
+# with a Page size field; S2 Type DYN (label recorded, not asserted: binutils)
+# and first LOAD VirtAddr 0; the S2 non-PIE twin (a plain binary, built but not
+# run) Type EXEC.
 
 schema = 1
 card = "elf-headers-and-notes-with-readelf"
@@ -61,6 +63,11 @@ fixture = "natural"
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "field"
+pattern = "^[ \\t]*Type:[ \\t]+(?P<v>[A-Z]+)\\b"
+equals = "CORE"
+
 # Card row 4, scenario S1 kernel-written core. Same fixture as the row above;
 # `readelf -n` reads the notes of the kernel-written core. Expected observation
 # of a correct run: the notes list NT_PRSTATUS, NT_SIGINFO and NT_FILE, and the
@@ -83,6 +90,10 @@ fixture = "natural"
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "NT_PRSTATUS[\\s\\S]*NT_SIGINFO[\\s\\S]*NT_FILE"
 
 # Card row 1 again, scenario S2 PIE specimen. This command is deliberately the
 # same card cell as the S1 header row (same family cell, same normalized
@@ -109,6 +120,11 @@ fixture = "natural"
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "field"
+pattern = "^[ \\t]*Type:[ \\t]+(?P<v>[A-Z]+)\\b"
+equals = "DYN"
+
 # Card row 2, scenario S2 PIE specimen. Same fixture as the PIE header row
 # above; `readelf -l -W` prints the program headers of the PIE. Expected
 # observation of a correct run: the first LOAD segment has VirtAddr 0.
@@ -129,3 +145,34 @@ fixture = "natural"
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^[ \\t]*INTERP[ \\t]+0x[0-9a-f]+[^\\n]*\\n[ \\t]*\\[Requesting program interpreter: /[^\\]\\n]+\\]"
+
+# Card row 1 again, scenario S2: the non-PIE twin of the PIE specimen. `readelf
+# -h` on the twin; the pre only builds it, so no core is written and there is no
+# kernel involvement (kernel_dependent false). Expected observation of a correct
+# run: header Type EXEC (the card's EXEC row: no subtraction needed).
+[[row]]
+family = "all"
+command = "readelf -h <FILE>"
+targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+kind = "vm"
+changes_state = false
+kernel_dependent = false
+placeholders = { FILE = "/tmp/nopie.bin" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; true",
+]
+fixture = "natural"
+
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+[[row.check]]
+form = "field"
+pattern = "^[ \\t]*Type:[ \\t]+(?P<v>[A-Z]+)\\b"
+equals = "EXEC"

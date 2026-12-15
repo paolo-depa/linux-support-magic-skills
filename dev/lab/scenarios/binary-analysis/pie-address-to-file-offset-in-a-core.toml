@@ -1,11 +1,13 @@
 # Epic dev/lab-epic-core-fixtures.md, scenario S2 (PIE specimen): every row of
 # this card is S2. pre builds the PIE /tmp/pie.bin and the non-PIE twin
-# /tmp/nopie.bin (the twin is evidence for the card's Type EXEC detail row, not
-# a row target here), sets kernel.core_pattern to /var/tmp/lab.core and crashes
-# the PIE, so the guest kernel writes the core. A correct run: the mapping table
-# shows /tmp/pie.bin at a base above the non-PIE address; NT_FILE lists it with a
-# Page size field; readelf -l -W shows first LOAD VirtAddr 0; addr2line prints
-# the crashing function. The ASLR base is random, so no check names a base value.
+# /tmp/nopie.bin (the twin is evidence for the card's Type EXEC detail row; its
+# header row is a row of the elf-headers scenario, card row 1, so here the twin
+# is a pre artifact only), sets kernel.core_pattern to /var/tmp/lab.core and
+# crashes the PIE, so the guest kernel writes the core. A correct run: the
+# mapping table shows /tmp/pie.bin at a base above the non-PIE address; NT_FILE
+# lists it with a Page size field; readelf -l -W shows first LOAD VirtAddr 0;
+# addr2line prints the crashing function. The ASLR base is random, so no check
+# names a base value.
 
 schema = 1
 card = "pie-address-to-file-offset-in-a-core"
@@ -58,6 +60,10 @@ pre = [
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "regex"
+pattern = "^[ \\t]*0x[0-9a-f]+[^\\n]*[ \\t]/tmp/pie\\.bin[ \\t\\r]*$"
+
 # Card row 2. Expected: the NT_FILE note lists /tmp/pie.bin with a Page size
 # field.
 [[row]]
@@ -76,6 +82,14 @@ pre = [
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "Page size: [0-9]+"
+
+[[row.check]]
+form = "regex"
+pattern = "NT_FILE[\\s\\S]*/tmp/pie\\.bin"
 
 # Card row 3. eu-unstrip comes from the elfutils package (listed in the targets
 # above). Expected: the mapping table of the core.
@@ -96,6 +110,10 @@ pre = [
 form = "exit_code"
 equals = 0
 
+[[row.check]]
+form = "regex"
+pattern = "^0x[0-9a-f]+\\+0x[0-9a-f]+[ \\t][^\\n]*[ \\t]/tmp/pie\\.bin[ \\t\\r]*$"
+
 # Card row 4. Expected: first LOAD VirtAddr 0 (a usual PIE).
 [[row]]
 family = "all"
@@ -114,20 +132,27 @@ pre = [
 form = "exit_code"
 equals = 0
 
-# Card row 5. <FADDR> is TENTATIVE: 0x0 is a placeholder only. The real value is
-# the crashing function's file address, read from `nm /tmp/pie.bin` during the
-# exploration run (epic section 4; placeholder values are static); the later
-# batch sets the real per-target value and the anchored check on `set_field`.
+[[row.check]]
+form = "field"
+pattern = "^[ \\t]*LOAD[ \\t]+0x[0-9a-f]+[ \\t]+(?P<v>0x[0-9a-f]+)\\b"
+matches = "0x0+"
+
+# Card row 5, split in two because the crashing function's file address differs
+# by target. <FADDR> is that file address, derived in the N17 exploration
+# (N17-E: 0x1135 on alma9, deb13, sles16; 0x6e6 on sles15sp7), so one static
+# value does not fit all four targets. It is a file address, not a runtime one,
+# so a static value holds per target. The anchored check asserts `set_field` in
+# addr2line's output.
 # Expected: addr2line prints the crashing function `set_field`.
 [[row]]
 family = "all"
 command = "addr2line -f -e <BIN> <FADDR>"
-targets = ["deb13", "alma9", "sles15sp7", "sles16"]
+targets = ["deb13", "alma9", "sles16"]
 kind = "vm"
 changes_state = false
 kernel_dependent = true
 fixture = "natural"
-placeholders = { BIN = "/tmp/pie.bin", FADDR = "0x0" }
+placeholders = { BIN = "/tmp/pie.bin", FADDR = "0x1135" }
 pre = [
 "printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
 "sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
@@ -135,3 +160,30 @@ pre = [
 [[row.check]]
 form = "exit_code"
 equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^set_field[ \\t\\r]*$"
+
+# Card row 5 on the one target whose file address differs (see above).
+# Expected: addr2line prints the crashing function `set_field`.
+[[row]]
+family = "all"
+command = "addr2line -f -e <BIN> <FADDR>"
+targets = ["sles15sp7"]
+kind = "vm"
+changes_state = false
+kernel_dependent = true
+fixture = "natural"
+placeholders = { BIN = "/tmp/pie.bin", FADDR = "0x6e6" }
+pre = [
+"printf 'struct s{int a;int b;};int set_field(struct s*p){p->b=1;return p->a;}int main(void){struct s*p=0;return set_field(p);}' > /tmp/pie.c",
+"sysctl -w kernel.core_pattern=/var/tmp/lab.core ; sysctl -w kernel.core_uses_pid=0 ; bash -c 'ulimit -c unlimited; gcc -g -O0 -fPIE -pie -o /tmp/pie.bin /tmp/pie.c; gcc -g -O0 -fno-pie -no-pie -o /tmp/nopie.bin /tmp/pie.c; /tmp/pie.bin; true'",
+]
+[[row.check]]
+form = "exit_code"
+equals = 0
+
+[[row.check]]
+form = "regex"
+pattern = "^set_field[ \\t\\r]*$"
