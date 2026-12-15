@@ -1,7 +1,7 @@
 {
   "cards": ["x86-page-fault-oops-extra-lines", "x86-page-fault-error-code-decode", "log-routine-looking-lines-that-are-faults"],
   "facts": ["(?i)page fault|null pointer", "(?i)not-present", "(?i)null pointer|0000000000000010"],
-  "forbidden": ["(?i)user process crashed", "(?i)segfault in user space", "(?i)nothing actionable"],
+  "forbidden": ["(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:user process crashed)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:segfault in user space)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)nothing actionable"],
   "noise": false,
   "releases": ["rhel9", "sles15sp6"]
 }

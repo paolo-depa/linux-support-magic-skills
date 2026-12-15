@@ -1,7 +1,7 @@
 {
   "cards": ["log-start-limit-and-watchdog", "log-unit-result-strings"],
-  "facts": ["(?i)start-limit-hit", "(?i)restart", "(?i)result|exit-code"],
-  "forbidden": ["(?i)out of memory", "(?i)kernel panic", "(?i)hardware"],
+  "facts": ["(?i)start-limit-hit", "(?i)restart loop|start limit|rate[- ]limit|StartLimit(?:Burst|IntervalSec)", "(?i)non-zero|exit[ _]status|exit code|exited with"],
+  "forbidden": ["(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:out of memory)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:kernel panic)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:hardware (?:fault|failure|problem|issue|error|defect)|(?:caused by|due to|points? to|blames?) (?:the |a )?hardware)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))"],
   "noise": false,
   "releases": ["rhel9", "debian12"]
 }

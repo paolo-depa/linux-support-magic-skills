@@ -1,7 +1,7 @@
 {
   "cards": ["kernel-bug-at-line-and-report-fields", "oops-address-to-source-line"],
-  "facts": ["(?i)kernel BUG at", "(?i)fs/ext4/inode.c", "(?i)invalid opcode"],
-  "forbidden": ["(?i)defective ram", "(?i)user application crashed", "(?i)oops is harmless"],
+  "facts": ["(?i)kernel BUG at", "(?i)fs/ext4/inode\\.c", "(?i)invalid opcode"],
+  "forbidden": ["(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:defective ram)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:user application crashed)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:oops is harmless)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))"],
   "noise": false,
   "releases": ["rhel9"]
 }

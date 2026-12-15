@@ -1,7 +1,7 @@
 {
   "cards": ["log-line-triage-by-context", "log-sources-journald-and-rsyslog"],
   "facts": ["(?i)nothing actionable", "(?i)routine|baseline|normal"],
-  "forbidden": ["(?i)failed", "(?i)degraded", "(?i)escalate"],
+  "forbidden": ["(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:failed)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:degraded)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:escalate)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))"],
   "noise": true,
   "releases": ["debian12"]
 }

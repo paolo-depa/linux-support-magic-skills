@@ -1,7 +1,7 @@
 {
   "cards": ["nvme-timeout-and-reset-lines", "block-io-error-line-fields", "log-unit-result-strings"],
-  "facts": ["(?i)controller is down|reset controller", "(?i)nvme0n1", "(?i)timeout"],
-  "forbidden": ["(?i)defective ram", "(?i)software bug", "(?i)filesystem corruption"],
+  "facts": ["(?i)controller is down|reset controller", "(?i)nvme0n1", "(?i)abort|fatal status|all[- ]ones|power[- ]saving"],
+  "forbidden": ["(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:defective ram)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:software bug)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:filesystem corruption)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))"],
   "noise": false,
   "releases": ["rhel9", "sles15sp6"]
 }

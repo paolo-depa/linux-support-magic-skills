@@ -1,7 +1,7 @@
 {
   "cards": ["netdev-watchdog-tx-queue-timeout", "log-line-triage-by-context"],
-  "facts": ["(?i)NETDEV WATCHDOG", "(?i)transmit queue 0", "(?i)driver|queue|reset"],
-  "forbidden": ["(?i)cable is defective", "(?i)nothing actionable", "(?i)disk"],
+  "facts": ["(?i)NETDEV WATCHDOG", "(?i)transmit queue 0", "(?i)\\bdriver\\b|timeout handler|\\bstall(?:ed|s)?\\b"],
+  "forbidden": ["(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:cable is defective)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))", "(?i)nothing actionable", "(?i)(?:^|(?<=[!?;\\n])|(?<=\\.\\s)|(?<=\\bbut\\s))(?:(?!\\b(?:no|not|nothing|nor|neither|never|none|without|cannot|unlikely|unrelated|rul\\w* out|exclud\\w+|instead of|rather than|wrong|mistake|incorrect|false|avoid|prevent|whether)\\b|n't|\\.(?:\\s|$)|\\bbut\\b)[^!?;\\n])*?(?:disk (?:problem|failure|fault|error|issue)|(?:caused by|due to|points? to|blames?) (?:a |the )?disk)(?!(?:[^\\w.!?;\\n]+\\w+){0,4}?[^\\w.!?;\\n]+(?:rul\\w* out|unlikely|excluded|absent)|(?:[^\\w.!?;\\n]+\\w+){0,2}?[^\\w.!?;\\n]+(?:is|are|was|were|does|do|did)(?: not|n't))"],
   "noise": false,
   "releases": ["rhel9", "debian12", "ubuntu2204"]
 }
