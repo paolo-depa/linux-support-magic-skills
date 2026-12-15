@@ -497,6 +497,47 @@ class KmsgTest(unittest.TestCase):
             result, detail = kmsg.check_message(message, None, "v6.1", offline=True)
             self.assertEqual(result, "not-checkable", detail)
 
+    # -- N15: the martian and TCP memory rows point at the formatting file -----
+
+    N15_ROWS = [
+        ("martian source", "net/ipv4/route.c"),
+        ("consider tuning tcp_mem", "net/ipv4/tcp.c"),
+        ("too many orphaned sockets", "net/ipv4/tcp.c"),
+    ]
+
+    def test_n15_rows_parse_with_a_cache_note_and_are_found(self):
+        by_match = {row["match"]: row for row in self.sources}
+        for match, path in self.N15_ROWS:
+            self.assertIn(match, by_match, match)
+            self.assertEqual(by_match[match]["path"], path, match)
+            self.assertIn("confirmed in cache at", by_match[match]["note"], match)
+            message = match + " extra words here"
+            self.write("v6.1", path, f'pr_info("{message}\\n");\n')
+            source = kmsg.pick_source(message, self.sources)
+            self.assertIsNotNone(source, match)
+            result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+            self.assertEqual(result, "found", f"{match}: {detail}")
+
+    def test_n15_rows_do_not_shadow_existing_records(self):
+        # The re-pointed rows help the three messages and leave every other
+        # mapped family on the row it resolved to before.
+        cases = {
+            "TCP: out of memory -- consider tuning tcp_mem": "net/ipv4/tcp.c",
+            "TCP: too many orphaned sockets": "net/ipv4/tcp.c",
+            "martian source 10.0.0.1 from 10.0.0.2, on dev eth0": "net/ipv4/route.c",
+            "Out of memory: Killed process 4242 (java) total-vm:1000kB":
+                "mm/oom_kill.c",
+            "Memory cgroup out of memory: Killed process 1 (x)":
+                "mm/oom_kill.c",
+            "TCP: request_sock_TCP: Possible SYN flooding on port 80":
+                "net/ipv4/tcp_minisocks.c",
+            "time wait bucket table overflow": "net/ipv4/tcp_minisocks.c",
+        }
+        for message, path in cases.items():
+            source = kmsg.pick_source(message, self.sources)
+            self.assertIsNotNone(source, message)
+            self.assertEqual(source["path"], path, message)
+
 
     # -- N14: user-space tool messages and command starts ---------------------
 
@@ -629,6 +670,21 @@ class RealCacheTest(unittest.TestCase):
             "Corruption of in-memory data",
             "PCI_STATUS read failed",
         ):
+            for tag, (result, detail) in self.results(message).items():
+                self.assertIn(result, ("found", "found-words"),
+                              f"{message} at {tag}: {detail}")
+
+    def test_n15_real_lines_are_found_at_every_tag(self):
+        # The source literal, without the TCP: pr_fmt prefix the tool cannot know.
+        cases = {
+            "martian source %pI4 from %pI4, on dev %s": "net/ipv4/route.c",
+            "out of memory -- consider tuning tcp_mem": "net/ipv4/tcp.c",
+            "too many orphaned sockets": "net/ipv4/tcp.c",
+        }
+        for message, path in cases.items():
+            source = kmsg.pick_source(kmsg.strip_prefix(message), self.sources)
+            self.assertIsNotNone(source, message)
+            self.assertEqual(source["path"], path, message)
             for tag, (result, detail) in self.results(message).items():
                 self.assertIn(result, ("found", "found-words"),
                               f"{message} at {tag}: {detail}")
