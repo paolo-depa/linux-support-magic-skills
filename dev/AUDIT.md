@@ -2180,3 +2180,11 @@ The `forbidden` regexes of the level C fixtures in `deck/eval/logs/` also matche
 | fx-multi-conntrack-auth fact `(?i)198.51.100.23`: unescaped dots match any character | new `(?i)198\.51\.100\.23`: matches the log | same-class scan (dots); deck/eval/logs/fx-multi-conntrack-auth/log.txt |
 | fx-sshd-auth-failures fact `(?i)198.51.100.23`: unescaped dots match any character | new `(?i)198\.51\.100\.23`: matches the log | same-class scan (dots); deck/eval/logs/fx-sshd-auth-failures/log.txt |
 | fx-kernel-bug-invalid-opcode fact `(?i)fs/ext4/inode.c`: unescaped dots match any character | new `(?i)fs/ext4/inode\.c`: matches the log | same-class scan (dots); deck/eval/logs/fx-kernel-bug-invalid-opcode/log.txt |
+
+## N24 first tool: batch (down-moves) (2026-12-16)
+
+A card that declares `tool: T` shows `verified` per ADR 0015: the lowest tag over the subject rows, and `unverified` when no row is led by `T`. A fall corrects an over-claim.
+
+| Old claim | Finding | Source |
+| - | - | - |
+| strace-output-line-formats had `verified: man`, although the card teaches strace output and its three Commands rows are `grep` over a saved trace file; no row runs strace and no strace text was checked for any family | `verified: unverified` with `tool: strace`: no command row is led by `strace`, so ADR 0015 decision 5 sets `unverified`. The row tags stay `man` (each `grep` flag was checked against grep's man page); only the card-level value changes | dev/adr/0015-verified-per-subject-tool.md decisions 5 and 9 and the Context (the T061 case of dev/decisions.md entry 6); the card's Commands rows: grep -n "^--- ", grep -n "^+++ ", grep -n "= -1 " (all led by grep, all `man`) |
