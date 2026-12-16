@@ -7,9 +7,10 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [strace, grep]
+tool: strace
 artifacts: [log]
 symptoms: [-1 ENOENT in strace output, killed by SIGSEGV core dumped, unfinished and resumed lines, what does this strace line mean]
-verified: man
+verified: unverified
 risk: read-only
 updated: 2026-12-01
 ---

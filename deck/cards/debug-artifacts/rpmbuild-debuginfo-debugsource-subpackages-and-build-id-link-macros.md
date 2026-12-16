@@ -7,9 +7,10 @@ families: [rhel, sles]
 releases: [all]
 arch: [x86_64]
 tools: [rpmbuild, rpm, find-debuginfo, debugedit]
+tool: rpmbuild
 artifacts: [debuginfo, build]
 symptoms: [no debuginfo package, empty debugsource, _build_id_links]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-04
 ---
@@ -50,4 +51,4 @@ CONFIRM WITH HUMAN: rpmbuild writes under `<TOPDIR>` and may run package scripts
 - dwarf-sections-and-split-debug-files: split
 - debuild-dh-strip-dbgsym-packages-and-deb-build-options: the Debian builder
 - userland-compiler-flags-for-debug-info-optimization-and-frame-pointers: optflags
-- kernel-debuginfo-package-contents-vmlinux-and-module-files: what the package installs
+- kernel-debuginfo-package-contents-vmlinux-and-module-files: package contents

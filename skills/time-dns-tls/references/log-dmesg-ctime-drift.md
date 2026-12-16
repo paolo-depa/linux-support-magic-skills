@@ -7,9 +7,10 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [dmesg, journalctl]
+tool: dmesg
 artifacts: [kernel-log]
 symptoms: [dmesg -T timestamps wrong, kernel log time off after suspend, dmesg time does not match journal, dmesg -e inaccurate]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-01
 ---
