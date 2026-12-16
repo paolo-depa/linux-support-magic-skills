@@ -2,7 +2,7 @@
 status: accepted
 supersedes: 0002
 amends: 0001, 0003
-amended_by: 0005
+amended_by: 0005, 0015
 ---
 
 # RAG corpus of self-contained cards, with agent skills on top

@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: accepted
+approved: 2026-12-16 (human adoption; dev/decisions.md entry 6)
 amends: 0004
 ---
 # The `verified` field read per subject tool
@@ -9,7 +10,7 @@ ADR 0004 item 3 says "the card-level value is the lowest tag used", and `tools/v
 - Inflation. `strace-output-line-formats` is about strace output; its three rows are `grep` over a trace file, all `man`, so the card shows `verified: man` although no strace text was checked for any family (the case that raised `dev/decisions.md` entry 6, from the T061 log).
 - Dilution. `segfault-ip-to-library-offset` maps an address with `readelf` and `addr2line`; its `readelf` and `addr2line` rows are `man`, but a helper row `cat /proc/<PID>/maps` and a `gdb` row are `unverified`, so the card shows `unverified`. With `tool: readelf` the only subject row is the `readelf` row (the `cat`, `addr2line` and `gdb` rows are helper rows), so the card would read `man`; with `tool: gdb` it would stay `unverified`. The helper rows hold the card down whatever the rows of the tool it teaches say.
 
-The human approved the direction on 2026-12-15 (`dev/decisions.md` entry 50 (e): "entry 6: per-tool reading approved, ADR draft first"). This record is the draft. It is a **proposal**: nothing in it is in force until the human adopts it and sets `status: accepted` and `approved`. It changes how one front matter field is read and adds one optional front matter key. It does not change the tag set (`man`, `unverified`, `lab`), the meaning of a tag, who may write a tag, or the tag of any row.
+The human approved the direction on 2026-12-15 (`dev/decisions.md` entry 50 (e): "entry 6: per-tool reading approved, ADR draft first"). This record was drafted as a proposal; the human adopted it on 2026-12-16 (front matter `status: accepted`), so it is in force. It changes how one front matter field is read and adds one optional front matter key. It does not change the tag set (`man`, `unverified`, `lab`), the meaning of a tag, who may write a tag, or the tag of any row.
 
 ## Decisions
 
