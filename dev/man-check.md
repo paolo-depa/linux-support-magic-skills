@@ -48,7 +48,7 @@ Kernel facts (`/proc`, `/sys`, `sysctl` keys, kernel messages) are not in man pa
 ## Output and use
 
 - `dev/logs/man-check-<date>.json`, one record per row with image, result and missing tokens, plus a short Markdown summary.
-- Dry run by default. `--apply` rewrites Verified cells and the card-level `verified` field deterministically; git is the backup.
+- Dry run by default. `--apply` rewrites Verified cells and the card-level `verified` field deterministically (by the rule of ADR 0015); git is the backup.
 - Container images and fetched man texts are cached in `dev/cache/man-check/` (git-ignored), so reruns work offline.
 - Review tasks (T060 to T063) read this report and examine only rows that are not `confirmed`.
 

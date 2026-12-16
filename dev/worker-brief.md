@@ -28,7 +28,7 @@ A gap is filled by the word `unverified` or `not checked`, never by recall.
 ## 4. Tags
 - `man`: only a plain tool-and-flags row, confirmed in local help for every family the row names.
 - `unverified`: every path row, subcommand row, `-ex` or `-iex` text, and `crash> ` or `gdb> ` session row.
-- Card-level `verified` equals the lowest row tag.
+- Card-level `verified` equals the lowest tag over the subject rows (all rows when no `tool` is declared).
 - Never edit a `lab` cell, a `lab_record` or a file under `dev/lab/results/` by hand; only `tools/lab` writes them.
 - The validator warns on these; fix them before review: a `<PLACEHOLDER>` used before it is defined, a `man` tag on a row that names a path or a session, a state-changing command with no `CONFIRM WITH HUMAN` line before it.
 

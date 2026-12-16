@@ -36,9 +36,10 @@ Restricted YAML: `key: value`, inline lists `[a, b]`, no nesting, no commas insi
 | `releases` | subset of `rhel8 rhel9 rhel10 sles15sp6 sles15sp7 sles16 debian12 debian13 ubuntu2204 ubuntu2404`, or `[all]` |
 | `arch` | `[x86_64]` for now |
 | `tools` | lowercase tool names used or explained, for filtering |
+| `tool` | optional; one lowercase tool name that must be one of the card's `tools`; declares the subject tool the card teaches |
 | `artifacts` | what the card works on: `vmcore`, `core`, `vmlinux`, `debuginfo`, `kernel-log` (kernel ring buffer text such as dmesg), `log` (journals, rsyslog output and other plain-text log files), `live` (output of commands run on a live host), `binary`, `sosreport`, `supportconfig`, `source`, `build` |
 | `symptoms` | 2 to 6 short phrases: the words a user would type or paste (error strings, log lines, a question in shorthand) |
-| `verified` | lowest command tag in the card (`man`, `unverified`, `lab`), or `none` when it has no commands |
+| `verified` | lowest command tag over the card's subject rows (the rows not led by a different tool), or all rows when no `tool` is declared; `none` when no command rows |
 | `risk` | highest risk of any command: `read-only`, `intrusive`, `disruptive` |
 | `updated` | `YYYY-MM-DD` |
 | `sources` | optional list of URLs |
@@ -79,12 +80,12 @@ Log excerpts are normalised before scoring: timestamps, monotonic stamps, syslog
 
 ## Validator rules (T011)
 
-Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `verified` not equal to the lowest tag used (or not `none` when there are no commands); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; a `lab` row whose run id has no result file, or whose command fingerprint no longer matches (added by ADR 0014, implemented in task LB2-1); Related id that does not exist; duplicate ids.
+Errors: missing or unknown front matter keys; `id` not equal to file name or not a slug; `topic` not equal to folder; bad enum values; tokens outside 120 to 700; missing `Summary` or `Details`; sections out of order; Commands table malformed, a pipe inside a cell, unknown family, missing or unknown tag; `tool` not in `tools` or present with no command rows; `verified` not equal to the lowest tag over the subject rows (all rows when no `tool` is declared; `unverified` when `tool: T` and no row is led by `T`; `none` when no command rows); `risk` lower than the commands imply (a `CONFIRM WITH HUMAN:` line means not `read-only`); `lab` tag without `lab_record`; a `lab` row whose run id has no result file, or whose command fingerprint no longer matches (added by ADR 0014, implemented in task LB2-1); Related id that does not exist; duplicate ids.
 Warnings: no `symptoms`; a family row repeats the command of an `all` row; a placeholder used in `Commands` before it is defined; a row tagged `man` that names a path or a session; a state-changing command with no `CONFIRM WITH HUMAN:` line above it.
 
 ## Seeded defects for the T011 test (each must fail)
 
-Token count over 700; pipe in a table cell; `verified: man` while a row is `unverified`; Related link to a missing card; `topic` not matching the folder.
+Token count over 700; pipe in a table cell; `verified: man` while a row is `unverified`; `tool` not in `tools`; Related link to a missing card; `topic` not matching the folder.
 
 ## Worked cards
 

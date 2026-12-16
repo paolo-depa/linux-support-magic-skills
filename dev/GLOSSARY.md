@@ -65,8 +65,12 @@ A specific enterprise release the deck commits to covering: RHEL 8/9/10, SLES 15
 _Avoid_: Version, target
 
 **Command tag**:
-A per-command label stating how far the command was checked: `man` (tool and flags checked against that family's man page or `--help`), `unverified` (not checked), or `lab` (a lab run: written by the lab tool from its own run, recorded as a run id in `lab_record`). The card-level `verified` value is the lowest tag used.
+A per-command label stating how far the command was checked: `man` (tool and flags checked against that family's man page or `--help`), `unverified` (not checked), or `lab` (a lab run: written by the lab tool from its own run, recorded as a run id in `lab_record`). The card-level `verified` value is the lowest tag over the card's subject rows (all rows when no `tool` is declared).
 _Avoid_: Confidence, status
+
+**Subject tool**:
+The one tool a card teaches, named by the optional `tool:` key in front matter. The card's subject rows are its command rows not led by a different tool.
+_Avoid_: Main tool, primary tool
 
 **Man-check**:
 The scripted check (`tools/check-man`) that runs in per-family container images and proposes `man` or `unverified` for each command. It shows that syntax is documented, not that the command behaves as the card says. Design: `man-check.md`.
