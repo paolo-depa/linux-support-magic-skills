@@ -49,7 +49,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: a card about one tool can show `verified: man` because unrelated grep rows pass, while no text for the subject tool was checked.
    - Options: per-tool reading, or lowest tag overall (today).
    - Recommendation: none in the inputs.
-   - Status: open.
+   - Status: answered 2026-12-16 by ADR 0015 (dev/adr/0015-verified-per-subject-tool.md, adopted): the per-tool reading via an optional `tool:` key; 0 cards change at adoption.
 
 7. Lab runs on the three families for kernel-written cores, PIE specimens and SI_KERNEL.
    - Context: a `lab` tag proves a person ran it on that family; only the human sets `lab` and `lab_record`.
@@ -499,3 +499,13 @@ This list is a pointer; the Status line of each entry is the record.
       - (d) 59 commits local after this batch: 54 plus 5; the push stays the human's.
     - Recommendation: none in the inputs.
     - Status: recorded 2026-12-15; (a) and (d) recorded; (b) awaiting adoption; (c) open.
+
+58. Run N23 completion (entry 6: implement ADR 0015, the per-subject-tool verified) and open items.
+    - Context: item 5 of the five-item sequence, the implementation of adopted ADR 0015 (the human adopted it 2026-12-16 as recommended: optional `tool:`, key `tool`, no-row -> unverified, scalar). Lanes: N23-0 preflight (59 local, clean, 0/2, 1123 OK, 399 questions, verify 579/6, eval 0.95, the 24 Consequences anchors, the digest at its 3000 cap); N23-ADPT the adoption record (ADR 0015 status accepted + approved 2026-12-16, ADR 0004 amended_by 0015, decisions entry 6 answered); N23-M (M) the tooling (the shared `leading_binary()` and `subject_verified()` in _lib.py, the check_commands refactor, the 5 validator checks with the ADR's exact messages, the recompute sites in check-man and lab, the lab:5478 reader verified, 20 new tests, 1143 OK, build/export no-op); N23-D (L) the spec/doc wording (card-spec, GLOSSARY + Subject tool, worker-brief, digest 3000 to 2998, man-check, lab.md); N23-H (H) verdict fixed with 2 test-gap defects (the lab:5478 reader test, the 5 missing code keywords), the implementation confirmed correct; N23-FX (M) the 2 test fixes (1145 OK).
+    - Options and status:
+      - (a) ADR 0015 is implemented: the per-subject-tool verified reading via the optional `tool:` key, one shared function in _lib.py used by validate/check-man/lab, the 5 validator checks, the spec/doc wording; 0 cards changed (the field is optional, none declares `tool` yet);
+      - (b) 66 commits local after this batch: 59 plus 7; the push stays the human's;
+      - (c) the first batch of `tool:` additions to actual cards is a separate gated task (ADR open detail 6: who picks, and whether a down-move is done before any up-move);
+      - (d) a known minor edge case (recorded, not fixed): a card with `tool` and no command rows gets two errors (check 2 and check 5), a literal reading of the adopted ADR.
+    - Recommendation: none in the inputs.
+    - Status: recorded 2026-12-16; (a) to (d) recorded; entry 6 is answered; the five-item sequence is complete.
