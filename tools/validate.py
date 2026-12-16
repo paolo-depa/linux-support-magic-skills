@@ -288,7 +288,7 @@ def check_lab(rep, where, fm, lab_rows):
             rep.warn(where, f"`lab_record` run `{run_id}` is used by no `lab` row")
 
 
-def check_commands(rep, where, section, fm, tags_used, lab_rows=None):
+def check_commands(rep, where, section, fm, tags_used, lab_rows=None, command_rows=None):
     rows = table_rows(section)
     if not rows:
         rep.error(where, f"`## Commands` needs a `| Family | Command | Verified |` table")
@@ -322,6 +322,8 @@ def check_commands(rep, where, section, fm, tags_used, lab_rows=None):
             continue
         tags_used.add(tag)
         families.add(family)
+        if command_rows is not None:
+            command_rows.append((command, tag))
         if tag == "lab" and lab_rows is not None:
             lab_rows.append((family, command))
         command_key = command.strip(" `")
@@ -431,15 +433,36 @@ def check_card(rep, card, card_ids):
         elif not sections[name].strip():
             rep.error(where, f"`## {name}` is empty")
 
-    tags_used, lab_rows = set(), []
+    tags_used, lab_rows, command_rows = set(), [], []
     if "Commands" in sections:
-        check_commands(rep, where, sections["Commands"], fm, tags_used, lab_rows)
+        check_commands(rep, where, sections["Commands"], fm, tags_used, lab_rows,
+                       command_rows)
         check_confirms(rep, where, sections["Commands"])
     check_placeholders(rep, where, body)
-    if tags_used:
-        lowest = min(tags_used, key=lib.TAGS.index)
-        if fm["verified"] != lowest:
-            rep.error(where, f"`verified: {fm['verified']}` must equal the lowest tag used (`{lowest}`)")
+    tool = fm.get("tool")
+    if tool is not None:
+        known_tools = fm["tools"] if isinstance(fm["tools"], list) else []
+        if tool not in known_tools:
+            rep.error(where, f"`tool: {tool}` must be one of the card's `tools`")
+        if not command_rows:
+            rep.error(where, "`tool` must be absent when the card has no command rows")
+        led_by_tool = [tag for command, tag in command_rows
+                       if lib.leading_binary(command) == tool]
+        expected = lib.subject_verified(command_rows, tool)
+        if led_by_tool:
+            if fm["verified"] != expected:
+                rep.error(where, f"`verified: {fm['verified']}` must equal the lowest "
+                                 f"tag of the rows of `tool: {tool}` (`{expected}`)")
+        elif fm["verified"] != "unverified":
+            rep.error(where, f"`verified: {fm['verified']}` must be `unverified`: "
+                             f"no command row runs `tool: {tool}`")
+        if "lab" in tags_used and "lab_record" not in fm:
+            rep.error(where, "`lab` tags require `lab_record` in front matter; "
+                             "run `tools/lab apply --refresh`")
+    elif command_rows:
+        expected = lib.subject_verified(command_rows, None)
+        if fm["verified"] != expected:
+            rep.error(where, f"`verified: {fm['verified']}` must equal the lowest tag used (`{expected}`)")
         if "lab" in tags_used and "lab_record" not in fm:
             rep.error(where, "`lab` tags require `lab_record` in front matter; "
                              "run `tools/lab apply --refresh`")

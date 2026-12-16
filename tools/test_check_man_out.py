@@ -151,6 +151,30 @@ class CheckManOutTest(unittest.TestCase):
         after = [digest(path) for path in TRACKED]
         self.assertEqual(before, after)
 
+    # -- ADR 0015: `--apply` recomputes `verified` per subject tool ------
+
+    def test_apply_recomputes_verified_per_subject_tool(self):
+        card = self.cards / "synthetic" / "synthetic-check-man.md"
+        card.write_text(
+            "---\n"
+            "id: synthetic-check-man\n"
+            "topic: synthetic\n"
+            "tools: [rpm]\n"
+            "tool: rpm\n"
+            "verified: unverified\n"
+            "---\n"
+            "# Synthetic\n\n"
+            "## Commands\n"
+            "| Family | Command | Tag |\n"
+            "| - | - | - |\n"
+            "| all | `rpm -qa` | man |\n"
+            "| all | `cat /etc/os-release` | unverified |\n",
+            encoding="utf-8")
+        cards = man.lib.load_cards(self.cards)
+        changed = man.write_cards(cards, {"records": []})
+        self.assertEqual(changed, [])
+        self.assertEqual(man.lib.load_card(card).fm["verified"], "man")
+
 
 class TopicFilterTest(unittest.TestCase):
     """`--topic` scopes a whole run (report and --apply) to one topic."""

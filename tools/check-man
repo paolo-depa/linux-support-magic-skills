@@ -822,7 +822,7 @@ def write_cards(cards, report):
         lines = card.text.split("\n")
         in_commands = False
         row_number = 0
-        final_tags = []
+        rows = []
         for index, line in enumerate(lines):
             if line.startswith("## "):
                 in_commands = line.strip() == "## Commands"
@@ -838,7 +838,6 @@ def write_cards(cards, report):
             if cells[0].lower() == "family" or all(SEP_RE.match(cell) for cell in cells):
                 continue
             if cells[1].startswith("n/a"):
-                final_tags.append("none")
                 continue
             row_number += 1
             old = cells[2]
@@ -849,9 +848,8 @@ def write_cards(cards, report):
                 cells[2] = new
                 lines[index] = "| " + " | ".join(cells) + " |"
                 changed.append(f"{card.rel}: row {row_number}: {old} -> {new}")
-            final_tags.append(new)
-        used = [tag for tag in final_tags if tag in lib.TAGS]
-        verified = min(used, key=lib.TAGS.index) if used else "none"
+            rows.append((cells[1], new))
+        verified = lib.subject_verified(rows, card.fm.get("tool"))
         text = "\n".join(lines)
         text = re.sub(r"(?m)^verified:\s*\S+\s*$", f"verified: {verified}", text, count=1)
         if text != card.text:

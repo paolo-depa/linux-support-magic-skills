@@ -7451,6 +7451,48 @@ image = "{image}"
 SESSION = "20261206-5e55a0aa"
 CORE_CHECK = '[[{table}.check]]\nform = "regex"\npattern = "^\\\\|"\n'
 
+# A card declaring `tool: readelf`: one readelf row (`man`) and one helper row
+# (`unverified`), so the per-subject `verified` (`man`) differs from the lowest
+# tag over all rows (`unverified`).
+TOOL_CARD = """---
+id: test-card
+title: Test card
+topic: packages
+type: howto
+families: [all]
+releases: [all]
+arch: [x86_64]
+tools: [readelf, cat]
+tool: readelf
+artifacts: [live]
+symptoms: [x]
+verified: man
+risk: read-only
+updated: 2026-12-01
+---
+
+# Test card
+
+## Summary
+Test.
+
+## Details
+- if x -> y.
+
+## Commands
+
+| Family | Command | Verified |
+| - | - | - |
+| all | `readelf -h <FILE>` | man |
+| rhel9 | `cat /proc/<PID>/maps` | unverified |
+
+## Pitfalls
+- none.
+
+## Related
+- other-card: x
+"""
+
 
 def step_toml(family="all", command="rpm  -qf /bin/sh", kind="vm", changes="false",
               kernel="false", extra="", checks=REGEX_CHECK, table="row", target="alma9"):
@@ -7779,6 +7821,31 @@ class RunScenarioTest(ProtCase):
         self.assertEqual((good["outcome"], good["class"]), ("pass", None))
         self.assertTrue(out.lines()[1].startswith("FAIL  test-card claim 2 alma9  class "
                                                   "card disagreement"))
+
+    def test_claim_on_a_tool_card_records_the_subject_verified(self):
+        # ADR 0015 decision 8: a claim's `previous_tag` is the card's
+        # `verified` reading. On a card with `tool`, that reading is the lowest
+        # tag of the subject rows (`man`, the `readelf` row), not the lowest
+        # tag over all rows (`unverified`, the `cat` helper row).
+        card_path = self.card().path
+        card_path.write_text(TOOL_CARD, encoding="utf-8")
+        card = lib.load_card(card_path)
+        rows = [(row["command"], row["tag"]) for row in lab.card_rows(card)]
+        self.assertEqual(lib.subject_verified(rows, card.fm.get("tool")), "man")
+        self.assertEqual(lib.subject_verified(rows, None), "unverified")
+        if not (self.paths.bases / "alma9-genericcloud.qcow2").exists():
+            self.base = self.protect_file("alma9-genericcloud.qcow2", kind="plain")
+        self.run.answers = [("readelf", (0, b"ELF 64-bit LSB core file, x86-64\n", b""), 1)]
+        path = self.write(step_toml(
+            family="The header is an ELF header.", command="readelf -h vmlinux",
+            table="claim", checks='[[row.check]]\nform = "regex"\npattern = "^ELF 64-bit"\n'))
+        out = lab.run_scenario(path, SESSION, cards_dir=self.cards, results_dir=self.results)
+        self.assertEqual([p.outcome for p in out.pairs], ["pass"])
+        (result,) = self.results_files()
+        self.assertEqual(lab.check_result(result), [])
+        self.assertEqual(result["goal"], "claim")
+        self.assertEqual(result["previous_tag"], "man")
+        self.assert_cleaned()
 
     def test_injected_fixture_is_never_tag_eligible(self):
         self.run.answers = [("-qf /bin/sh", (0, self.RPM_OUT, b""), 1)]
@@ -9250,6 +9317,23 @@ class ApplyTest(ApplyCase):
 
     def test_family_row_and_verified_recomputed(self):
         card = self.card(tag3="man")
+        old = card.path.read_text()
+        run_id = self.res(card, 1, *DEB_RELEASE)
+        code, lines = self.apply("test-card")
+        self.assertEqual(lines[0], "TAGS  test-card row 2 unverified -> lab")
+        fm = self.fm(card.path)
+        self.assertEqual((fm["lab_record"], fm["verified"]), ([run_id], "man"))
+        self.assert_only_tag_bytes_changed(old, card.path.read_text())
+        self.assert_valid(card.path)
+
+    def test_verified_recomputed_per_subject_tool(self):
+        # ADR 0015: with `tool: rpm`, the `dpkg` helper row and the `cat`
+        # helper row leave the subject value, so `verified` is the `man` of the
+        # single rpm row, not the `unverified` of the helpers.
+        card = self.card()
+        card.path.write_text(card.text.replace("tools: [rpm]\n",
+                                               "tools: [rpm]\ntool: rpm\n", 1))
+        card = lib.load_card(card.path)
         old = card.path.read_text()
         run_id = self.res(card, 1, *DEB_RELEASE)
         code, lines = self.apply("test-card")

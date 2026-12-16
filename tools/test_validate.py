@@ -334,8 +334,8 @@ type: howto
 families: [all]
 releases: {releases}
 arch: [x86_64]
-tools: [rpm]
-artifacts: [live]
+tools: {tools}
+{tool_line}artifacts: [live]
 symptoms: [one sample, a second sample]
 verified: {verified}
 risk: read-only
@@ -414,10 +414,13 @@ class LabRecordTest(unittest.TestCase):
         (self.results / f"{run_id}.json").write_text(json.dumps(data), encoding="utf-8")
         return run_id
 
-    def check(self, rows, ids=None, releases="[all]", verified="lab"):
+    def check(self, rows, ids=None, releases="[all]", verified="lab", tool=None,
+              tools="[rpm]"):
         lab_record = "" if ids is None else f"lab_record: [{', '.join(ids)}]\n"
+        tool_line = "" if tool is None else f"tool: {tool}\n"
         text = LAB_CARD.format(releases=releases, verified=verified,
-                               lab_record=lab_record, rows="\n".join(rows))
+                               lab_record=lab_record, rows="\n".join(rows),
+                               tool_line=tool_line, tools=tools)
         path = self.root / "packages" / "lab-sample-card.md"
         path.parent.mkdir(exist_ok=True)
         path.write_text(text, encoding="utf-8")
@@ -563,6 +566,65 @@ class LabRecordTest(unittest.TestCase):
         self.assertTrue(any("must equal the lowest tag used (`man`)" in e
                             for e in rep.errors), rep.errors)
 
+    # --- ADR 0015: the five checks of decision 6
+
+    def test_tool_must_be_one_of_the_tools(self):
+        # `tool` present and not in `tools`.
+        rep = self.check(["| all | `rpm -qa` | man |",
+                          "| all | `dpkg -l` | unverified |"],
+                         tool="dpkg", verified="unverified")
+        self.assertTrue(any("`tool: dpkg` must be one of the card's `tools`" in e
+                            for e in rep.errors), rep.errors)
+
+    def test_tool_absent_when_no_command_rows(self):
+        # A lone `n/a:` row is not a command row, so `tool` must be absent.
+        rep = self.check(["| all | n/a: no command here | none |"],
+                         tool="rpm", verified="unverified")
+        self.assertTrue(any("`tool` must be absent when the card has no command rows" in e
+                            for e in rep.errors), rep.errors)
+
+    def test_tool_absent_uses_every_row(self):
+        # Without `tool`, a helper row still counts down to the lowest tag.
+        rep = self.check(["| all | `rpm -qa` | man |",
+                          "| all | `cat /etc/os-release` | unverified |"],
+                         verified="man")
+        self.assertTrue(any("must equal the lowest tag used (`unverified`)" in e
+                            for e in rep.errors), rep.errors)
+
+    def test_tool_present_reads_subject_rows_only(self):
+        rows = ["| all | `rpm -qa` | man |",
+                "| all | `cat /etc/os-release` | unverified |"]
+        # The `cat` helper row does not hold the card down: valid at `man`.
+        self.assert_clean(self.check(rows, tool="rpm", verified="man"))
+        rep = self.check(rows, tool="rpm", verified="unverified")
+        self.assertTrue(any("must equal the lowest tag of the rows of `tool: rpm` (`man`)" in e
+                            for e in rep.errors), rep.errors)
+
+    def test_tool_with_no_row_led_by_it_is_unverified(self):
+        # The strace shape: the subject runs in no row, so `man` is an error.
+        rows = ["| all | `grep oops trace.txt` | man |",
+                "| all | `tail trace.txt` | man |"]
+        rep = self.check(rows, tool="rpm", verified="man")
+        self.assertTrue(any("must be `unverified`: no command row runs `tool: rpm`" in e
+                            for e in rep.errors), rep.errors)
+        self.assert_clean(self.check(rows, tool="rpm", verified="unverified"))
+
+    def test_tool_precedence_over_code_lines(self):
+        # `tool: drgn` on `from drgn...` code lines has no led row: `unverified`.
+        rows = ["| all | `from drgn.helpers.linux import *` | man |",
+                "| all | `print(task.comm)` | man |"]
+        rep = self.check(rows, tool="drgn", verified="man", tools="[drgn]")
+        self.assertTrue(any("must be `unverified`: no command row runs `tool: drgn`" in e
+                            for e in rep.errors), rep.errors)
+        self.assert_clean(self.check(rows, tool="drgn", verified="unverified",
+                                     tools="[drgn]"))
+
+    def test_tool_skips_na_rows(self):
+        # An `n/a:` row is not a command row for subject selection or the value.
+        self.assert_clean(self.check(["| all | `rpm -qa` | man |",
+                                      "| all | n/a: not applicable | none |"],
+                                     tool="rpm", verified="man"))
+
     # --- tag_eligible needs the guard and checks behind it (LB1 finding 10)
 
     ROW = ("all", "`rpm -qf /bin/sh`")
@@ -700,6 +762,87 @@ class LabRecordTest(unittest.TestCase):
         rep = self.check(["| all | `rpm -qf /bin/sh` | lab |"], ids[1:] + [bad])
         self.assert_error(rep, "no passing regex or field check")
         self.assert_error(rep, "lab coverage lost, no passing result for rhel")
+
+
+class LeadingBinaryTest(unittest.TestCase):
+    """The leading-binary rule of ADR 0015 decision 4 (tools/_lib.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import _lib
+        finally:
+            sys.path.remove(str(TOOLS))
+        cls.lib = _lib
+
+    def test_backticks_removed(self):
+        self.assertEqual(self.lib.leading_binary("`rpm -qf /bin/sh`"), "rpm")
+
+    def test_sudo_prefix_dropped(self):
+        self.assertEqual(self.lib.leading_binary("sudo dmesg -T"), "dmesg")
+
+    def test_env_with_u_and_assignment_dropped(self):
+        self.assertEqual(self.lib.leading_binary("env -u http_proxy BAR=1 strace ls"),
+                         "strace")
+
+    def test_bare_assignment_dropped(self):
+        self.assertEqual(self.lib.leading_binary("FOO=bar rpm -q bash"), "rpm")
+
+    def test_session_prompt_trailing_gt(self):
+        self.assertEqual(self.lib.leading_binary("crash> bt"), "crash")
+        self.assertEqual(self.lib.leading_binary("gdb> info files"), "gdb")
+
+    def test_path_reduced_to_last_component(self):
+        self.assertEqual(self.lib.leading_binary("<KERNEL_SRC>/scripts/faddr2line 0x1"),
+                         "faddr2line")
+
+    def test_placeholder_program_has_no_binary(self):
+        self.assertIsNone(self.lib.leading_binary("./<BIN> --flag"))
+
+    def test_pipeline_uses_first_command(self):
+        self.assertEqual(self.lib.leading_binary("journalctl -k | grep oops"),
+                         "journalctl")
+
+    def test_shell_wrapper_counts_as_itself(self):
+        self.assertEqual(self.lib.leading_binary("bash -c 'echo hi'"), "bash")
+
+    def test_code_lines_have_no_binary(self):
+        for line in ("from drgn.helpers.linux import task",
+                     "print(task.comm)",
+                     "while true; do x; done",
+                     "for f in a b; do echo $f; done",
+                     "t=$(cat /proc/uptime)"):
+            with self.subTest(line=line):
+                self.assertIsNone(self.lib.leading_binary(line))
+
+    def test_each_code_keyword_has_no_binary(self):
+        # ADR 0015 open detail 5: pin every word of the code keyword list.
+        # A first token that would otherwise be a leading binary (it matches
+        # ^[a-z][a-z0-9_.+-]*$) must give no binary when it is a keyword.
+        lines = {
+            "from": "from drgn.helpers.linux import task",
+            "import": "import os",
+            "for": "for f in a b; do echo $f; done",
+            "while": "while true; do x; done",
+            "if": "if x:",
+            "print": "print x",
+            "do": "do work",
+            "done": "done",
+            "then": "then",
+        }
+        self.assertEqual(sorted(lines), sorted(self.lib.CODE_KEYWORDS))
+        for keyword, line in sorted(lines.items()):
+            with self.subTest(keyword=keyword):
+                self.assertIsNone(self.lib.leading_binary(line))
+
+    def test_subject_verified(self):
+        rows = [("rpm -qa", "man"), ("cat /etc/os-release", "unverified")]
+        self.assertEqual(self.lib.subject_verified(rows, None), "unverified")
+        self.assertEqual(self.lib.subject_verified(rows, "rpm"), "man")
+        self.assertEqual(self.lib.subject_verified(
+            [("grep oops x", "man")], "rpm"), "unverified")
+        self.assertEqual(self.lib.subject_verified([], None), "none")
 
 
 class IndexFreshnessTest(unittest.TestCase):

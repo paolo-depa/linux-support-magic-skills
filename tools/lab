@@ -7112,9 +7112,10 @@ def _command_row_lines(body_lines):
 
 def rewrite_card(text, new_tags, lab_ids):
     """The card text with the Verified cells of `new_tags` ({row: tag})
-    rewritten, `verified` recomputed as the lowest tag used and `lab_record`
-    set to the sorted `lab_ids` (the key removed when empty, appended as the
-    last front matter line when new). Every other byte stays."""
+    rewritten, `verified` recomputed by the rule of ADR 0015 (the lowest tag
+    over the subject rows, or the `tool` rule) and `lab_record` set to the
+    sorted `lab_ids` (the key removed when empty, appended as the last front
+    matter line when new). Every other byte stays."""
     fm_text, body = lib.split_front_matter(text)
     if fm_text is None:
         raise LabError(1, "missing front matter")
@@ -7123,9 +7124,10 @@ def rewrite_card(text, new_tags, lab_ids):
     for number, tag in new_tags.items():
         body_lines[where[number]] = _set_verified_cell(body_lines[where[number]], tag)
     new_body = "\n".join(body_lines)
-    tags = [row["tag"] for row in card_rows(types.SimpleNamespace(body=new_body))]
-    used = [tag for tag in tags if tag in lib.TAGS]
-    verified = min(used, key=lib.TAGS.index) if used else "none"
+    rows = [(row["command"], row["tag"])
+            for row in card_rows(types.SimpleNamespace(body=new_body))]
+    fm, _ = lib.parse_yaml_subset(fm_text)
+    verified = lib.subject_verified(rows, fm.get("tool"))
     fm_lines, out, seen_verified = fm_text.split("\n"), [], False
     record_line = (f"lab_record: [{', '.join(sorted(set(lab_ids)))}]" if lab_ids else None)
     placed = False

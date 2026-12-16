@@ -32,7 +32,7 @@ CARD_KEYS = [
     "id", "title", "topic", "type", "families", "releases", "arch",
     "tools", "artifacts", "symptoms", "verified", "risk", "updated",
 ]
-CARD_OPTIONAL_KEYS = ["sources", "lab_record"]
+CARD_OPTIONAL_KEYS = ["sources", "lab_record", "tool"]
 FAMILIES = ["rhel", "sles", "debian"]
 RELEASES = {
     "rhel8": "rhel", "rhel9": "rhel", "rhel10": "rhel",
@@ -227,6 +227,84 @@ def row_fingerprint(family_cell, command_cell):
     data = (LAB_FP_PREFIX + family_cell.strip().lower() + "\n"
             + normalize_command(command_cell))
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+# --- The card-level `verified` reading (ADR 0015, decisions 4, 6 and 7).
+# One implementation, called by the validator and by both writers.
+
+LEADING_BINARY_RE = re.compile(r"^[a-z][a-z0-9_.+-]*$")
+CODE_KEYWORDS = frozenset(
+    ["from", "import", "for", "while", "if", "print", "do", "done", "then"])
+_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _is_assignment(token):
+    return bool(_ASSIGNMENT_RE.match(token))
+
+
+def leading_binary(command_cell):
+    """The leading binary of a Commands row (ADR 0015 decision 4), or None.
+
+    Backticks are removed and white space collapsed (normalize_command); the
+    closed prefix list `sudo`, `env` (with its `-u NAME` pairs and
+    `NAME=value` words) and bare `NAME=value` words is dropped; a trailing
+    `>` of a session prompt is removed; a token holding `/` is reduced to the
+    text after its last `/` unless it starts with `./`; the next token is a
+    leading binary only when it matches `^[a-z][a-z0-9_.+-]*$` and is not a
+    code keyword. Only the first command of a pipeline counts."""
+    tokens = normalize_command(command_cell).split(" ")
+    count, index = len(tokens), 0
+    while index < count:
+        token = tokens[index]
+        if token == "sudo":
+            index += 1
+            continue
+        if token == "env":
+            index += 1
+            while index < count:
+                inner = tokens[index]
+                if inner == "-u" and index + 1 < count:
+                    index += 2
+                    continue
+                if _is_assignment(inner):
+                    index += 1
+                    continue
+                break
+            continue
+        if _is_assignment(token):
+            index += 1
+            continue
+        break
+    if index >= count:
+        return None
+    token = tokens[index]
+    if token.endswith(">"):
+        token = token[:-1]
+    if "/" in token:
+        if token.startswith("./"):
+            return None
+        token = token.rsplit("/", 1)[-1]
+    if not LEADING_BINARY_RE.match(token) or token in CODE_KEYWORDS:
+        return None
+    return token
+
+
+def subject_verified(rows, tool):
+    """The expected card-level `verified` (ADR 0015 decisions 5 and 6).
+
+    `rows` is an iterable of `(command_cell, tag)` pairs for the command rows
+    of a card (`n/a` rows excluded); `tool` is the declared subject tool or
+    None. Returns one of TAGS, or `none` when the card has no command rows."""
+    rows = [(command, tag) for command, tag in rows if tag in TAGS]
+    if tool is None:
+        return min((tag for _, tag in rows), key=TAGS.index) if rows else "none"
+    led = [tag for command, tag in rows if leading_binary(command) == tool]
+    if not led:
+        # Decision 5 takes precedence: the subject must run in a row.
+        return "unverified"
+    subject = [tag for command, tag in rows
+               if leading_binary(command) in (None, tool)]
+    return min(subject, key=TAGS.index)
 
 
 class LabResultError(ValueError):
