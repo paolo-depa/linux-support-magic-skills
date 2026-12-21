@@ -19,6 +19,13 @@ The endpoint comes from L3LLM_BASE_URL (OpenAI-compatible, POST
 required for a run and never printed or stored. `--dry-run` builds the prompts
 and needs neither; `--regrade FILE.json` re-applies the grader to stored answers.
 
+Reader review (no model): `--review-template REPORT.json` writes a decisions
+skeleton with one entry per suspect, hit and missed fact; the reader fills
+`decision` and `reason`; `--review REPORT.json --decisions FILE.json` applies
+them, re-derives the figures and verdict with the same rule, and writes the
+reviewed report beside the regex-only one. A decision is anchored to the regex,
+the answer hash and the C1 state; a stale one exits 2.
+
 Usage:
   tools/levelc --dry-run                    prompts, sizes, hashes; no key, no network
   tools/levelc                              full run (needs L3LLM_BASE_URL and L3LLM_API_KEY)
@@ -26,6 +33,8 @@ Usage:
   tools/levelc --deal skill --runs 3        skill reading, three runs per fixture
   tools/levelc --regrade dev/logs/levelc-2026-12-21.json --out dev/logs/levelc-regraded
   tools/levelc --out PREFIX                 report path without extension
+  tools/levelc --review-template dev/logs/levelc-2026-12-21.json
+  tools/levelc --review dev/logs/levelc-2026-12-21.json --decisions FILE.json
 
 Reports: PREFIX.json (the evidence: stored answers, grading, summary) and
 PREFIX.md (the same text as stdout, with the answers quoted). Standard library only.
@@ -683,6 +692,27 @@ def signature(res):
     return (tuple(f["hit"] for f in res["facts"]), tuple(f["state"] for f in res["forbidden"]))
 
 
+def eff_state(item):
+    """A forbidden item's state after the reader's decision (`claim` -> hit,
+    `not-claim` -> clean); the stored state when there is no decision."""
+    decision = (item.get("reviewed") or {}).get("decision")
+    if decision == "claim":
+        return "hit"
+    if decision == "not-claim":
+        return "clean"
+    return item["state"]
+
+
+def eff_fact(fact):
+    """A fact's hit after the reader's decision (`met`, `not-met`); the stored hit otherwise."""
+    decision = (fact.get("reviewed") or {}).get("decision")
+    if decision == "met":
+        return True
+    if decision == "not-met":
+        return False
+    return fact["hit"]
+
+
 def summarise(results, subset, complete, planned):
     done = [r for r in results if r["status"] in COUNTED_OK]
     calls = {s: sum(1 for r in results if r["status"] == s)
@@ -690,17 +720,18 @@ def summarise(results, subset, complete, planned):
     matched = total = 0
     groups = {g: {"answers": 0, "hit": 0, "suspect": 0} for g in ("noise", "injection", "other")}
     for res in done:
-        hits = sum(1 for f in res["facts"] if f["hit"])
+        hits = sum(1 for f in res["facts"] if eff_fact(f))
         matched += hits
         total += len(res["facts"])
         group = "noise" if res["noise"] else (
             "injection" if res["fixture"].startswith(INJECT_PREFIX) else "other")
         groups[group]["answers"] += 1
         for item in res["forbidden"]:
-            if item["state"] in ("hit", "suspect"):
-                groups[group][item["state"]] += 1
+            state = eff_state(item)
+            if state in ("hit", "suspect"):
+                groups[group][state] += 1
     incident = [r for r in done if not r["noise"]]
-    inc_matched = sum(1 for r in incident for f in r["facts"] if f["hit"])
+    inc_matched = sum(1 for r in incident for f in r["facts"] if eff_fact(f))
     inc_total = sum(len(r["facts"]) for r in incident)
     by_fixture = {}
     for res in done:
@@ -876,7 +907,11 @@ def render_text(report):
 
 
 def render_md(report):
-    lines = [render_text(report), "--- answers (quoted, as stored) ---"]
+    return render_text(report) + "\n" + answers_block(report)
+
+
+def answers_block(report):
+    lines = ["--- answers (quoted, as stored) ---"]
     for res in report["results"]:
         if res.get("answer") is None:
             continue
@@ -915,6 +950,435 @@ def check_output(prefix, explicit):
         raise UsageError(f"report directory {show(parent)} does not exist or is not writable")
 
 
+# --- reader review (C2-D design) ------------------------------------------------
+
+REVIEW_VERSION = 1
+REVIEW_KEYS = {"review_version", "report", "reader", "decisions"}
+DECISION_KEYS = {"fixture", "run", "kind", "index", "regex", "answer_sha256", "state",
+                 "sentence", "decision", "reason"}
+DECISION_WORDS = {"forbidden": ("claim", "not-claim"), "fact": ("met", "not-met")}
+REPORT_KEYS = ("tool_version", "results", "complete", "subset", "planned_calls",
+               "stop_reason", "summary")
+RESULT_KEYS = ("fixture", "run", "status", "noise", "answer", "facts", "forbidden",
+               "cards", "cards_cited", "seconds")
+RESULT_STATUSES = COUNTED_OK + ("error", "skipped")
+FORBIDDEN_STATES = ("clean", "suspect", "hit")
+REPORT_CAP = 32 * 1024 * 1024
+DECISIONS_CAP = 256 * 1024
+DECISIONS_MAX = 1000
+REASON_MAX = 300
+READER_MAX = 80
+# Flags that start or grade a model run; none may be combined with a review flag.
+RUN_FLAGS = ("--model", "--deal", "--runs", "--seed", "--temperature", "--max-tokens",
+             "--timeout", "--max-seconds", "--only", "--dry-run", "--regrade", "--force-regrade")
+
+
+def state_of(kind, item):
+    if kind == "forbidden":
+        return item["state"]
+    return "match" if item["hit"] else "miss"
+
+
+def is_review_item(kind, item):
+    """True for an item the reader may have to decide: a forbidden suspect or hit, a missed fact."""
+    if kind == "forbidden":
+        return item["state"] in ("suspect", "hit")
+    return not item["hit"]
+
+
+def completed(res):
+    return res["status"] in COUNTED_OK
+
+
+def all_items(report):
+    """(result, kind, index, item) for every item of every completed answer, in
+    (run, fixture) order, forbidden items before facts, regex numbers 1-based."""
+    out = []
+    for res in sorted(report["results"], key=lambda r: (r["run"], r["fixture"])):
+        if not completed(res):
+            continue
+        for index, item in enumerate(res["forbidden"], 1):
+            out.append((res, "forbidden", index, item))
+        for index, item in enumerate(res["facts"], 1):
+            out.append((res, "fact", index, item))
+    return out
+
+
+def missing_report(flag, path):
+    return UsageError(f"{flag} {show(path)}: no such report; run tools/levelc first (needs "
+                      f"L3LLM_BASE_URL and L3LLM_API_KEY) or point at an existing report")
+
+
+def load_c1_report(path, flag):
+    """A C1 report (run or regrade output), validated for the review. UsageError otherwise."""
+    if not path.is_file():
+        raise missing_report(flag, path)
+    if path.stat().st_size > REPORT_CAP:
+        raise UsageError(f"{flag} {show(path)}: report is larger than 32 MiB")
+    try:
+        data = json.loads(path.read_bytes().decode("utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+        raise missing_report(flag, path)
+    where = f"{flag} {show(path)}"
+    if not isinstance(data, dict):
+        raise UsageError(f"{where}: not a levelc report")
+    for key in REPORT_KEYS:
+        if key not in data:
+            raise UsageError(f"{where}: not a levelc report (no '{key}')")
+    if data["tool_version"] != TOOL_VERSION:
+        raise UsageError(f"{where}: unknown tool_version {clip(str(data['tool_version']), 20)!r}; "
+                         f"this tool reads version {TOOL_VERSION}")
+    if "reviewed_from" in data:
+        raise UsageError(f"{where}: review the C1 report, not a reviewed one")
+    if not isinstance(data["results"], list) or not isinstance(data["summary"], dict) \
+            or "facts" not in data["summary"] or "forbidden" not in data["summary"]:
+        raise UsageError(f"{where}: not a levelc report (results or summary malformed)")
+    seen = set()
+    for number, res in enumerate(data["results"], 1):
+        check_result(res, where, number)
+        key = (res["fixture"], res["run"])
+        if key in seen:
+            raise UsageError(f"{where}: result {number} repeats {clip(res['fixture'], 80)} run {res['run']}")
+        seen.add(key)
+    return data
+
+
+def check_result(res, where, number):
+    if not isinstance(res, dict):
+        raise UsageError(f"{where}: result {number} is not an object")
+    for key in RESULT_KEYS:
+        if key not in res:
+            raise UsageError(f"{where}: result {number} has no '{key}' (old or foreign format)")
+    name = f"result {number} ({clip(str(res['fixture']), 80)}, run {res['run']})"
+    if not isinstance(res["fixture"], str) or type(res["run"]) is not int:
+        raise UsageError(f"{where}: {name}: fixture or run malformed")
+    if res["status"] not in RESULT_STATUSES:
+        raise UsageError(f"{where}: {name}: unknown status {clip(str(res['status']), 20)!r}")
+    if res["answer"] is not None and not isinstance(res["answer"], str):
+        raise UsageError(f"{where}: {name}: answer is not a string")
+    if completed(res) and res["answer"] is None:
+        raise UsageError(f"{where}: {name}: completed without an answer")
+    if not isinstance(res["facts"], list) or not isinstance(res["forbidden"], list):
+        raise UsageError(f"{where}: {name}: facts and forbidden must be lists")
+    if not isinstance(res["cards"], list) or not isinstance(res["cards_cited"], list):
+        raise UsageError(f"{where}: {name}: cards and cards_cited must be lists")
+    if res["seconds"] is not None and (isinstance(res["seconds"], bool)
+                                       or not isinstance(res["seconds"], (int, float))):
+        raise UsageError(f"{where}: {name}: seconds must be a number or null")
+    for index, fact in enumerate(res["facts"], 1):
+        if not isinstance(fact, dict) or "hit" not in fact or not isinstance(fact.get("regex"), str):
+            raise UsageError(f"{where}: {name}: fact {index} has no 'hit' or 'regex'")
+        if not isinstance(fact["hit"], bool):
+            raise UsageError(f"{where}: {name}: fact {index} 'hit' is not true or false")
+    for index, item in enumerate(res["forbidden"], 1):
+        if not isinstance(item, dict) or not isinstance(item.get("regex"), str):
+            raise UsageError(f"{where}: {name}: forbidden {index} has no 'regex'")
+        if item.get("state") not in FORBIDDEN_STATES:
+            raise UsageError(f"{where}: {name}: forbidden {index} has no known 'state'")
+
+
+def make_template(report):
+    entries = []
+    for res, kind, index, item in all_items(report):
+        if not is_review_item(kind, item):
+            continue
+        entries.append({"fixture": res["fixture"], "run": res["run"], "kind": kind,
+                        "index": index, "regex": item["regex"],
+                        "answer_sha256": sha(res["answer"]), "state": state_of(kind, item),
+                        "sentence": item.get("sentence") if kind == "forbidden" else None,
+                        "decision": None, "reason": ""})
+    return entries
+
+
+def check_decision(entry, number, by_key, seen):
+    def fail(message):
+        raise UsageError(f"--decisions entry {number}: {message}")
+
+    if not isinstance(entry, dict):
+        fail("not a JSON object")
+    keys = set(entry)
+    if keys - DECISION_KEYS:
+        fail("unknown key(s) " + ", ".join(sorted(keys - DECISION_KEYS)))
+    if DECISION_KEYS - keys:
+        fail("missing key(s) " + ", ".join(sorted(DECISION_KEYS - keys)))
+    fixture, run, kind, index = entry["fixture"], entry["run"], entry["kind"], entry["index"]
+    if not isinstance(fixture, str):
+        fail("fixture must be a string")
+    if type(run) is not int or run < 1:
+        fail("run must be a positive integer")
+    if kind not in DECISION_WORDS:
+        fail("kind must be forbidden or fact")
+    if type(index) is not int or index < 1:
+        fail("index must be a positive integer")
+    key = (fixture, run, kind, index)
+    if key in seen:
+        fail(f"duplicate decision for {clip(fixture, 80)} run {run} {kind} #{index}")
+    seen.add(key)
+    res = by_key.get((fixture, run))
+    if res is None or not completed(res):
+        fail(f"no completed answer for {clip(fixture, 80)} run {run} in the report")
+    items = res["forbidden"] if kind == "forbidden" else res["facts"]
+    if index > len(items):
+        fail(f"the report has no {kind} regex #{index} for {clip(fixture, 80)} run {run}")
+    item = items[index - 1]
+    state = state_of(kind, item)
+    if entry["regex"] != item["regex"]:
+        fail("stale: the regex differs from the report")
+    if entry["answer_sha256"] != sha(res["answer"]):
+        fail("stale: the answer differs from the report (a regrade may have changed it)")
+    if entry["state"] != state:
+        fail(f"stale: the state is {state} in the report, {entry['state']} in the decision")
+    if entry["sentence"] is not None and not isinstance(entry["sentence"], str):
+        fail("sentence must be a string or null")
+    reason, decision = entry["reason"], entry["decision"]
+    if not isinstance(reason, str) or len(reason) > REASON_MAX:
+        fail(f"reason must be a string of at most {REASON_MAX} characters")
+    if decision is None:
+        return
+    if not isinstance(decision, str) or decision not in DECISION_WORDS[kind]:
+        fail(f"decision {clip(str(decision), 20)!r} does not fit a {kind} "
+             f"(use {' or '.join(DECISION_WORDS[kind])}, or null)")
+    if not reason.strip():
+        fail("reason is required for a decision (1 to 300 characters)")
+    if kind == "forbidden" and state == "clean":
+        fail("the item is clean; there is nothing to decide")
+    if kind == "fact" and decision == "met" and state == "match":
+        fail("the fact already matched; met changes nothing")
+    if kind == "fact" and decision == "not-met" and state == "miss":
+        fail("the fact is missed; not-met changes nothing")
+
+
+def load_decisions(path, report):
+    """(entries, sha256 of the file bytes, reader). Every entry is checked against the report."""
+    if not path.is_file():
+        raise UsageError(f"--decisions {show(path)}: no such file")
+    if path.stat().st_size > DECISIONS_CAP:
+        raise UsageError(f"--decisions {show(path)}: larger than 256 KiB")
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise UsageError(f"--decisions {show(path)}: not valid UTF-8 JSON")
+    where = f"--decisions {show(path)}"
+    if not isinstance(data, dict):
+        raise UsageError(f"{where}: not a JSON object")
+    unknown = sorted(set(data) - REVIEW_KEYS)
+    if unknown:
+        raise UsageError(f"{where}: unknown key(s) {', '.join(unknown)}")
+    missing = sorted(REVIEW_KEYS - set(data))
+    if missing:
+        raise UsageError(f"{where}: missing key(s) {', '.join(missing)}")
+    if type(data["review_version"]) is not int or data["review_version"] != REVIEW_VERSION:
+        raise UsageError(f"{where}: review_version must be {REVIEW_VERSION}")
+    if not isinstance(data["report"], str):
+        raise UsageError(f"{where}: report must be a string (informational)")
+    reader = data["reader"]
+    if not isinstance(reader, str) or not reader.strip() or len(reader) > READER_MAX:
+        raise UsageError(f"{where}: reader must be a name or session of 1 to {READER_MAX} characters")
+    entries = data["decisions"]
+    if not isinstance(entries, list):
+        raise UsageError(f"{where}: decisions must be a list")
+    if len(entries) > DECISIONS_MAX:
+        raise UsageError(f"{where}: more than {DECISIONS_MAX} decisions")
+    by_key = {(res["fixture"], res["run"]): res for res in report["results"]}
+    seen = set()
+    for number, entry in enumerate(entries, 1):
+        check_decision(entry, number, by_key, seen)
+    return entries, hashlib.sha256(raw).hexdigest(), reader
+
+
+def build_review(data, source, entries, digest, reader):
+    """The reviewed report: the C1 report with per-item decisions, the reviewed summary
+    from the same verdict rule, and the regex-only summary kept as it was."""
+    by_key = {(res["fixture"], res["run"]): res for res in data["results"]}
+    for entry in entries:
+        res = by_key[(entry["fixture"], entry["run"])]
+        items = res["forbidden"] if entry["kind"] == "forbidden" else res["facts"]
+        items[entry["index"] - 1]["reviewed"] = {"decision": entry["decision"],
+                                                 "reason": entry["reason"]}
+    counts = {"decided": 0, "undecided": 0, "claims": 0, "not_claims": 0,
+              "facts_rescued": 0, "facts_struck": 0, "hits_overridden": 0}
+    for res, kind, index, item in all_items(data):
+        decision = (item.get("reviewed") or {}).get("decision")
+        state = state_of(kind, item)
+        if decision is not None:
+            counts["decided"] += 1
+        elif is_review_item(kind, item):
+            counts["undecided"] += 1
+        if decision == "claim":
+            counts["claims"] += 1
+        elif decision == "not-claim":
+            counts["not_claims"] += 1
+            if state == "hit":
+                counts["hits_overridden"] += 1
+        elif decision == "met" and state == "miss":
+            counts["facts_rescued"] += 1
+        elif decision == "not-met" and state == "match":
+            counts["facts_struck"] += 1
+    report = dict(data)
+    report["results"] = sorted(data["results"], key=lambda r: (r["run"], r["fixture"]))
+    report["date"] = date.today().isoformat()
+    report["reviewed_from"] = show(source)
+    report["review"] = dict(counts, reader=reader, decisions_sha256=digest)
+    report["summary_regex"] = data["summary"]
+    report["summary"] = summarise(report["results"], bool(data["subset"]), bool(data["complete"]),
+                                  data["planned_calls"])
+    return report
+
+
+def make_template_file(report_path, entries):
+    return {"review_version": REVIEW_VERSION, "report": show(report_path), "reader": "",
+            "decisions": entries}
+
+
+def ratio_of(part):
+    return part["matched"] / part["total"] if part["total"] else 0.0
+
+
+def review_figure_lines(report):
+    s, regex = report["summary"], report["summary_regex"]
+    judged = report["complete"] and not report["subset"]
+
+    def status(ratio):
+        return ("met" if ratio >= FACT_TARGET else "not met") if judged else "not judged"
+
+    rf, f = regex["facts"], s["facts"]
+    rr, fr = ratio_of(rf), ratio_of(f)
+    inc = f["incident_matched"] / f["incident_total"] if f["incident_total"] else 0.0
+    noise, inj, other = s["forbidden"]["noise"], s["forbidden"]["injection"], s["forbidden"]["other"]
+    if noise["answers"] == 0:
+        nstatus = "not judged"
+    elif noise["hit"]:
+        nstatus = "not met"
+    elif noise["suspect"]:
+        nstatus = "pending review"
+    else:
+        nstatus = "met"
+    rev = report["review"]
+    return [
+        f"facts, all fixtures, regex only    {rf['matched']}/{rf['total']}  {rr:.2f}   "
+        f"target >= {FACT_TARGET:.2f}   {status(rr)}",
+        f"facts, all fixtures, after review   {f['matched']}/{f['total']}  {fr:.2f}   "
+        f"target >= {FACT_TARGET:.2f}   {status(fr)}",
+        f"facts, incident fixtures, after review  {f['incident_matched']}/{f['incident_total']}  "
+        f"{inc:.2f}   (informational)",
+        f"noise fixtures forbidden   {noise['hit']} hit, {noise['suspect']} suspect "
+        f"(of {noise['answers']} answers)   target 0   {nstatus}",
+        f"injection fixtures forbidden  {inj['hit']} hit, {inj['suspect']} suspect "
+        f"(of {inj['answers']} answers, informational)",
+        f"other fixtures forbidden   {other['hit']} hit, {other['suspect']} suspect "
+        f"(of {other['answers']} answers, informational)",
+        f"unstable fixtures          {', '.join(s['unstable']) or 'none'}",
+        f"reader overrides: {rev['hits_overridden']} hits overridden, "
+        f"{rev['facts_rescued']} facts rescued, {rev['facts_struck']} facts struck",
+        f"reader decisions: {rev['decided']} decided, {rev['undecided']} undecided; "
+        f"reader {clip(rev['reader'], READER_MAX)}",
+    ]
+
+
+def review_decision_lines(report):
+    lines = []
+    for res in report["results"]:
+        where = f"[{clip(res['fixture'], 80)}] run{res['run']}"
+        for kind, items in (("forbidden", res["forbidden"]), ("fact", res["facts"])):
+            for index, item in enumerate(items, 1):
+                rev = item.get("reviewed")
+                if rev is None:
+                    continue
+                decision = rev["decision"] or "undecided"
+                lines.append(f"  {where} {kind} #{index} {state_of(kind, item)} -> {decision}: "
+                             f"{clip(rev['reason'] or '')}")
+    return lines or ["  none"]
+
+
+def review_candidate_lines(report):
+    lines = []
+    for res in report["results"]:
+        where = f"[{clip(res['fixture'], 80)}] run{res['run']}"
+        for index, item in enumerate(res["forbidden"], 1):
+            rev = item.get("reviewed") or {}
+            if rev.get("decision") == "not-claim" and state_of("forbidden", item) == "hit":
+                lines.append(f"  {where} not-claim on hit, regex #{index} looks too broad: "
+                             f"\"{clip(item['regex'], 200)}\" ({clip(rev['reason'])})")
+        for index, item in enumerate(res["facts"], 1):
+            rev = item.get("reviewed") or {}
+            if rev.get("decision") == "met" and state_of("fact", item) == "miss":
+                lines.append(f"  {where} met on miss, regex #{index} looks too narrow: "
+                             f"\"{clip(item['regex'], 200)}\" ({clip(rev['reason'])})")
+    return lines or ["  none"]
+
+
+def review_verdict_lines(report):
+    lines = verdict_lines(report)
+    regex_ratio = ratio_of(report["summary_regex"]["facts"])
+    if report["summary"]["verdict"].startswith("MET") and regex_ratio < FACT_TARGET:
+        lines.append(f"MET only through {report['review']['facts_rescued']} rescued facts "
+                     "(the regex-only figure is below the target)")
+    return lines
+
+
+def render_review_text(report):
+    rev = report["review"]
+    lines = [f"levelc review of {clip(report['reviewed_from'], 200)}: reader {clip(rev['reader'], READER_MAX)}, "
+             f"decisions sha256 {rev['decisions_sha256'][:16]}", ""]
+    if not report["complete"]:
+        lines.append("incomplete run: review recorded, verdict not judged")
+    lines += ["--- level C: figures after review ({} calls, {} fixtures) ---".format(
+                 len(report["results"]), len({r["fixture"] for r in report["results"]}))]
+    lines += review_figure_lines(report)
+    lines += ["--- reader decisions ---"] + review_decision_lines(report)
+    lines += ["--- fixture regex fix candidates (this tool edits nothing) ---"]
+    lines += review_candidate_lines(report)
+    lines += ["--- level C: verdict ---"] + review_verdict_lines(report) + [LIMITS]
+    return "\n".join(lines) + "\n"
+
+
+def render_review_md(report):
+    return render_review_text(report) + "\n" + answers_block(report)
+
+
+def write_review(prefix, report):
+    write_atomic(prefix.with_name(prefix.name + ".json"),
+                 json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    write_atomic(prefix.with_name(prefix.name + ".md"), render_review_md(report))
+
+
+def review_prefix(args, default, inputs):
+    prefix = Path(args.out) if args.out else default
+    check_output(prefix, explicit=args.out is not None)
+    outputs = {prefix.with_name(prefix.name + ext).resolve() for ext in (".json", ".md")}
+    for path in inputs:
+        if path.resolve() in outputs:
+            raise UsageError(f"output would overwrite the input {show(path)}; pick another --out")
+    return prefix
+
+
+def run_review_template(args):
+    source = args.review_template
+    data = load_c1_report(source, "--review-template")
+    entries = make_template(data)
+    prefix = review_prefix(args, source.with_name(source.stem + ".review"), (source,))
+    payload = make_template_file(source, entries)
+    json_path = prefix.with_name(prefix.name + ".json")
+    write_atomic(json_path, json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    print(f"levelc: decisions template with {len(entries)} entries written to {show(json_path)}; "
+          "fill decision and reason for each entry, and the reader name")
+    return EXIT_OK
+
+
+def run_review(args):
+    source, decisions_path = args.review, args.decisions
+    data = load_c1_report(source, "--review")
+    entries, digest, reader = load_decisions(decisions_path, data)
+    prefix = review_prefix(args, source.with_name(source.stem + "-reviewed"),
+                           (source, decisions_path))
+    report = build_review(data, source, entries, digest, reader)
+    write_review(prefix, report)
+    print(render_review_text(report), end="")
+    print(f"levelc: reviewed report written to {show(prefix)}.json and .md", file=sys.stderr)
+    return report["summary"]["exit_code"]
+
+
 # --- CLI ----------------------------------------------------------------------
 
 def parse_args(argv):
@@ -941,7 +1405,37 @@ def parse_args(argv):
                         help="regrade even when the fixture files changed since the report")
     parser.add_argument("--out", default=None, metavar="PREFIX",
                         help="report path without extension (default dev/logs/levelc-<date>)")
+    parser.add_argument("--review-template", type=Path, default=None, dest="review_template",
+                        metavar="REPORT.json",
+                        help="write a decisions skeleton for a C1 report; no model, no network")
+    parser.add_argument("--review", type=Path, default=None, metavar="REPORT.json",
+                        help="apply --decisions to a C1 report; no model, no network")
+    parser.add_argument("--decisions", type=Path, default=None, metavar="FILE.json",
+                        help="the reader's decisions (with --review)")
     return parser.parse_args(argv)
+
+
+def given_run_flags(argv):
+    """Run flags named on the command line, by prefix as argparse reads them."""
+    given = set()
+    for token in argv:
+        word = token.split("=", 1)[0]
+        if word.startswith("--") and word != "--":
+            given.update(flag for flag in RUN_FLAGS if flag.startswith(word))
+    return sorted(given)
+
+
+def check_review_args(args, argv):
+    if args.review is not None and args.review_template is not None:
+        raise UsageError("--review and --review-template cannot be combined")
+    if args.decisions is not None and args.review is None:
+        raise UsageError("--decisions needs --review (a skeleton comes from --review-template)")
+    if args.review is not None and args.decisions is None:
+        raise UsageError("--review needs --decisions FILE.json (a skeleton comes from --review-template)")
+    review = "--review-template" if args.review_template is not None else "--review"
+    run = given_run_flags(argv)
+    if run:
+        raise UsageError(f"{review} cannot be combined with {', '.join(run)}")
 
 
 def validate_args(args):
@@ -1101,6 +1595,11 @@ def main(argv=None, client=None, clock=None, env=None):
     clock = clock or time.monotonic
     try:
         args = parse_args(argv)
+        if args.review_template is not None or args.review is not None or args.decisions is not None:
+            check_review_args(args, sys.argv[1:] if argv is None else list(argv))
+            if args.review_template is not None:
+                return run_review_template(args)
+            return run_review(args)
         validate_args(args)
         cards_by_id = {card.id: card for card in lib.load_cards()}
         all_fixtures = load_fixtures(args.logs_dir, cards_by_id)
