@@ -60,3 +60,4 @@ The entry stays `open`: the answer is the human's.
 
 STATUS: DONE
 cost: in=70000 out=4500 (estimate)
+- Push done 2026-12-21 at the human's request: c0b1128..0e7a490  main -> main.
