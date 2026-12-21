@@ -61,7 +61,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: both are small tool defects with tests needed.
    - Options: one task, or separate tasks.
    - Recommendation: register as one M task.
-   - Status: the env -u parse was fixed in N5 (2026-12-14, N5-P, tested); the check-kmsg extractor gate (B1 and B2) stays open.
+   - Status: the env -u parse was fixed in N5 (2026-12-14, N5-P, tested); B1 and B2 were already implemented in N9 (commit 263d54f, reviewed N9-R, pipe test fixed N9-FX) and verified against real cards in K-1 (2026-12-21); two new open items recorded in dev/logs/K-1.md: the pr_fmt prefix (false absent on lines whose prefix comes from pr_fmt) and placeholder substitution in signature() (false absent/changed when a claim carries a placeholder).
 
 9. Answers on `dev/taskcommit.md` (given 2026-12-02). (answered 2026-12-02; full text in dev/decisions-archive.md).
 10. Skill Gotchas converted to card-id pointers at T090 and T094, and `kernel-hang-analysis` converted at T094. (answered 2026-12-01; full text in dev/decisions-archive.md).
