@@ -375,6 +375,34 @@ class RunnerTest(LevelcTest):
         self.assertEqual(code, 3)
         self.assertEqual(self.load_json()["stop_reason"], "budget")
 
+    def test_call_limit_is_the_smaller_of_timeout_and_remaining_budget(self):
+        class Recorder(FakeClient):
+            def __init__(self, clock):
+                super().__init__(clock=clock, step=10.0)
+                self.limits = []
+
+            def chat(self, payload, timeout):
+                self.limits.append(timeout)
+                return super().chat(payload, timeout)
+
+        clock = FakeClock()
+        client = Recorder(clock)
+        self.run_main(["--max-seconds", "25", "--out", self.prefix()],
+                      client=client, clock=lambda: clock.now)
+        self.assertEqual(client.limits, [25, 15, 5])
+        self.assertEqual(self.load_json()["stop_reason"], "budget")
+
+    def test_timeout_during_a_budget_limited_call_is_recorded_as_budget(self):
+        fx = BY_NAME["fx-noise-daily-jobs"]
+        settings = lc.Settings("default", "expected", 1, 1, 0.0, 4096, 120.0, 1800.0, None)
+        prompt = lc.build_prompt(fx, "expected", CARDS, None)
+        res = lc.call_model(FakeClient([lc.ModelError("timeout")]), fx, 1, prompt,
+                            settings, time.monotonic, limit=5.0)
+        self.assertEqual(res["error"], "budget")
+        res = lc.call_model(FakeClient([lc.ModelError("timeout")]), fx, 1, prompt,
+                            settings, time.monotonic)
+        self.assertEqual(res["error"], "timeout")
+
     def test_keyboard_interrupt_writes_partial_report_with_complete_false(self):
         client = FakeClient([reply("nothing actionable"), KeyboardInterrupt()])
         code, _, _ = self.run_main(["--out", self.prefix()], client=client)
@@ -447,6 +475,38 @@ class ReportTest(LevelcTest):
         self.assertEqual(report["endpoint_host"], "llm.example.test")
         leftovers = [p.name for p in self.dir.iterdir() if p.suffix == ".tmp"]
         self.assertEqual(leftovers, [])
+
+    def test_model_and_usage_are_redacted_in_json_and_md(self):
+        usage = {"total_tokens": 9, f"note-{SENTINEL_KEY}": SENTINEL_KEY, "parts": [SENTINEL_KEY]}
+        client = FakeClient([lc.Reply(NOISE_OK["fx-noise-daily-jobs"], "stop",
+                                      f"stub-{SENTINEL_KEY}", usage)])
+        code, out, err = self.run_main(["--only", "fx-noise-daily-jobs", "--out", self.prefix()],
+                                       client=client)
+        self.assertEqual(code, 0)
+        json_text = (self.dir / "report.json").read_text(encoding="utf-8")
+        md_text = (self.dir / "report.md").read_text(encoding="utf-8")
+        for blob in (json_text, md_text, out, err):
+            self.assertNotIn(SENTINEL_KEY, blob)
+        report = json.loads(json_text)
+        result = report["results"][0]
+        self.assertEqual(result["model"], "stub-<redacted>")
+        self.assertEqual(report["model_returned"], "stub-<redacted>")
+        self.assertEqual(result["usage"]["total_tokens"], 9)
+        self.assertEqual(result["usage"]["note-<redacted>"], "<redacted>")
+        self.assertEqual(result["usage"]["parts"], ["<redacted>"])
+        self.assertIn("stub-<redacted>", md_text)
+
+    def test_finish_reason_is_redacted_in_json_and_md(self):
+        client = FakeClient([lc.Reply(NOISE_OK["fx-noise-daily-jobs"], f"stop-{SENTINEL_KEY}",
+                                      "stub", None)])
+        code, out, err = self.run_main(["--only", "fx-noise-daily-jobs", "--out", self.prefix()],
+                                       client=client)
+        self.assertEqual(code, 0)
+        json_text = (self.dir / "report.json").read_text(encoding="utf-8")
+        md_text = (self.dir / "report.md").read_text(encoding="utf-8")
+        for blob in (json_text, md_text, out, err):
+            self.assertNotIn(SENTINEL_KEY, blob)
+        self.assertEqual(json.loads(json_text)["results"][0]["finish_reason"], "stop-<redacted>")
 
     def test_key_never_appears_in_stdout_stderr_json_or_md(self):
         client = FakeClient([lc.ModelError("http-400", f"echo {SENTINEL_KEY} back"),
@@ -580,6 +640,18 @@ class HttpClientTest(LevelcTest):
                 if mode == "hang":
                     time.sleep(5)
                     return
+                if mode == "drip":
+                    # status line, then one header fragment every 0.2 s for about 10 s
+                    self.wfile.write(b"HTTP/1.1 200 OK\r\n")
+                    self.wfile.flush()
+                    for _ in range(50):
+                        time.sleep(0.2)
+                        try:
+                            self.wfile.write(b"X-Drip: a\r\n")
+                            self.wfile.flush()
+                        except OSError:
+                            return
+                    return
                 if mode == "redirect":
                     self.send_response(302)
                     self.send_header("Location", "http://127.0.0.1:1/elsewhere")
@@ -678,6 +750,36 @@ class HttpClientTest(LevelcTest):
             self.client().chat(self.payload(), 5)
         self.assertEqual(ctx.exception.kind, "http-401")
         self.assertNotIn(SENTINEL_KEY, ctx.exception.detail)
+
+    def test_drip_headers_are_interrupted_at_the_timeout_not_at_the_socket_wait(self):
+        HttpClientTest.mode = "drip"
+        started = time.monotonic()
+        with self.assertRaises(lc.ModelError) as ctx:
+            self.client().chat(self.payload(), 1)
+        elapsed = time.monotonic() - started
+        self.assertEqual(ctx.exception.kind, "timeout")
+        self.assertLess(elapsed, 3.0)
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline and any(
+                t.name == "levelc-call" for t in threading.enumerate()):
+            time.sleep(0.05)
+        self.assertEqual([t.name for t in threading.enumerate() if t.name == "levelc-call"], [])
+
+    def test_run_budget_trips_mid_call_and_stops_the_run_with_stop_reason_budget(self):
+        HttpClientTest.mode = "drip"
+        env = {"L3LLM_BASE_URL": f"http://127.0.0.1:{self.port}/v1", "L3LLM_API_KEY": SENTINEL_KEY}
+        started = time.monotonic()
+        code, _, _ = self.run_main(["--timeout", "10", "--max-seconds", "2",
+                                    "--out", self.prefix()], env=env)
+        elapsed = time.monotonic() - started
+        self.assertEqual(code, 3)
+        self.assertLess(elapsed, 5.0)
+        report = self.load_json()
+        self.assertEqual(report["stop_reason"], "budget")
+        self.assertEqual(report["results"][0]["error"], "budget")
+        self.assertEqual(report["summary"]["calls"]["skipped"], 20)
+        self.assertEqual(len(HttpClientTest.seen), 1)
+        self.assertFalse(report["complete"])
 
 
 if __name__ == "__main__":

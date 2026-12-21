@@ -40,9 +40,11 @@ import json
 import os
 import re
 import signal
+import socket
 import ssl
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 import urllib.parse
@@ -78,6 +80,7 @@ BODY_CAP = 1024 * 1024
 ERROR_EXCERPT = 512
 READ_CHUNK = 8192
 SOCKET_CAP = 30.0
+CALL_GRACE = 1.0
 BREAKER_LIMIT = 3
 FACT_TARGET = 0.80
 COUNTED_OK = ("ok", "empty", "truncated")
@@ -178,6 +181,17 @@ def redact(text, key):
     if key and key in text:
         return text.replace(key, "<redacted>")
     return text
+
+
+def redact_value(value, key):
+    """`redact` applied to every string of a JSON-like value (keys included)."""
+    if isinstance(value, str):
+        return redact(value, key)
+    if isinstance(value, dict):
+        return {redact(str(k), key): redact_value(v, key) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_value(v, key) for v in value]
+    return value
 
 
 def sha(text):
@@ -337,8 +351,25 @@ def parse_reply(raw):
                  usage if isinstance(usage, dict) else None)
 
 
+class _Exchange:
+    """State shared by one call and its worker thread; `lock` guards `sock` and `expired`."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.sock = None
+        self.expired = False
+        self.raw = None
+        self.error = None
+
+
 class ModelClient:
-    """One POST per call, no retry, no redirect, bounded body and wall-clock time."""
+    """One POST per call, no retry, no redirect, bounded body and wall-clock time.
+
+    The exchange runs in a worker thread. The caller waits `timeout` seconds; on
+    expiry it shuts the socket down (which wakes a read blocked on a server that
+    drips headers or holds the connection) and records `timeout`. A worker still
+    inside DNS or connect has no socket to shut down; it closes its own connection
+    as soon as that call returns, and the socket timeout bounds that wait."""
 
     def __init__(self, endpoint, api_key):
         self.scheme, self.host, self.port, self.path = endpoint
@@ -360,34 +391,78 @@ class ModelClient:
                 break
         return bytes(data)
 
-    def chat(self, payload, timeout):
-        body = json.dumps(payload).encode("utf-8")
-        deadline = time.monotonic() + timeout
+    def _connection(self, timeout):
         kwargs = {"timeout": min(SOCKET_CAP, timeout)}
         if self.scheme == "https":
-            conn = http.client.HTTPSConnection(self.host, self.port,
+            return http.client.HTTPSConnection(self.host, self.port,
                                                context=ssl.create_default_context(), **kwargs)
-        else:
-            conn = http.client.HTTPConnection(self.host, self.port, **kwargs)
+        return http.client.HTTPConnection(self.host, self.port, **kwargs)
+
+    def _exchange(self, conn, body, timeout):
+        deadline = time.monotonic() + timeout
         headers = {"Authorization": f"Bearer {self.api_key}",
                    "Content-Type": "application/json",
                    "Accept": "application/json",
                    "Connection": "close"}
+        conn.request("POST", self.path, body=body, headers=headers)
+        resp = conn.getresponse()
+        if resp.status != 200:
+            excerpt = self._read(resp, deadline, ERROR_EXCERPT, strict=False)
+            text = redact(excerpt.decode("utf-8", "replace"), self.api_key)
+            raise ModelError(f"http-{resp.status}", text)
+        return self._read(resp, deadline, BODY_CAP)
+
+    def _worker(self, state, body, timeout):
+        conn = None
         try:
-            conn.request("POST", self.path, body=body, headers=headers)
-            resp = conn.getresponse()
-            if resp.status != 200:
-                excerpt = self._read(resp, deadline, ERROR_EXCERPT, strict=False)
-                text = redact(excerpt.decode("utf-8", "replace"), self.api_key)
-                raise ModelError(f"http-{resp.status}", text)
-            raw = self._read(resp, deadline, BODY_CAP)
+            conn = self._connection(timeout)
+            conn.connect()
+            with state.lock:
+                if state.expired:
+                    return
+                state.sock = conn.sock
+            state.raw = self._exchange(conn, body, timeout)
+        except ModelError as exc:
+            state.error = exc
         except TimeoutError:
-            raise ModelError("timeout")
+            state.error = ModelError("timeout")
         except (OSError, http.client.HTTPException) as exc:
-            raise ModelError("unreachable", type(exc).__name__)
+            state.error = ModelError("unreachable", type(exc).__name__)
+        except Exception as exc:  # re-raised in the caller
+            state.error = exc
         finally:
-            conn.close()
-        return parse_reply(raw)
+            with state.lock:
+                state.sock = None
+            if conn is not None:
+                conn.close()
+
+    def _expire(self, state, worker):
+        with state.lock:
+            state.expired = True
+            if state.sock is not None:
+                try:
+                    state.sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        worker.join(CALL_GRACE)
+
+    def chat(self, payload, timeout):
+        body = json.dumps(payload).encode("utf-8")
+        state = _Exchange()
+        worker = threading.Thread(target=self._worker, args=(state, body, timeout),
+                                  name="levelc-call", daemon=True)
+        worker.start()
+        try:
+            worker.join(timeout)
+        except KeyboardInterrupt:
+            self._expire(state, worker)
+            raise
+        if worker.is_alive():
+            self._expire(state, worker)
+            raise ModelError("timeout")
+        if state.error is not None:
+            raise state.error
+        return parse_reply(state.raw)
 
 
 # --- answer grading -----------------------------------------------------------
@@ -519,7 +594,10 @@ def base_result(fixture, run, seed, prompt_sha):
             "cards": list(fixture.cards), "cards_cited": [], "error": None, "detail": None}
 
 
-def call_model(client, fixture, run, prompt, settings, clock):
+def call_model(client, fixture, run, prompt, settings, clock, limit=None):
+    """One call. `limit` is the wall time this call may take: the per-call timeout, or
+    less when the run budget runs out first, and then a timeout is recorded as `budget`."""
+    limit = settings.timeout if limit is None else limit
     seed = settings.seed + run - 1
     res = base_result(fixture, run, seed, prompt["sha256"])
     payload = {"model": settings.model_id,
@@ -531,18 +609,21 @@ def call_model(client, fixture, run, prompt, settings, clock):
                "stream": False}
     started = clock()
     try:
-        reply = client.chat(payload, settings.timeout)
+        reply = client.chat(payload, limit)
     except ModelError as exc:
         res["status"] = "error"
         res["error"] = exc.kind
         res["detail"] = redact(exc.detail or "", settings.key)[:ERROR_EXCERPT] or None
+        if exc.kind == "timeout" and limit < settings.timeout:
+            res["error"] = "budget"
+            res["detail"] = "run budget (--max-seconds) ran out during the call"
     else:
         content = redact(reply.content, settings.key).encode("utf-8")
         res["answer_cut"] = len(content) > ANSWER_CAP
         res["answer"] = content[:ANSWER_CAP].decode("utf-8", "ignore")
-        res["finish_reason"] = reply.finish_reason
-        res["usage"] = reply.usage
-        res["model"] = reply.model
+        res["finish_reason"] = redact_value(reply.finish_reason, settings.key)
+        res["usage"] = redact_value(reply.usage, settings.key)
+        res["model"] = redact_value(reply.model, settings.key)
         grade_result(res, fixture)
     res["seconds"] = round(clock() - started, 3)
     return res
@@ -567,20 +648,25 @@ def execute(plan, client, settings, prompts, clock, on_result):
     """Run the plan in order. Returns (results run so far, stop reason or None)."""
     results, fails, stop = [], 0, None
     started = clock()
+    left = settings.max_seconds
     try:
         for run, fixture in plan:
             if stop is None:
-                if clock() - started >= settings.max_seconds:
+                left = settings.max_seconds - (clock() - started)
+                if left <= 0:
                     stop = "budget"
                 elif fails >= BREAKER_LIMIT:
                     stop = "breaker"
             if stop is not None:
                 continue
-            res = call_model(client, fixture, run, prompts[fixture.name], settings, clock)
+            res = call_model(client, fixture, run, prompts[fixture.name], settings, clock,
+                             limit=min(settings.timeout, left))
             results.append(res)
             on_result(res)
             if res["status"] == "error":
-                if res["error"] in STOP_HTTP:
+                if res["error"] == "budget":
+                    stop = "budget"
+                elif res["error"] in STOP_HTTP:
                     stop = f"config:{res['error']}"
                 elif counts_toward_breaker(res["error"]):
                     fails += 1
