@@ -566,15 +566,16 @@ class ExportCardsDirTest(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_cards_dir_outside_the_allowed_roots_is_refused(self):
-        outside = self.base / ".." / ".." / "outside-cards"
-        outside.mkdir(parents=True, exist_ok=True)
+        outside_root = tempfile.mkdtemp(prefix="outside-cards-")
+        outside = Path(outside_root) / "cards"
         try:
+            outside.mkdir()
             self.write_card(outside / "vmcore" / "outside.md", "outside", "vmcore")
             result = self.run_export("--cards-dir", str(outside), "--out", str(self.out))
             self.assertEqual(result.returncode, 2)
             self.assertIn("is outside", result.stderr)
         finally:
-            shutil.rmtree(outside, ignore_errors=True)
+            shutil.rmtree(outside_root, ignore_errors=True)
 
     def test_plain_run_and_check_behave_as_before(self):
         result = self.run_export()
