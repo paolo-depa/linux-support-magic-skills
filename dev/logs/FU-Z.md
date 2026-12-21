@@ -35,3 +35,4 @@ FU-6 needed no change: its bullets already read `<card-id>: approved` (the sar-r
 
 STATUS: DONE
 cost: in=90000 out=12000 (estimate)
+- Push (T080) done 2026-12-21 at the human's request: 9300984..65c98de  main -> main
