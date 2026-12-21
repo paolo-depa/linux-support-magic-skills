@@ -10,7 +10,7 @@ tools: [ipmitool]
 artifacts: [live]
 symptoms: [BMC event log entries, SEL shows Pre-Init, BMC log time is wrong, clear the BMC event log]
 verified: unverified
-risk: intrusive
+risk: disruptive
 updated: 2026-12-04
 sources: [https://raw.githubusercontent.com/ipmitool/ipmitool/master/doc/ipmitool.1.in, https://raw.githubusercontent.com/ipmitool/ipmitool/master/lib/ipmi_sel.c]
 ---
