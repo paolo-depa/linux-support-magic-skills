@@ -42,7 +42,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: they run or trace a program, so they change state; the risk class is a risk call.
    - Options: intrusive or disruptive.
    - Recommendation: keep intrusive with a `CONFIRM WITH HUMAN` line.
-   - Status: open.
+   - Status: open; triaged in RB-1 (2026-12-21): the tree already follows the recommendation (the `ldd`, `valgrind` and ASan cards are `risk: intrusive`, each with a `CONFIRM WITH HUMAN` line, `strace` the same), so no card edit is pending; the risk class itself is the human's call, see dev/logs/RB-1.md.
 
 6. Card-level `verified` read per tool, rather than the lowest tag overall.
    - Context: a card about one tool can show `verified: man` because unrelated grep rows pass, while no text for the subject tool was checked.
