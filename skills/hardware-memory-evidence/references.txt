@@ -18,3 +18,4 @@ smartctl-ata-attribute-table-columns-pre-fail-and-failing-now
 smartctl-scsi-sas-health-source-and-pending-defects-log
 sg-ses-read-pages-es-ed-and-join-for-enclosure-state
 ipmi-bmc-in-band-access-and-sel-read-first-pass
+ipmi-sel-read-triage-clock-and-clear

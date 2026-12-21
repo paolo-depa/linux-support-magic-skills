@@ -2188,3 +2188,13 @@ A card that declares `tool: T` shows `verified` per ADR 0015: the lowest tag ove
 | Old claim | Finding | Source |
 | - | - | - |
 | strace-output-line-formats had `verified: man`, although the card teaches strace output and its three Commands rows are `grep` over a saved trace file; no row runs strace and no strace text was checked for any family | `verified: unverified` with `tool: strace`: no command row is led by `strace`, so ADR 0015 decision 5 sets `unverified`. The row tags stay `man` (each `grep` flag was checked against grep's man page); only the card-level value changes | dev/adr/0015-verified-per-subject-tool.md decisions 5 and 9 and the Context (the T061 case of dev/decisions.md entry 6); the card's Commands rows: grep -n "^--- ", grep -n "^+++ ", grep -n "= -1 " (all led by grep, all `man`) |
+
+## FU-4: FU pass-2 review (2026-12-21)
+
+Claims weakened or narrowed in three cards after the FU writer lanes. No tag changed.
+
+| Old claim | Finding | Source |
+| - | - | - |
+| nvme-smart-log-critical-warning-bit-and-field-texts: "nvme-cli 3.0 and later use `log smart`; earlier versions use `smart-log`" as a firm release split; the nvme 3.2 binary "prints" `available_spare` and `percentage_used` | The 3.2 man page calls `smart-log` the form before 3.0 and a deprecated alias in 3.x; the first release with `log smart` is not checked. The binary only contains those names (found with `strings`); printed output needs root and was not run | dev/logs/T075b.md rows NV-1 and NV-7; dev/cache/e13-sources/R/libnvme-types.h |
+| debuginfo-package-per-family: only "SLES 15 SP7 and SLES 16 debuginfo enablement was not checked" | The sles15sp6 install row has no repository-enable step either; the card now says SLES may need a Debuginfo repository enabled first, unchecked for SP6, SP7 and SLES 16 | the card's own Commands rows; zypper(8) install section (host man page) names no debuginfo repository |
+| sar-block-device-paging-and-network-reports: `-B` "columns" listed as `pgpgin/s pgpgout/s fault/s majflt/s` | The list is the start of the `-B` output; the man page continues with pgfree/s, pgscank/s, pgscand/s and more | host sar(1), sysstat 12.8.1 |

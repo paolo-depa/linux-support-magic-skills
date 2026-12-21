@@ -17,14 +17,15 @@ updated: 2026-12-03
 # nfsiostat RTT versus execution time per NFS operation
 
 ## Summary
-nfsiostat reads `/proc/self/mountstats` and shows avg RTT, avg exe and avg queue; they do not split network from server.
+nfsiostat reads `/proc/self/mountstats` and shows avg RTT, avg exe and avg queue per NFS operation. Read them together: an exe value well above RTT means time is spent outside the send-to-reply span. The averages do not split network time from server time, so do not blame the filer from them alone.
 
 ## Details
 - avg RTT: send RPC until reply; avg exe: hand to kernel until completion, includes RTT; avg queue: task created until transmitted (nfsiostat man, HEAD).
 - So an exe-over-RTT gap is time outside send-to-reply.
-- nfsiostat shows READ, WRITE and READ_PLUS only; `mountstats` with no sub-command prints per-op backlog wait, RTT and execute time (mountstats man, mountstats.py HEAD).
+- The default nfsiostat report shows per-operation sections for READ, WRITE and READ_PLUS; `mountstats` with no sub-command prints per-op backlog wait, RTT and execute time (mountstats man, mountstats.py HEAD).
 - First interval report covers since mount; `mountstats -f` reads a file, `-S` diffs a since-file.
-- Per-op line: queue 5, RTT 6, exe 7, errors 8 (nfs-iostat.py); `/proc/PID/mountstats` is owner-only, lists all mounts, only NFS adds stats.
+- Per-op line: queue 5, RTT 6, exe 7, errors 8 (nfs-iostat.py).
+- To verify (unverified): whether `/proc/PID/mountstats` is readable only by its owner; the same file is expected to list all mounts, with only NFS adding stats.
 - if exe far above RTT -> look before send or after reply, not the filer alone.
 
 ## Commands
