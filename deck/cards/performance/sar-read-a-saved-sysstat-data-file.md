@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sar, sadf]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [read sa file from another host, sar -f shows nothing, Invalid system activity file, sar times off by hours]
 verified: unverified
 risk: read-only

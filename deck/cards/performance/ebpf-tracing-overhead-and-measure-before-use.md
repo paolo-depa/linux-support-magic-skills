@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [bpftrace, biolatency, ext4slower, runqlat, strace]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [tracing overhead on a production server, zero overhead tracing claim, tracing slows the host, which trace tool gets expensive at high event rates]
 verified: none
 risk: read-only
