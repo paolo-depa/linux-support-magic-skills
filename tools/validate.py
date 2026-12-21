@@ -49,6 +49,8 @@ DEFINITION_MARKERS = (" is ", " are ", " means ", " names ", " holds ",
 SESSION_MARKERS = ("crash> ", "gdb> ", " -ex ", " -iex ", "-ex '")
 PATH_TOKEN_RE = re.compile(r"(?:^|\s)/\S")
 REDIRECT_RE = re.compile(r"(?<![<>&])(>>?)(?![>&])\s*(\S+)")
+# A `<NAME>` placeholder such as `<PID>`; its closing `>` is not a redirect.
+ANY_PLACEHOLDER_RE = re.compile(r"<[A-Za-z_][\w-]*>")
 # Verbs and flags that write state; a heuristic, so a match needs a check.
 # A verb counts only as the command word of a pipeline segment, so a search
 # pattern such as `grep kill` or `journalctl -g shutdown` does not match.
@@ -144,17 +146,25 @@ def state_changing(command):
     redirections into `/proc` or `/sys`, `echo` with a redirection, and a list
     of verbs and flags known to write state. A match means a human must check
     whether a `CONFIRM WITH HUMAN:` line is needed.
+
+    Two exemptions: a `>` that closes a `<NAME>` placeholder (as in
+    `cat /proc/<PID>/syscall`) is not a redirect, and `modprobe
+    --dump-modversions` only reads a module, so it is not state-changing.
     """
     if re.search(r"\bsysctl\s+-w\b", command):
         return True
     match = re.search(r"\bsysctl\b(.*)", command)
     if match and re.search(r"\b[A-Za-z0-9_.*/-]+\s*=", match.group(1)):
         return True
-    for redirect in REDIRECT_RE.finditer(command):
-        if redirect.group(2).startswith(("/proc", "/sys")):
+    # Placeholders are blanked to the same length, so the `>` that closes one
+    # is no longer seen by REDIRECT_RE; positions still index `command`.
+    masked = ANY_PLACEHOLDER_RE.sub(lambda m: "_" * len(m.group(0)), command)
+    for redirect in REDIRECT_RE.finditer(masked):
+        target = command[redirect.start(2):redirect.end(2)]
+        if target.startswith(("/proc", "/sys")):
             return True
     if re.search(r"\becho\b", command):
-        tail = command[command.find("echo"):]
+        tail = masked[masked.find("echo"):]
         if REDIRECT_RE.search(tail):
             return True
     for segment in SEGMENT_SPLIT_RE.split(command):
@@ -169,7 +179,8 @@ def state_changing(command):
         if not words:
             continue
         head = words[0].rsplit("/", 1)[-1]
-        if head in STATE_WORDS and not (head == "mount" and len(words) == 1):
+        if head in STATE_WORDS and not (head == "mount" and len(words) == 1) \
+                and not (head == "modprobe" and words[1:2] == ["--dump-modversions"]):
             return True
         if head not in READER_WORDS and "drop_caches" in segment:
             return True

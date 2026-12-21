@@ -306,6 +306,54 @@ This card exists only to prove that the validator accepts the topic named in its
                         "systemctl status kdump", "dmesg -T"):
             self.assertFalse(validate.state_changing(command), command)
 
+    def test_placeholder_closing_bracket_is_not_a_redirect(self):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import validate
+        finally:
+            sys.path.remove(str(TOOLS))
+        for command in ("cat /proc/<PID>/syscall",
+                        "cat /proc/<PID>/stack | head -n 5",
+                        "ls /sys/<DEVICE>/block"):
+            self.assertFalse(validate.state_changing(command), command)
+        # A real redirect after a placeholder is still detected.
+        self.assertTrue(validate.state_changing(
+            "cat /proc/<PID>/syscall > /sys/foo/bar"))
+
+    def test_real_redirects_into_proc_or_sys_still_flagged(self):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import validate
+        finally:
+            sys.path.remove(str(TOOLS))
+        for command in ("echo 1 > /proc/sys/vm/drop_caches",
+                        "echo x>/sys/foo/bar",
+                        "echo 1 >> /proc/sys/kernel/printk",
+                        "printf 1 > /sys/kernel/mm/x",
+                        "tee /proc/sys/vm/drop_caches",
+                        "echo 3 >/proc/sys/vm/drop_caches"):
+            self.assertTrue(validate.state_changing(command), command)
+
+    def test_modprobe_dump_modversions_is_read_only(self):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import validate
+        finally:
+            sys.path.remove(str(TOOLS))
+        for command in ("modprobe --dump-modversions <KO>",
+                        "sudo modprobe --dump-modversions ./foo.ko"):
+            self.assertFalse(validate.state_changing(command), command)
+
+    def test_modprobe_load_and_remove_still_state_changing(self):
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import validate
+        finally:
+            sys.path.remove(str(TOOLS))
+        for command in ("modprobe <MODULE>", "modprobe -r <MODULE>",
+                        "sudo modprobe -r foo"):
+            self.assertTrue(validate.state_changing(command), command)
+
     def test_lints_warn_without_changing_the_exit_code(self):
         self.mutate("vmcore/read-kernel-release-from-vmcore.md",
                     "| all | `crash --osrelease <VMCORE>` | man |",
