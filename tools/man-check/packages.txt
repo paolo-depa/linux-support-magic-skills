@@ -172,3 +172,10 @@ debuginfod-find rhel:libdebuginfod1 sles:libdebuginfod1 debian:libdebuginfod1t64
 
 subscription-manager rhel:subscription-manager
 # Tool name equals package name on rhel/AlmaLinux; sles/debian: not used in any row; human-approved in N5-D4 (2026-12-14).
+
+# ipmitool and nvme (nvme-cli): no entry on purpose. No repository document
+# names the rhel, sles or debian package that provides either binary: the
+# cards say distro packages are not checked (ipmi-sel-read-triage-clock-and-clear,
+# nvme-smart-log-critical-warning-bit-and-field-texts) and dev/e13b-fact-survey.md
+# and dev/e13e-fact-survey.md mark the family packages not checked. Until a
+# family's package is settled from a recorded source, its rows report tool-missing.

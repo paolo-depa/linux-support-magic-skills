@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [crash, dnf]
 artifacts: [debuginfo, vmlinux]
 symptoms: [where is vmlinux in debuginfo, module debug files, kernel-debuginfo-common, crash cannot find vmlinux]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-04
 ---
@@ -31,7 +31,7 @@ A kernel debuginfo package installs a vmlinux with DWARF, and per family module 
 | Family | Command | Verified |
 | - | - | - |
 | all | `crash <VMLINUX> <VMCORE>` | man |
-| rhel | `dnf repoquery -l kernel-debuginfo-<KVER>` | unverified |
+| rhel | `dnf repoquery -l kernel-debuginfo-<KVER>` | man |
 
 ## Pitfalls
 - The sles `.gz` is not the DWARF file.

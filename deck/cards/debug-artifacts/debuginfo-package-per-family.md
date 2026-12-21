@@ -31,7 +31,7 @@ The kernel's DWARF comes as a separate package whose version must equal the dump
 | - | - | - |
 | rhel | `rpm -q kernel-debuginfo-<KVER>` | man |
 | rhel | `dnf repoquery kernel-debuginfo-<KVER>` | unverified |
-| sles | `zypper search -s kernel-default-debuginfo` | unverified |
+| sles | `zypper search -s kernel-default-debuginfo` | man |
 | debian | `dpkg -s linux-image-<KVER>-dbg` | man |
 | debian | `apt-cache policy linux-image-<KVER>-dbg` | unverified |
 CONFIRM WITH HUMAN: enables a RHEL 9 debug repository (entitlement or network needed).

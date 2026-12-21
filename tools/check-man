@@ -18,7 +18,10 @@ Usage:
 
 Dry run is the default and never writes a card. Container images, man text and
 `--help` text are cached under `dev/cache/man-check/<image>/<tool>.{man,help}`,
-with a `<tool>.missing` marker when the tool is absent.
+with a `<tool>.missing` marker when the tool is absent. The `--help` text of
+each subcommand a row names is cached as `<tool>.<subcommand>.help` (for
+example `zypper.install.help`); it is written only when `<tool> <subcommand>
+--help` exits 0.
 """
 
 import argparse
@@ -379,9 +382,11 @@ def probe_candidates(offline):
     return [{"image": image, **cached[image]} for image in CANDIDATES]
 
 
-def collect_script(tools, packages):
+def collect_script(tools, packages, subs=()):
     tool_list = " ".join(shlex.quote(tool) for tool in tools)
     package_list = " ".join(shlex.quote(pkg) for pkg in packages)
+    sub_lines = "\n".join(
+        f"sub_help {shlex.quote(tool)} {shlex.quote(sub)}" for tool, sub in subs)
     return f"""set -u
 export DEBIAN_FRONTEND=noninteractive
 export MANPAGER=cat PAGER=cat MANWIDTH=120 MAN_KEEP_FORMATTING=1
@@ -441,6 +446,23 @@ command -v man >>"$log" 2>&1 || echo "man: not found" >>"$log"
 man --version >>"$log" 2>&1 || true
 (rpm -q man-db man 2>&1 || true) >>"$log"
 (dpkg -l man-db 2>&1 | tail -1 || true) >>"$log"
+sub_help() {{
+  tool="$1"
+  sub="$2"
+  command -v "$tool" >/dev/null 2>&1 || return 0
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 20 "$tool" "$sub" --help </dev/null >"/out/$tool.$sub.help.tmp" 2>&1
+  else
+    "$tool" "$sub" --help </dev/null >"/out/$tool.$sub.help.tmp" 2>&1
+  fi
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    mv "/out/$tool.$sub.help.tmp" "/out/$tool.$sub.help"
+  else
+    rm -f "/out/$tool.$sub.help.tmp"
+    echo "subcommand help: $tool $sub --help exit $rc, no help cached" >>"$log"
+  fi
+}}
 for tool in {tool_list}; do
   if command -v "$tool" >/dev/null 2>&1; then
     MANPAGER=cat PAGER=cat MANWIDTH=120 MAN_KEEP_FORMATTING=1 man "$tool" </dev/null >"/out/$tool.man" 2>/dev/null || true
@@ -454,24 +476,44 @@ for tool in {tool_list}; do
     : >"/out/$tool.missing"
   fi
 done
+{sub_lines}
 echo DONE
 """
 
 
-def collect_image(image, tools, offline):
+def subcommand_plan(image_name, pairs):
+    """Return the (tool, subcommand) pairs whose help is not cached yet.
+
+    A tool marked `.missing` is skipped: its rows are tool-missing before any
+    subcommand help is read, so collecting help for it would be wasted work.
+    """
+    directory = cache_dir(image_name)
+    plan = []
+    for tool, sub in sorted(set(pairs)):
+        if (directory / f"{tool}.missing").exists():
+            continue
+        if (directory / f"{tool}.{sub}.help").exists():
+            continue
+        plan.append((tool, sub))
+    return plan
+
+
+def collect_image(image, tools, offline, subs=()):
     directory = cache_dir(image.name)
     directory.mkdir(parents=True, exist_ok=True)
     wanted = [tool for tool in tools if not tool_cached(image.name, tool)]
-    if not wanted:
+    wanted_subs = subcommand_plan(image.name, subs)
+    if not wanted and not wanted_subs:
         return
     if offline:
         return
     packages = []
-    for tool in wanted:
+    sub_tools = [tool for tool, _ in wanted_subs]
+    for tool in wanted + [tool for tool in sub_tools if tool not in wanted]:
         package, _ = package_for(PACKAGES, tool, image.family)
         if package and package != "none" and package not in packages:
             packages.append(package)
-    script = collect_script(wanted, packages)
+    script = collect_script(wanted, packages, wanted_subs)
     command = ["podman", "run", "--rm", "-v", f"{directory}:/out", image.name,
                "/bin/sh", "-c", script]
     last = None
@@ -645,19 +687,23 @@ def split_note(checks):
 def build_report(cards, offline):
     rows = parse_cards(cards)
     needs = {}
+    sub_needs = {}
     for row in rows:
         if row.reason:
             continue
         for unit in row.units:
             for image in images_for(row.family):
                 needs.setdefault(image, set()).add(unit.tool)
+                for word in unit.subcommands:
+                    sub_needs.setdefault(image, set()).add((unit.tool, word))
 
     image_status = {}
     for image in sorted(needs, key=lambda item: item.name):
         status, reason = ensure_image(image.name, offline)
         image_status[image.name] = (status, reason)
         if status in ("present", "pulled"):
-            collect_image(image, sorted(needs[image]), offline)
+            collect_image(image, sorted(needs[image]), offline,
+                          sorted(sub_needs.get(image, ())))
 
     candidates = probe_candidates(offline)
 
