@@ -590,6 +590,164 @@ class KmsgTest(unittest.TestCase):
         self.assertEqual(result, "found", detail)
         self.assertNotIn("stripped", detail)
 
+    # C-2 limitation, P-1: the strip applies only at a pr_* or net_*_ratelimited call.
+
+    def test_pr_fmt_bare_printk_is_not_stripped(self):
+        # C-2 stub: printk(KERN_ERR ...) in a pr_fmt("TCP: ") file. Was found before P-1.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace('\tpr_err("out of memory -- consider tuning tcp_mem\\n");',
+                                           '\tprintk(KERN_ERR "out of memory -- consider tuning tcp_mem\\n");'))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_pr_fmt_pr_info_call_site_is_stripped(self):
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace("pr_err(", "pr_info("))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_pr_fmt_net_ratelimited_call_site_is_stripped(self):
+        # The real tcp.c line at every tag (net_info_ratelimited, not pr_info).
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   '#define pr_fmt(fmt) "TCP: " fmt\n\n'
+                   'static void x(void)\n{\n'
+                   '\tif (out_of_socket_memory)\n'
+                   '\t\tnet_info_ratelimited("out of memory -- consider tuning tcp_mem\\n");\n}\n')
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_pr_fmt_dev_err_call_site_is_not_stripped(self):
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace('\tpr_err("out of memory -- consider tuning tcp_mem\\n");',
+                                           '\tdev_err(dev, "out of memory -- consider tuning tcp_mem\\n");'))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_pr_fmt_strip_needs_an_applying_call_in_the_file(self):
+        # A bare printk of the same text does not block a pr_err of it: the pr_err applies.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT + 'static void y(void)\n{\n'
+                   '\tprintk(KERN_ERR "out of memory -- consider tuning tcp_mem\\n");\n}\n')
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    # -- P-FX: a closed call stops owning literals; a directive line resets --
+
+    P2_CASE1 = ('\tdev_err(dev, "%s", pr_state(x) ? '
+                '"out of memory -- consider tuning tcp_mem\\n" : "z");\n')
+
+    P2_CASE2 = ('#define LOG() pr_err(fmt)\n'
+                'static const char *m = "out of memory -- consider tuning tcp_mem\\n";\n')
+
+    def test_pr_fmt_nested_pr_state_inside_dev_err_is_not_stripped(self):
+        # P-2 case 1: the nested pr_state( must not hand the literal to pr_*.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace('\tpr_err("out of memory -- consider tuning tcp_mem\\n");',
+                                           self.P2_CASE1))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_pr_fmt_closed_define_call_does_not_own_the_next_literal(self):
+        # P-2 case 2: a #define body's pr_err must not carry over to the next statement.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   '#define pr_fmt(fmt) "TCP: " fmt\n\n' + self.P2_CASE2)
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+        # No pr_fmt at all: the literal is not prefixed, so it is checked as written.
+        self.write("v6.1", "net/ipv4/tcp.c", self.P2_CASE2)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_pr_fmt_unclosed_define_call_does_not_carry_over(self):
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   '#define pr_fmt(fmt) "TCP: " fmt\n\n'
+                   '#define LOG(x) pr_err(x\n'
+                   'static const char *m = "out of memory -- consider tuning tcp_mem\\n";\n')
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_pr_fmt_positive_controls_stay_found(self):
+        # pr_info and net_info_ratelimited still apply the prefix: found, with the note.
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        for call in ('\tpr_info("out of memory -- consider tuning tcp_mem\\n");\n',
+                     '\tnet_info_ratelimited("out of memory -- consider tuning tcp_mem\\n");\n'):
+            self.write("v6.1", "net/ipv4/tcp.c",
+                       self.TCP_PR_FMT.replace('\tpr_err("out of memory -- consider tuning tcp_mem\\n");\n',
+                                               call))
+            result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+            self.assertEqual(result, "found", detail)
+            self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_pr_fmt_outer_pr_call_owns_a_nested_call_literal(self):
+        # The outermost call decides: pr_info is open around helper(x), so LIT is its.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace(
+                       '\tpr_err("out of memory -- consider tuning tcp_mem\\n");\n',
+                       '\tpr_info("%s", helper(x) ? '
+                       '"out of memory -- consider tuning tcp_mem\\n" : "z");\n'))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_preprocessor_if_line_does_not_reset_an_open_call(self):
+        # An #if inside an open pr_info argument list keeps pr_info for the literal after it.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace(
+                       '\tpr_err("out of memory -- consider tuning tcp_mem\\n");\n',
+                       '\tpr_info("%s",\n#if DEBUG\n\t\tdev_name,\n#endif\n'
+                       '\t\t"out of memory -- consider tuning tcp_mem\\n");\n'))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_literal_call_groups_outermost_open_call_decides(self):
+        self.assertEqual(kmsg.literal_call_groups('pr_info("a", f(x) ? "b" : "c");'),
+                         [["pr_info", "a"], ["pr_info", "b"], ["pr_info", "c"]])
+        self.assertEqual(kmsg.literal_call_groups('dev_err(d, "%s", g(x) ? "b" : "c");'),
+                         [["dev_err", "%s"], ["dev_err", "b"], ["dev_err", "c"]])
+        self.assertEqual(kmsg.literal_call_groups('if (x) pr_info("a");'),
+                         [["pr_info", "a"]])
+        self.assertEqual(kmsg.literal_call_groups('#define M(x) pr_err(x)\n"b";'),
+                         [[None, "b"]])
+
+    def test_literal_call_groups_name_the_format_call(self):
+        self.assertEqual(kmsg.literal_call_groups('pr_err("a" "b"); dev_err(d, "c");'),
+                         [["pr_err", "ab"], ["dev_err", "c"]])
+        self.assertEqual(kmsg.literal_call_groups('net_info_ratelimited("x\\n");'),
+                         [["net_info_ratelimited", "x\\n"]])
+        self.assertEqual(kmsg.literal_call_groups('f("a" /* pr_info( */ "b");'),
+                         [["f", "ab"]])
+
     def test_placeholder_is_substituted_in_the_signature(self):
         self.assertEqual(kmsg.signature("Abort status: 0x<STATUS>"), "Abort status")
         self.assertEqual(

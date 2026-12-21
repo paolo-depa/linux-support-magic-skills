@@ -110,6 +110,25 @@ PR_FMT_DEFINE = re.compile(
     r'("(?:\\.|[^"\\\n])*")[ \t]*fmt\b',
     re.MULTILINE)
 
+# The call names that apply the file's pr_fmt prefix: the pr_* family (pr_info,
+# pr_cont, ...) and net_*_ratelimited (net_info_ratelimited, ...). pr_fmt itself
+# is a define, not a printing call. A bare printk or dev_* call does not apply it.
+PR_FMT_CALL = re.compile(r"^(?:pr_(?!fmt$)[a-z_]+|net_[a-z]+_ratelimited)$")
+
+# A string literal, a comment, a statement boundary, a preprocessor directive
+# start (`#` first on its line), a call name (an identifier directly followed by
+# `(`), or a bare parenthesis. The call name is what a literal's format call is;
+# the parentheses let a closed call stop owning the literals after it.
+CALL_OR_LITERAL = re.compile(
+    r'"(?:\\.|[^"\\\n])*"'
+    r'|/\*.*?\*/'
+    r'|//[^\n]*'
+    r'|[;{}]'
+    r'|(?:^|(?<=\n))[ \t]*#'
+    r'|\b([A-Za-z_][A-Za-z0-9_]*)[ \t\n]*\('
+    r'|[()]',
+    re.DOTALL)
+
 # Topics whose backticked spans may quote kernel text with no keyword.
 KERNEL_LOG_TOPICS = ("kernel-log", "system-log")
 
@@ -146,6 +165,9 @@ SOURCE_TOKEN = re.compile(
 
 # The statement list of a cached file, keyed by path and file identity.
 STATEMENT_CACHE = {}
+
+# The (call, literal) groups of a cached file, keyed the same way.
+CALL_GROUP_CACHE = {}
 
 
 class CheckError(Exception):
@@ -494,6 +516,105 @@ def contains_run(haystack, needle):
                for i in range(len(haystack) - span + 1))
 
 
+def directive_end(text, start):
+    """The offset of the newline that ends the directive line begun before start.
+
+    A backslash before a newline continues the directive onto the next line.
+    """
+    pos = start
+    while True:
+        newline = text.find("\n", pos)
+        if newline == -1:
+            return len(text)
+        if newline == 0 or text[newline - 1] != "\\":
+            return newline
+        pos = newline + 1
+
+
+def outer_call(stack):
+    """The outermost open named call, or None: the call that prints the literal.
+
+    A nested call inside the arguments (`dev_err(d, "%s", pr_state(x) ? ...)`)
+    does not take the literal from the call that encloses it.
+    """
+    for name in stack:
+        if name is not None:
+            return name
+    return None
+
+
+def literal_call_groups(text):
+    """(call, literal) per string group of each statement, as the printing call sees it.
+
+    A group is what source_statements joins: adjacent literals, comments ignored.
+    The call is the outermost named call whose parenthesis is still open at the
+    literal, or None. Every `(` is pushed on a stack (None for a bare one) and
+    every `)` pops it, so a closed call stops owning later literals. `;`, `{`
+    and `}` clear the stack. A preprocessor directive line drops the parentheses
+    it opened when it ends, so a `#define` body cannot carry its call onward; the
+    open calls around a directive (`#if` inside an argument list) are kept.
+    """
+    groups, current, last_end = [], None, 0
+    stack, directive = [], None
+    for match in CALL_OR_LITERAL.finditer(text):
+        token = match.group(0)
+        if directive is not None and match.start() >= directive[1]:
+            del stack[directive[0]:]
+            current, directive = None, None
+        if token.startswith('"'):
+            gap = COMMENT.sub("", text[last_end:match.start()])
+            if current is not None and gap.strip() == "":
+                current[1] += token[1:-1]
+            else:
+                current = [outer_call(stack), token[1:-1]]
+                groups.append(current)
+            last_end = match.end()
+        elif token in (";", "{", "}"):
+            current, stack = None, []
+            last_end = match.end()
+        elif token.lstrip().startswith("#"):
+            directive = (len(stack), directive_end(text, match.end()))
+        elif match.group(1):
+            stack.append(match.group(1))
+        elif token == "(":
+            stack.append(None)
+        elif token == ")":
+            if stack:
+                stack.pop()
+    return groups
+
+
+def cached_call_groups(path):
+    """The (call, literal) groups of one cached file, rebuilt only when it changes."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return []
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if key not in CALL_GROUP_CACHE:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return []
+        CALL_GROUP_CACHE[key] = literal_call_groups(expand_string_macros(text))
+    return CALL_GROUP_CACHE[key]
+
+
+def pr_call_site(path, quote):
+    """True when the quote's signature is printed by a pr_fmt-applying call in path.
+
+    Only a literal under such a call counts, so a bare printk in a file with a
+    pr_fmt does not get the prefix stripped.
+    """
+    sig = signature(quote)
+    if sig is None:
+        return False
+    target = norm_text(sig)
+    return any(call is not None and PR_FMT_CALL.match(call) is not None
+               and target in norm_text(normalize_source(literal))
+               for call, literal in cached_call_groups(path))
+
+
 def cached_statements(path):
     """The statement list of one cached file, rebuilt only when the file changes."""
     try:
@@ -566,7 +687,11 @@ def check_message(message, source, tag, offline, shorthand=True):
 
     quote, truncated = (cut_at_ellipsis(strip_prefix(message))
                         if shorthand else (message, False))
+    unstripped = quote
     quote, stripped = strip_pr_fmt(quote, prefix)
+    if stripped and not pr_call_site(cached, quote):
+        # The file's pr_fmt does not apply to the call that prints this text.
+        quote, stripped = unstripped, False
     result, detail = first_pass(quote, source["path"], tag, flat)
 
     if result in ("changed", "absent") or (result == "not-checkable" and detail == NO_SIGNATURE):
