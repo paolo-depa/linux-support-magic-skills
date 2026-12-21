@@ -1,0 +1,18 @@
+#! title: Binary reverse engineering
+#! description: Use when you must understand a binary you did not build: stripped or PIE executables, crashes without symbols, disassembly at a faulting instruction, or build-id and debuginfod lookups. Read-only path.
+#! compatibility: Needs a shell on the analysis host.
+#! topics: binary-analysis, debug-artifacts
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+elf-headers-and-notes-with-readelf
+elf-symbol-tables-and-stripped-binaries
+disassemble-around-the-crash-pc
+dwarf-sections-and-split-debug-files
+faulting-instruction-to-fault-address
+shared-library-needs-without-running-the-binary
+x86-64-registers-and-calling-convention
+x86-64-syscall-registers-at-a-crash
+stripped-binary-crash-without-symbols
+pie-address-to-file-offset-in-a-core
+build-id-links-binary-core-and-debug-file
+debuginfod-lookup-by-build-id
+debuginfod-urls-make-analysis-tools-contact-servers

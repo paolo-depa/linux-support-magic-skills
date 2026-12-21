@@ -1,0 +1,20 @@
+#! title: Debug artifact building
+#! description: Use when a dump exists but its debug artifacts are missing or mismatched: no debuginfo, vmlinux release differs from the dump, out-of-tree module symbols, or a userland build needs debug info. Get or build them.
+#! compatibility: Needs a shell on the analysis host with the dump or core, a package manager and a build tree, or the pasted lines alone.
+#! topics: debug-artifacts
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+kernel-config-debug-options-read-from-running-kernel-or-vmcore
+kernel-flavor-suffix-and-debuginfo-package-names-per-family
+debug-kernel-flavor-is-not-the-debuginfo-package
+debuginfod-urls-make-analysis-tools-contact-servers
+debuginfod-lookup-by-build-id
+debuginfo-package-per-family
+kernel-debuginfo-package-contents-vmlinux-and-module-files
+build-id-links-binary-core-and-debug-file
+userland-compiler-flags-for-debug-info-optimization-and-frame-pointers
+rpmbuild-debuginfo-debugsource-subpackages-and-build-id-link-macros
+debuild-dh-strip-dbgsym-packages-and-deb-build-options
+rebuild-crashed-kernel-build-environment-for-an-out-of-tree-module
+kernel-module-identity-vermagic-modinfo-and-module-symvers
+symbols-must-match-the-dump
+kernel-debug-info-dwarf-btf-options-and-what-btf-carries

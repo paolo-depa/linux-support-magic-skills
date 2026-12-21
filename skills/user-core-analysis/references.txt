@@ -1,0 +1,25 @@
+#! title: User-space core analysis
+#! description: Use when a user-space process crashed and you have a core file, a segfault line or an abort message: open the core in gdb, read the signal and crash frame, map symbols by build-id, then conclude.
+#! compatibility: Needs a shell on the analysis host with gdb, the core file and the crashed binary and libraries, or the pasted lines alone.
+#! topics: process-core, kernel-log, binary-analysis, debug-artifacts
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
+coredumpctl-find-and-extract-a-core
+core-dump-gates-rlimit-and-core-pattern
+core-file-not-written-checklist
+siginfo-si-code-names-and-values
+x86-fault-to-signal-and-si-code
+segfault-line-fields-and-visibility
+x86-user-trap-lines-ip-sp-error
+segfault-ip-to-library-offset
+gdb-open-a-core-and-read-the-crash-frame
+gdb-core-threads-and-frames
+gdb-core-missing-libraries-and-sysroot
+glibc-malloc-abort-messages-decode
+asan-report-decode
+valgrind-memcheck-report-decode
+strace-last-syscalls-before-a-crash
+strace-output-line-formats
+stripped-binary-crash-without-symbols
+pie-address-to-file-offset-in-a-core
+build-id-links-binary-core-and-debug-file
+debuginfod-lookup-by-build-id
