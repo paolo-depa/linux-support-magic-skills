@@ -4272,11 +4272,13 @@ class PipeChild:
         self.threads = []
 
     def finish(self, out=b"", err=b"", code=0):
-        """Write the output (pipes hold 64 KiB: more goes through a thread),
-        close the write ends and set the exit code."""
+        """Set the exit code, then write the output (pipes hold 64 KiB: more
+        goes through a thread) and close the write ends. The code comes first:
+        wait() does not block, so a reader that sees both EOFs before the code
+        is set would take the child for a timeout (F-1)."""
+        self.returncode = code
         for fd, data in ((self.out_w, out), (self.err_w, err)):
             self.feed(fd, data, close=True)
-        self.returncode = code
 
     def feed(self, fd, data, close=False):
         def work():
@@ -4315,6 +4317,22 @@ class PipeChild:
             if fd is not None:
                 with contextlib.suppress(OSError):
                     os.close(fd)
+
+
+class PipeChildTest(unittest.TestCase):
+    def test_finish_sets_the_exit_code_before_it_closes_a_pipe(self):
+        # F-1: wait() answers at once, so the code must be there before an EOF.
+        child = PipeChild(["tool"], {})
+        self.addCleanup(child.cleanup)
+        seen, real_close = [], os.close
+
+        def close(fd):
+            seen.append(child.returncode)
+            real_close(fd)
+        with mock.patch.object(os, "close", close):
+            child.finish(b"out", b"err", 3)
+        self.assertEqual(seen, [3, 3])
+        self.assertEqual(child.wait(), 3)
 
 
 class StreamingRunTest(unittest.TestCase):
@@ -6994,7 +7012,10 @@ class ContainerCase(LabFilesCase):
                 self.assertEqual(argv[0], "podman")
                 self.assertIsNone(call["input"])
                 self.assertNotIn(self.COMMAND, " ".join(argv))
-                self.assertFalse(any("rpm" in a or "hunter2" in a for a in argv), argv)
+                # The random temp root may spell "rpm" by chance: look only at the
+                # part of each argument that is not under it.
+                rest = [a.replace(str(self.root), "") for a in argv]
+                self.assertFalse(any("rpm" in a or "hunter2" in a for a in rest), argv)
         super().tearDown()
 
     def script_path(self):
@@ -7016,6 +7037,27 @@ class ContainerCase(LabFilesCase):
     def ct_dirs(self):
         vms = self.paths.vms
         return sorted(p.name for p in vms.iterdir()) if vms.exists() else []
+
+
+class ContainerRootNameTest(ContainerCase):
+    """F-1: a temp root whose random name holds "rpm" must not trip the tearDown
+    check that the command text stays out of the podman argv."""
+
+    def setUp(self):
+        real = tempfile.TemporaryDirectory
+        patch = mock.patch.object(
+            tempfile, "TemporaryDirectory",
+            lambda prefix=None: real(prefix=prefix, suffix="rpm-hunter2"))
+        patch.start()
+        self.addCleanup(patch.stop)
+        super().setUp()
+
+    def test_root_name_with_rpm_is_not_a_leak(self):
+        self.assertTrue(self.root.name.endswith("rpm-hunter2"))
+        outcome = self.step([(0, b"bash-5.2\n", b"")], timeout=5)
+        self.assertEqual(self.stub.argvs(), [self.golden_step()])
+        self.assertIn("rpm-hunter2", self.stub.argvs()[0][-4])
+        self.assertEqual(outcome.step["exit_code"], 0)
 
 
 class ContainerStepTest(ContainerCase):
