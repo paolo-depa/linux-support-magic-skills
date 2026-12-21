@@ -25,6 +25,7 @@ python3 tools/validate.py          # must report 0 errors
 python3 tools/export.py            # rewrites deck/index.jsonl
 python3 tools/export.py --check    # must be byte-identical on a clean tree
 python3 tools/eval.py              # recall@k over the questions
+python3 tools/levelc --dry-run     # Level C prompts only; a real run needs L3LLM_BASE_URL and L3LLM_API_KEY
 # all tools/test_*.py (CI runs each)
 ```
 

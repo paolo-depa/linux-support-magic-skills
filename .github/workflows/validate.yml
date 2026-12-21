@@ -49,5 +49,6 @@ jobs:
           done
 
 # Not run here yet: tools/check-man and tools/check-kmsg need container images and
-# the network, so they run on a schedule or by hand.
+# the network, so they run on a schedule or by hand. tools/levelc needs the model
+# endpoint (L3LLM_BASE_URL, L3LLM_API_KEY), so only its tests run here.
 # tools/build.py generates and checks skills/*/references, as the step above does.
