@@ -8,6 +8,7 @@ State: run tools/state for the deck counts; the history is in git log and dev/de
 Done: L1 (T002, T003), H1 (T004, T007, T008, T009, T017, T024, T025, T150, T151, T164), M1 (T011, T012, T013, T016, T018, T019), M1b (T152, T163, T165), L2 (T005, T014), M2 (T020-T023, 13 cards), M3 (T095, T090), H2 (T060, T079). G1, G2, G3 and G7 approved; T171 postponed.
 G3 approved 2026-12-01 with these decisions: (a) full review of every weaker-tier card until the E15 eval stop; (b) the skill skeleton is generated and the workflow written by hand; (c) E15 first. The review rule in `PROTOCOL.md` carries them.
 Next: see the newest handoff note under dev/logs/ (L0-handoff-1.md or later).
+- E6 close-out (2026-12-21): audit in dev/logs/E6-0.md; the 2 validate warnings diagnosed as documented false positives (dev/logs/E6-1.md); T067 verification report written (dev/logs/T067.md); T068 spot-check and T080 push remain the human's.
 Logs carry the per-task verdict; this section is a pointer, not the record.
 
 ## Runs
