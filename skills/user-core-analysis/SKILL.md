@@ -7,17 +7,17 @@ compatibility: "Needs a shell on the analysis host with gdb, the core file and t
 
 # User-space core analysis
 
-Read-only path from a core or segfault line to crashing frame and symbols. Keep cores out of this repo.
+Read-only path from core or segfault line to crashing frame and symbols. Keep cores out of this repo.
 
 ## Workflow
 
 1. Ask: binary and build, distro/release, core host, binary changed since crash, signal or abort line. Done when answered or unknown.
-2. Get core: `references/coredumpctl-find-and-extract-a-core.md`. If none, check `references/core-dump-gates-rlimit-and-core-pattern.md`, `references/core-file-not-written-checklist.md`. Done when core path or missing cause is named.
-3. Read signal: `references/siginfo-si-code-names-and-values.md`, `references/x86-fault-to-signal-and-si-code.md`, `references/segfault-line-fields-and-visibility.md`, `references/x86-user-trap-lines-ip-sp-error.md`. Done when signal and fault address are noted or unknown.
-4. Open core in gdb. First `references/debuginfod-urls-make-analysis-tools-contact-servers.md`, before gdb. Then `references/gdb-open-a-core-and-read-the-crash-frame.md`, `references/gdb-core-threads-and-frames.md`, `references/gdb-core-missing-libraries-and-sysroot.md`. Done when crashing thread and frame are named.
-5. Runtime reports: `references/glibc-malloc-abort-messages-decode.md`, `references/asan-report-decode.md`, `references/valgrind-memcheck-report-decode.md`, `references/strace-last-syscalls-before-a-crash.md`, `references/strace-output-line-formats.md`. Done when each report line is decoded or absent.
+2. Get core: `references/coredumpctl-find-and-extract-a-core.md`. If none, check `references/core-dump-gates-rlimit-and-core-pattern.md`, `references/core-file-not-written-checklist.md`. Done when core path or missing cause named.
+3. Read signal: `references/siginfo-si-code-names-and-values.md`, `references/x86-fault-to-signal-and-si-code.md`, `references/segfault-line-fields-and-visibility.md`, `references/x86-user-trap-lines-ip-sp-error.md`. Done when signal and fault address noted or unknown.
+4. Open core in gdb. First `references/debuginfod-urls-make-analysis-tools-contact-servers.md`. Then `references/gdb-open-a-core-and-read-the-crash-frame.md`, `references/gdb-core-threads-and-frames.md`, `references/gdb-core-missing-libraries-and-sysroot.md`. Done when crashing thread and frame named.
+5. Runtime reports: `references/glibc-malloc-abort-messages-decode.md`, `references/asan-report-decode.md`, `references/valgrind-memcheck-report-decode.md`, `references/strace-last-syscalls-before-a-crash.md`, `references/strace-output-line-formats.md`. Done when each line is decoded or absent.
 6. Map symbols: `references/stripped-binary-crash-without-symbols.md`, `references/pie-address-to-file-offset-in-a-core.md`, `references/segfault-ip-to-library-offset.md`, `references/build-id-links-binary-core-and-debug-file.md`, `references/debuginfod-lookup-by-build-id.md`. Before a debuginfod lookup or debug package install, write `CONFIRM WITH HUMAN: <impact>` and wait for yes. Done when each frame is symbol-matched or unresolved.
-7. Conclude: name cause only from the frame and cards; list open questions and relayed `unverified` commands, saying "unverified". Done when each claim cites a card or log line.
+7. Conclude: name cause only from frame and cards; list open questions and relayed `unverified` commands, saying "unverified". Done when each claim cites a card or log line.
 
 ## Cards dealt
 
@@ -55,5 +55,6 @@ Each card is one file, `references/<id>.md`.
 ## Gotchas
 
 - No core file: core-file-not-written-checklist
+- Frames without libraries: gdb-core-missing-libraries-and-sysroot
 - Address from a PIE binary: pie-address-to-file-offset-in-a-core
 - Symbols from another build: build-id-links-binary-core-and-debug-file

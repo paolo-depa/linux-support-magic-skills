@@ -2,7 +2,7 @@
 
 Date: 2026-12-02. Status: `interim, approved as working map 2026-12-02 (G5)`. Author: T078-i (tier H).
 
-**This does not close T078.** T078 needs all card tasks and the human's approval of the final map. The deck is incomplete: epics E4, E6 and E8 to E13 have no cards yet (E6 is verification and E8 is close-out; E4 and E10 to E13 await their card tasks). The map covers the 105 cards in `deck/index.jsonl` (7 topic folders: vmcore 15, kernel-log 34, system-log 26, process-core 13, binary-analysis 10, debug-artifacts 5, support-bundles 2). It was a proposal: no skill, card, tool or ADR was changed by T078-i. Adding or merging skills changes the skill set, which needs a human decision (AGENTS.md, Authority).
+**This does not close T078.** T078 needs all card tasks and the human's approval of the final map. The deck is incomplete: epics E4, E6 and E8 to E13 have no cards yet (E6 is verification and E8 is close-out; E4 and E10 to E13 await their card tasks). The map covers the 213 cards in `deck/index.jsonl` (13 topic folders as of MR-1, 2026-12-21: kernel-log 37, performance 30, system-log 34, hardware 18, debug-artifacts 18, live-system 16, vmcore 15, process-core 14, binary-analysis 10, ha-cluster 7, packages 5, support-bundles 5, time-dns-tls 4). It was a proposal: no skill, card, tool or ADR was changed by T078-i. Adding or merging skills changes the skill set, which needs a human decision (AGENTS.md, Authority).
 
 ## 0. G5 decisions (2026-12-02)
 
@@ -69,20 +69,20 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 ### 12. `stuck-process-debugging` (T111)
 - Trigger: A process sits in D state or is otherwise stuck on a live host.
 - Hand now: 9 cards, 5675 tokens. kernel-log: hung-task-knobs-and-live-d-state-evidence, nfs-hang-d-state-and-killable-waits, hung-task-blocked-report-lines-decode; process-core: strace-last-syscalls-before-a-crash, strace-output-line-formats
-- Cards still missing (task): T106 stack, wchan, strace -p, lsof, fuser, NFS and storage wait causes
-- Verdict: **partly**. T111 waits for T106. 3 of the 5 existing cards are shared with `kernel-hang-analysis` and `nfs-analysis`.
+- Cards still missing (task): none; T106 cards dealt (9 cards; the state split, D-state storage waits, lsof and fuser, strace attach).
+- Verdict: **built and reviewed** (T111, T076-e10). 3 of the 9 cards are shared with `kernel-hang-analysis`.
 
 ### 13. `systemd-investigation` (T125)
 - Trigger: A boot is slow or fails, a unit fails or loops, or the system drops to emergency mode.
 - Hand now: 12 cards, 7139 tokens. system-log: log-unit-result-strings, log-start-limit-and-watchdog, log-emergency-and-rescue-entry, log-initramfs-and-early-boot, journald-corrupt-journal-files-verify-and-read, journald-rate-limit-and-size-limit-settings, log-journal-persistence-check, log-journalctl-previous-boot-and-saved-journal
-- Cards still missing (task): T120 boot chain, emergency mode and fstab, unit failures, analyze
-- Verdict: **partly**. T125 waits for T120 (also T052 T159, done).
+- Cards still missing (task): none; T120 cards dealt (boot chain, emergency mode and fstab, unit failures, analyze).
+- Verdict: **built and reviewed** (T125, T076-e11). Needs T120 T052 T159 are done.
 
 ### 14. `access-control-forensics` (T126)
 - Trigger: Denials or login trouble: SELinux, AppArmor, audit, SSSD, PAM.
 - Hand now: 8 cards, 4759 tokens. system-log: log-audit-record-fields, log-auth-lines-are-data, log-pam-sudo-and-faillock-lines, log-sshd-connection-and-auth-lines
-- Cards still missing (task): T121 SELinux AVC and dontaudit, AppArmor, kauditd backlog, SSSD and PAM latency
-- Verdict: **partly**. T126 waits for T121. The 4 cards are log-line decodes (audit, auth, PAM, sshd).
+- Cards still missing (task): none for SELinux AVC, AppArmor and kauditd (T121 cards dealt); SSSD database and cache content postponed by the gate (T121 C10, not checked). The lookup card covers NSS, getent and PAM only.
+- Verdict: **built and reviewed** (T126, T076-e11). T121 is done. The 8 cards are audit, auth, PAM and sshd decodes plus SELinux, AppArmor, kauditd and the NSS lookup.
 
 ### 15. `package-and-livepatch-forensics` (T127)
 - Trigger: A package state, RPM database or livepatch state must be explained.
@@ -93,14 +93,14 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 ### 16. `time-dns-tls` (T128)
 - Trigger: Time drift, name resolution or certificate errors.
 - Hand now: 6 cards, 3624 tokens. system-log: log-clock-jumps-and-time-source, log-dmesg-ctime-drift
-- Cards still missing (task): T123 chrony drift, glibc DNS, resolved, crypto policies
-- Verdict: **partly**. T128 waits for T123. 2 time cards exist; none for DNS or TLS.
+- Cards still missing (task): none for chrony, glibc DNS and crypto policies (T123 cards dealt); systemd-resolved stub postponed: no local page or binary, not checked (T123 C3.11).
+- Verdict: **built and reviewed** (T128, T076-e11). T123 is done.
 
 ### 17. `vendor-escalation-package` (T129)
 - Trigger: A case goes to a vendor or upstream and needs a support state and an evidence bundle.
 - Hand now: 4 cards, 2293 tokens. support-bundles: sosreport-collect-low-impact-archive, supportconfig-collect-low-impact-archive
-- Cards still missing (task): T124 support state, evidence bundle, what each vendor needs (tier H)
-- Verdict: **partly**. T129 waits for T124; T124 itself has its Needs done (T010 T025). G5: `kernel-taint-flags-decode` was dropped as a weak fit.
+- Cards still missing (task): none for the two T124 cards (support state, evidence check); the case-summary card is postponed by the 2026-12-02 gate (T124).
+- Verdict: **built and reviewed** (T129, T076-e11). T124 is done (Needs T010 T025 done). G5: `kernel-taint-flags-decode` was dropped as a weak fit.
 
 ### 18. `network-drop-analysis` (T134 (done))
 - Trigger: Packets or connections drop: link flaps, TX timeouts, conntrack full, martian source.
@@ -162,7 +162,7 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 - Cards still missing (task): not checked (entry added by SK-2; no task row).
 - Verdict: not assessed in this map (skill built after the map was written).
 
-Verdict count: can start now 7, partly 5, built and reviewed 7, not assessed 5, blocked 0 (total 24).
+Verdict count: can start now 7, partly 0, built and reviewed 12, not assessed 5, blocked 0 (total 24). (MR-1 recount: the five SK-2 skills moved from partly to built and reviewed.)
 
 ## 4. Overlap and size findings (proposals; G5 results noted)
 
