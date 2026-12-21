@@ -62,10 +62,10 @@ Pilot slice: T010-T013, T016-T019, E2 (T020-T025), T095, T060, T090. The vocabul
 | T025 | Cards: oops and panic decoding (Code, RIP, addr2line, faddr2line, decode_stacktrace) and taint flags | H | 3 | T010 | 3 cards validate |
 | T030 | Cards: core dump generation, config and retrieval (core_pattern, ulimit, systemd-coredump, apport, abrt, coredumpctl) | M | 3 | T010 | 3 cards validate |
 | T031 | Cards: gdb on core files (bt full, threads, sharedlibrary, sysroot, solib mismatch) | M | 3 | T010 | 3 cards validate |
-| T032 | Cards: DWARF, build-id and debuginfod mapping across families | H | 3 | T010 | 3 cards validate |
+| T032 | Cards: DWARF, build-id and debuginfod mapping across families | H | 3 | T010 | 4 cards validate |
 | T033 | Cards: ELF and toolchain basics (readelf, nm, objdump, strip, symbols) | M | 2 | T010 | 3 cards validate |
 | T034 | Cards: x86_64 ABI and disassembly reading at a crash | H | 5 | T010 | 4 cards validate |
-| T035 | Cards: stripped and PIE binary rebase, signal triage (si_code, fault address) | H | 3 | T031 | 3 cards validate |
+| T035 | Cards: stripped and PIE binary rebase, signal triage (si_code, fault address) | H | 3 | T031 | 4 cards validate |
 | T036 | Cards: heap corruption clues, glibc abort messages, sanitizer and valgrind output | M | 3 | T031 | 3 cards validate |
 | T037 | Cards: strace and ltrace output as post-mortem evidence | M | 2 | T010 | 2 cards validate |
 | T040 | Cards: kernel debug config (DEBUG_INFO, DWARF, BTF, kallsyms, unwinder, lockdep, KASAN, kmemleak costs) | H | 5 | T010 | 4 cards validate |

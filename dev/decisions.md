@@ -5,7 +5,6 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 ## Open now
 
 - entry 3: The E3 fetch list ranked in the E3 survey (retired 2026-12-04, in git history).
-- entry 4: INDEX counts differ from the E3 results for T030, T032, T035, T036.
 - entry 5: Risk level of `ldd`, `valgrind` and ASan reproducer runs: intrusive or disruptive.
 - entry 6: Card-level `verified` read per tool, rather than the lowest tag overall.
 - entry 7: Lab runs on the three families for kernel-written cores, PIE specimens and SI_KERNEL.
@@ -37,7 +36,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: the `done when` counts name card numbers the E3 work did not meet.
    - Options: change the counts, or the `done when` wording.
    - Recommendation: update `done when`.
-   - Status: open.
+   - Status: answered 2026-12-21 (R2): T030 and T036 match INDEX (3 cards each); INDEX done when for T032 and T035 changed to 4 cards, the E3 results (dev/logs/T032.md, T035.md, reviewed in T061).
 
 5. Risk level of `ldd`, `valgrind` and ASan reproducer runs: intrusive or disruptive.
    - Context: they run or trace a program, so they change state; the risk class is a risk call.
