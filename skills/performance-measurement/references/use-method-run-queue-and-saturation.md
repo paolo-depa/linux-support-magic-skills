@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [vmstat]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [load average high but CPU idle, CPU busy and still slow, is the box saturated]
 verified: none
 risk: read-only

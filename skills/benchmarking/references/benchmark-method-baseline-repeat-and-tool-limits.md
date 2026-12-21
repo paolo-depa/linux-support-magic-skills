@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [iperf3, stress-ng, sysbench, fio]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [benchmark before and after a change, is stress-ng a benchmark, results from two hosts]
 verified: none
 risk: read-only

@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sar, sadc, sa1, sa2]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [LINUX RESTART line in sar output, how many days of sar data are kept, no sar data for one day]
 verified: none
 risk: read-only

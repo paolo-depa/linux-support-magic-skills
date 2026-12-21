@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sar]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [run queue length in sar, sar memory columns, sar %commit above 100, which sar option shows swapping]
 verified: unverified
 risk: read-only

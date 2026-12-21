@@ -7,7 +7,7 @@ families: [all]
 releases: [all]
 arch: [x86_64]
 tools: [sadf]
-artifacts: [kernel-log]
+artifacts: [live]
 symptoms: [sadf times differ from sar, export sar data to csv, sadf json output, sadf -s and -e show nothing]
 verified: unverified
 risk: read-only
