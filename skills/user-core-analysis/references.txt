@@ -23,3 +23,4 @@ stripped-binary-crash-without-symbols
 pie-address-to-file-offset-in-a-core
 build-id-links-binary-core-and-debug-file
 debuginfod-lookup-by-build-id
+debuginfod-urls-make-analysis-tools-contact-servers

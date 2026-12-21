@@ -1,5 +1,5 @@
 #! title: Kernel oops triage
-#! description: Use when the kernel log shows an oops, BUG, general protection fault, kernel-mode page fault or panic, or a Tainted flag: decode the fault line and Code field, read the taint flags, then locate the faulting instruction.
+#! description: Use when the kernel log shows an oops, BUG, general protection fault, kernel-mode page fault, panic, lockdep splat or a Tainted flag: decode the fault line and Code field, read the taint flags, then locate the faulting instruction.
 #! compatibility: Needs a shell on the analysis host, or the pasted kernel log lines alone.
 #! topics: kernel-log, debug-artifacts, vmcore
 #! license: CC-BY-4.0 (text), Apache-2.0 (code)
@@ -7,6 +7,8 @@ kernel-bug-at-line-and-report-fields
 x86-general-protection-fault-line-fields
 x86-page-fault-error-code-decode
 x86-page-fault-oops-extra-lines
+kernel-lockdep-and-kmemleak-report-strings-and-table-limits
+kernel-lockdep-kasan-kmemleak-detectors-and-their-run-time-cost
 x86-user-trap-lines-ip-sp-error
 kernel-taint-flags-decode
 oops-saved-log-decode-script

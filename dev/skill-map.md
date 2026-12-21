@@ -20,119 +20,149 @@ Readiness verdicts: `can start now` = every task in the skill task's Needs is do
 
 ### 1. `kernel-crash-analysis` (T090 (done))
 - Trigger: A host panicked, a dump exists, or crash cannot read a dump.
-- Hand now: 17 cards, 9911 tokens. vmcore: kdump-capture-chain, kdump-failure-modes, makedumpfile-dump-levels, vmcoreinfo-note-contents, read-kernel-release-from-vmcore, crash-bootstrap-and-symbol-check, crash-triage-first-commands, crash-blocked-task-forensics, crash-inspect-memory-and-structs, crash-files-and-network, crash-disassemble-and-symbols, drgn-list-uninterruptible-tasks-in-vmcore, drgn-walk-lists-rbtrees-and-vmas, task-struct-state-field-rename, vmcore-read-kernel-log; debug-artifacts: symbols-must-match-the-dump, debuginfo-package-per-family
+- Hand now: 16 cards, 9350 tokens. vmcore: kdump-capture-chain, kdump-failure-modes, makedumpfile-dump-levels, vmcoreinfo-note-contents, read-kernel-release-from-vmcore, crash-bootstrap-and-symbol-check, crash-triage-first-commands, crash-blocked-task-forensics, crash-inspect-memory-and-structs, crash-files-and-network, crash-disassemble-and-symbols, drgn-list-uninterruptible-tasks-in-vmcore, drgn-walk-lists-rbtrees-and-vmas, task-struct-state-field-rename, vmcore-read-kernel-log; debug-artifacts: symbols-must-match-the-dump, debuginfo-package-per-family
 - Cards still missing (task): none; T090 done (16 cards)
 - Verdict: **can start now**. Update only, no open task row: add `vmcore-read-kernel-log` (T162) and add `#!` manifest headers for `tools/skeleton`.
 
 ### 2. `kernel-hang-analysis` (T094)
 - Trigger: A host is frozen or slow, or logs show blocked for more than, soft lockup, hard LOCKUP or rcu stall.
-- Hand now: 10 cards, 6318 tokens. vmcore: kdump-capture-chain, kdump-failure-modes; kernel-log: hung-task-blocked-report-lines-decode, hung-task-knobs-and-live-d-state-evidence, soft-and-hard-lockup-report-lines-decode, rcu-stall-report-lines-decode, sysrq-dump-blocked-tasks-and-cpu-backtraces, sysrq-letters-that-crash-sync-remount-or-reboot, nfs-hang-d-state-and-killable-waits, nfs-client-evidence-nfsstat-ss-and-rpcdebug
+- Hand now: 10 cards, 6317 tokens. vmcore: kdump-capture-chain, kdump-failure-modes; kernel-log: hung-task-blocked-report-lines-decode, hung-task-knobs-and-live-d-state-evidence, soft-and-hard-lockup-report-lines-decode, rcu-stall-report-lines-decode, sysrq-dump-blocked-tasks-and-cpu-backtraces, sysrq-letters-that-crash-sync-remount-or-reboot, nfs-hang-d-state-and-killable-waits, nfs-client-evidence-nfsstat-ss-and-rpcdebug
 - Cards still missing (task): T121 (kauditd backlog cards). No card names the kdump enable step or the panic sysctl step of the old runbooks (not checked whether folded into a card).
 - Verdict: **can start now**, G5: starts first. T094; Needs T006 T050 T054 are done. This is the conversion of the runbook copies to cards.
 
 ### 6. `hardware-memory-evidence` (T096)
 - Trigger: Logs show OOM kills, slab or kernel memory growth, MCE, EDAC, PCIe AER, DMAR or NVMe errors.
-- Hand now: 15 cards, 8875 tokens (built by T096; the ids are in `skills/hardware-memory-evidence/references.txt`).
+- Hand now: 16 cards, 9460 tokens (built by T096; the ids are in `skills/hardware-memory-evidence/references.txt`).
 - Cards still missing (task): none.
 - Verdict: **built and reviewed** (T096, T076-e13). The LED card `sg-ses-ident-and-fault-led-requests-change-enclosure-state` is deliberately not dealt.
 
 ### 7. `support-archive-reading` (T097)
 - Trigger: A sos or supportconfig archive, or a saved journal or log tree, arrives and must be read.
-- Hand now: 9 cards, 5457 tokens. system-log: journald-corrupt-journal-files-verify-and-read, journald-rate-limit-and-size-limit-settings, log-journal-persistence-check, log-sources-journald-and-rsyslog, log-rotated-and-compressed-text-logs, log-journalctl-previous-boot-and-saved-journal, log-boot-ids-and-merging-timelines; support-bundles: sosreport-collect-low-impact-archive, supportconfig-collect-low-impact-archive
+- Hand now: 9 cards, 5446 tokens. system-log: journald-corrupt-journal-files-verify-and-read, journald-rate-limit-and-size-limit-settings, log-journal-persistence-check, log-sources-journald-and-rsyslog, log-rotated-and-compressed-text-logs, log-journalctl-previous-boot-and-saved-journal, log-boot-ids-and-merging-timelines; support-bundles: sosreport-collect-low-impact-archive, supportconfig-collect-low-impact-archive
 - Cards still missing (task): none in Needs (T052 T053 T153 done). Gap: no card reads the archive layout; the two support-bundles cards are collect cards.
 - Verdict: **can start now**, G5: starts with T094. T097. The workflow uses the journal and log cards; G5 point 6: no task for archive-layout cards now (blocked for lack of a source), so the skill starts as a journal and log workflow.
 
 ### 8. `performance-measurement` (T107)
 - Trigger: Slowness without an error line: CPU, memory, I/O or run-queue pressure to measure.
-- Hand now: 0 cards, 0 tokens. none
-- Cards still missing (task): T101 method, vmstat, iostat, mpstat, pidstat, PSI, NUMA, perf c2c; T102 sysstat archives (T100 human fact sheets first)
-- Verdict: **blocked**. T107 waits for T101 T102. G5: the only weak fit (`kernel-memory-growth-slab-pagetables-kernelstack`) was dropped, so the hand is empty.
+- Hand now: 12 cards, 7283 tokens (figures refreshed by HY-1; card list not re-derived)
+- Cards still missing (task): none; the T101 and T102 cards are dealt (12 cards).
+- Verdict: **built and reviewed** (T107, T076-e10).
 
 ### 9. `bpftrace-bcc-tracing` (T108)
 - Trigger: A live kernel or process question needs bpftrace or BCC, with overhead and safety limits.
-- Hand now: 0 cards, 0 tokens. none
-- Cards still missing (task): T103
-- Verdict: **blocked**. T108 waits for T103. No card.
+- Hand now: 5 cards, 3161 tokens (figures refreshed by HY-1; card list not re-derived)
+- Cards still missing (task): none; the T103 cards are dealt (5 cards).
+- Verdict: **built and reviewed** (T108, T076-e10).
 
 ### 10. `benchmarking` (T109)
 - Trigger: A load or throughput number is needed (fio, iperf3, sysbench, stress-ng).
-- Hand now: 0 cards, 0 tokens. none
-- Cards still missing (task): T104 (T100 human fact sheets first)
-- Verdict: **blocked**. T109 waits for T104. No card.
+- Hand now: 4 cards, 2475 tokens (figures refreshed by HY-1; card list not re-derived)
+- Cards still missing (task): none; the T104 cards are dealt (4 cards; the fio card stays postponed with T100).
+- Verdict: **built and reviewed** (T109, T076-e10).
 
 ### 11. `procfs-sysfs-inspection` (T110)
 - Trigger: A per-process or system value must be read from /proc or /sys.
-- Hand now: 0 cards, 0 tokens. none
-- Cards still missing (task): T105 (T100 human fact sheets first)
-- Verdict: **blocked**. T110 waits for T105. No card.
+- Hand now: 4 cards, 2405 tokens (figures refreshed by HY-1; card list not re-derived)
+- Cards still missing (task): none; the T105 cards are dealt (4 cards; the sysfs card stays postponed with T100).
+- Verdict: **built and reviewed** (T110, T076-e10).
 
 ### 12. `stuck-process-debugging` (T111)
 - Trigger: A process sits in D state or is otherwise stuck on a live host.
-- Hand now: 5 cards, 3161 tokens. kernel-log: hung-task-knobs-and-live-d-state-evidence, nfs-hang-d-state-and-killable-waits, hung-task-blocked-report-lines-decode; process-core: strace-last-syscalls-before-a-crash, strace-output-line-formats
+- Hand now: 9 cards, 5675 tokens. kernel-log: hung-task-knobs-and-live-d-state-evidence, nfs-hang-d-state-and-killable-waits, hung-task-blocked-report-lines-decode; process-core: strace-last-syscalls-before-a-crash, strace-output-line-formats
 - Cards still missing (task): T106 stack, wchan, strace -p, lsof, fuser, NFS and storage wait causes
 - Verdict: **partly**. T111 waits for T106. 3 of the 5 existing cards are shared with `kernel-hang-analysis` and `nfs-analysis`.
 
 ### 13. `systemd-investigation` (T125)
 - Trigger: A boot is slow or fails, a unit fails or loops, or the system drops to emergency mode.
-- Hand now: 8 cards, 4856 tokens. system-log: log-unit-result-strings, log-start-limit-and-watchdog, log-emergency-and-rescue-entry, log-initramfs-and-early-boot, journald-corrupt-journal-files-verify-and-read, journald-rate-limit-and-size-limit-settings, log-journal-persistence-check, log-journalctl-previous-boot-and-saved-journal
+- Hand now: 12 cards, 7139 tokens. system-log: log-unit-result-strings, log-start-limit-and-watchdog, log-emergency-and-rescue-entry, log-initramfs-and-early-boot, journald-corrupt-journal-files-verify-and-read, journald-rate-limit-and-size-limit-settings, log-journal-persistence-check, log-journalctl-previous-boot-and-saved-journal
 - Cards still missing (task): T120 boot chain, emergency mode and fstab, unit failures, analyze
 - Verdict: **partly**. T125 waits for T120 (also T052 T159, done).
 
 ### 14. `access-control-forensics` (T126)
 - Trigger: Denials or login trouble: SELinux, AppArmor, audit, SSSD, PAM.
-- Hand now: 4 cards, 2456 tokens. system-log: log-audit-record-fields, log-auth-lines-are-data, log-pam-sudo-and-faillock-lines, log-sshd-connection-and-auth-lines
+- Hand now: 8 cards, 4759 tokens. system-log: log-audit-record-fields, log-auth-lines-are-data, log-pam-sudo-and-faillock-lines, log-sshd-connection-and-auth-lines
 - Cards still missing (task): T121 SELinux AVC and dontaudit, AppArmor, kauditd backlog, SSSD and PAM latency
 - Verdict: **partly**. T126 waits for T121. The 4 cards are log-line decodes (audit, auth, PAM, sshd).
 
 ### 15. `package-and-livepatch-forensics` (T127)
 - Trigger: A package state, RPM database or livepatch state must be explained.
-- Hand now: 0 cards, 0 tokens. none
-- Cards still missing (task): T122 history, RPM database, solver conflicts, kpatch and livepatch state
-- Verdict: **blocked**. T127 waits for T122. No card fits.
+- Hand now: 5 cards, 2737 tokens (figures refreshed by HY-1; card list not re-derived)
+- Cards still missing (task): none; the T122 cards are dealt (5 cards).
+- Verdict: **built and reviewed** (T127, T076-e11).
 
 ### 16. `time-dns-tls` (T128)
 - Trigger: Time drift, name resolution or certificate errors.
-- Hand now: 2 cards, 1283 tokens. system-log: log-clock-jumps-and-time-source, log-dmesg-ctime-drift
+- Hand now: 6 cards, 3624 tokens. system-log: log-clock-jumps-and-time-source, log-dmesg-ctime-drift
 - Cards still missing (task): T123 chrony drift, glibc DNS, resolved, crypto policies
 - Verdict: **partly**. T128 waits for T123. 2 time cards exist; none for DNS or TLS.
 
 ### 17. `vendor-escalation-package` (T129)
 - Trigger: A case goes to a vendor or upstream and needs a support state and an evidence bundle.
-- Hand now: 2 cards, 1176 tokens. support-bundles: sosreport-collect-low-impact-archive, supportconfig-collect-low-impact-archive
+- Hand now: 4 cards, 2293 tokens. support-bundles: sosreport-collect-low-impact-archive, supportconfig-collect-low-impact-archive
 - Cards still missing (task): T124 support state, evidence bundle, what each vendor needs (tier H)
 - Verdict: **partly**. T129 waits for T124; T124 itself has its Needs done (T010 T025). G5: `kernel-taint-flags-decode` was dropped as a weak fit.
 
 ### 18. `network-drop-analysis` (T134 (done))
 - Trigger: Packets or connections drop: link flaps, TX timeouts, conntrack full, martian source.
-- Hand now: 10 cards, 5559 tokens. kernel-log: link-state-lines-from-bonding-and-ipv6-core, netdev-watchdog-tx-queue-timeout, martian-source-and-reverse-path-drops, nf-conntrack-table-full-and-tcp-memory-lines; performance: nic-drops-ip-link-ethtool-statistics-and-ring-size, softnet-stat-per-cpu-drops-and-time-squeeze, conntrack-count-max-and-stat-counters-live-read, tcp-retransmit-counters-and-path-mtu-black-hole-checks, perf-kfree-skb-tracing-drop-reasons-and-dropwatch; live-system: rp-filter-values-and-reverse-path-counter-live-read
+- Hand now: 10 cards, 5796 tokens. kernel-log: link-state-lines-from-bonding-and-ipv6-core, netdev-watchdog-tx-queue-timeout, martian-source-and-reverse-path-drops, nf-conntrack-table-full-and-tcp-memory-lines; performance: nic-drops-ip-link-ethtool-statistics-and-ring-size, softnet-stat-per-cpu-drops-and-time-squeeze, conntrack-count-max-and-stat-counters-live-read, tcp-retransmit-counters-and-path-mtu-black-hole-checks, perf-kfree-skb-tracing-drop-reasons-and-dropwatch; live-system: rp-filter-values-and-reverse-path-counter-live-read
 - Cards still missing (task): none
 - Verdict: **can start now**. Built by T134 over 10 cards; reviewed in T074, T074b and T076-e12, T076-e12b.
 
 ### 19. `storage-latency-analysis` (T135 (done))
 - Trigger: Storage latency or errors: block, SCSI, NVMe, ext4, XFS lines.
-- Hand now: 11 cards, 6216 tokens. kernel-log: block-io-error-line-fields, scsi-command-failure-and-sense-lines, nvme-timeout-and-reset-lines, ext4-error-line-and-journal-abort, xfs-corruption-and-shutdown-lines; performance: blktrace-blkparse-btt-queue-versus-device-latency; live-system: multipath-state-marginal-path-settings-and-multipathd-show, nvme-of-subsystem-paths-ana-state-and-reconnect-options, btrfs-space-evidence-df-show-usage-and-snapper-list, btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete; support-bundles: xfs-metadump-before-repair-flags-dirty-log-and-limits
+- Hand now: 11 cards, 6422 tokens. kernel-log: block-io-error-line-fields, scsi-command-failure-and-sense-lines, nvme-timeout-and-reset-lines, ext4-error-line-and-journal-abort, xfs-corruption-and-shutdown-lines; performance: blktrace-blkparse-btt-queue-versus-device-latency; live-system: multipath-state-marginal-path-settings-and-multipathd-show, nvme-of-subsystem-paths-ana-state-and-reconnect-options, btrfs-space-evidence-df-show-usage-and-snapper-list, btrfs-space-recovery-balance-usage-quota-disable-and-snapshot-delete; support-bundles: xfs-metadump-before-repair-flags-dirty-log-and-limits
 - Cards still missing (task): none
 - Verdict: **can start now**. Built by T135 over 11 cards; reviewed in T074, T074b and T076-e12, T076-e12b.
 
 ### 20. `nfs-analysis` (T136 (done))
 - Trigger: NFS mounts hang or fail: SunRPC, ESTALE, grace period, mountstats.
-- Hand now: 8 cards, 4228 tokens. kernel-log: nfs-hang-d-state-and-killable-waits, nfs-client-evidence-nfsstat-ss-and-rpcdebug, nfsv4-grace-period-stale-clientid-and-state-recovery; live-system: nfs-estale-stale-file-handle-cause-and-client-evidence, nfs-timeo-retrans-soft-and-softreval-behaviour, nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect; performance: nfs-mountstats-rtt-versus-execution-time-per-operation; system-log: nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering
+- Hand now: 8 cards, 4547 tokens. kernel-log: nfs-hang-d-state-and-killable-waits, nfs-client-evidence-nfsstat-ss-and-rpcdebug, nfsv4-grace-period-stale-clientid-and-state-recovery; live-system: nfs-estale-stale-file-handle-cause-and-client-evidence, nfs-timeo-retrans-soft-and-softreval-behaviour, nfs-mount-options-in-effect-attribute-cache-lookupcache-and-nconnect; performance: nfs-mountstats-rtt-versus-execution-time-per-operation; system-log: nfs-mount-at-boot-bg-fg-netdev-and-remote-fs-ordering
 - Cards still missing (task): none
 - Verdict: **can start now**. Built by T136 over 8 cards (5 in T136, reworked in T136b); reviewed in T074, T074b and T076-e12, T076-e12b.
 
 ### 21. `ha-cluster-analysis` (T137 (done))
 - Trigger: A Corosync or Pacemaker cluster loses quorum, fences or loops STONITH.
-- Hand now: 7 cards, 3498 tokens. ha-cluster: corosync-token-loss-and-node-eviction-evidence, corosync-votequorum-two-node-wait-for-all-and-quorum-status, pacemaker-quorum-loss-and-split-brain-evidence, stonith-fencing-loop-evidence-and-delay-options, sbd-watchdog-and-storage-based-fencing-evidence, sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations, dlm-lock-stall-and-cluster-filesystem-recovery-evidence
+- Hand now: 7 cards, 3813 tokens. ha-cluster: corosync-token-loss-and-node-eviction-evidence, corosync-votequorum-two-node-wait-for-all-and-quorum-status, pacemaker-quorum-loss-and-split-brain-evidence, stonith-fencing-loop-evidence-and-delay-options, sbd-watchdog-and-storage-based-fencing-evidence, sbd-timeouts-watchdog-msgwait-and-stonith-timeout-relations, dlm-lock-stall-and-cluster-filesystem-recovery-evidence
 - Cards still missing (task): none
 - Verdict: **can start now**. Built by T137 over 7 cards (written in T133 after the second survey); reviewed in T074, T074b and T076-e12, T076-e12b.
 
 ### 22. `gpu-hpc-fabric` (T141)
 - Trigger: GPU, InfiniBand, RoCE, IOMMU or CXL errors on an HPC node.
-- Hand now: 10 cards, 5834 tokens (built by T141; the ids are in `skills/gpu-hpc-fabric/references.txt`).
+- Hand now: 10 cards, 5832 tokens (built by T141; the ids are in `skills/gpu-hpc-fabric/references.txt`).
 - Cards still missing (task): none.
 - Verdict: **built and reviewed** (T141, T076-e13).
 
-Verdict count: can start now 6, partly 10, blocked 7 (total 23).
+### 25. `debug-artifact-building` (added by HY-1, not in the original map)
+- Trigger: see the description in `skills/debug-artifact-building/SKILL.md`.
+- Hand now: 15 cards, 9064 tokens.
+- Cards still missing (task): not checked (entry added by HY-1; no task row).
+- Verdict: not assessed in this map (skill built after the map was written).
+
+### 26. `kernel-oops-triage` (added by HY-1, not in the original map)
+- Trigger: see the description in `skills/kernel-oops-triage/SKILL.md`.
+- Hand now: 12 cards, 7373 tokens.
+- Cards still missing (task): not checked (entry added by HY-1; no task row).
+- Verdict: not assessed in this map (skill built after the map was written).
+
+### 27. `user-core-analysis` (added by HY-1, not in the original map)
+- Trigger: see the description in `skills/user-core-analysis/SKILL.md`.
+- Hand now: 21 cards, 12949 tokens.
+- Cards still missing (task): not checked (entry added by HY-1; no task row).
+- Verdict: not assessed in this map (skill built after the map was written).
+
+### 28. `binary-reverse-engineering` (added by HY-1, not in the original map)
+- Trigger: see the description in `skills/binary-reverse-engineering/SKILL.md`.
+- Hand now: 13 cards, 7974 tokens.
+- Cards still missing (task): not checked (entry added by HY-1; no task row).
+- Verdict: not assessed in this map (skill built after the map was written).
+
+### 29. `log-triage` (added by SK-2, not in the original map)
+- Trigger: see the description in `skills/log-triage/SKILL.md`.
+- Hand now: 18 cards, 11111 tokens.
+- Cards still missing (task): not checked (entry added by SK-2; no task row).
+- Verdict: not assessed in this map (skill built after the map was written).
+
+Verdict count: can start now 7, partly 5, built and reviewed 7, not assessed 5, blocked 0 (total 24).
 
 ## 4. Overlap and size findings (proposals; G5 results noted)
 
