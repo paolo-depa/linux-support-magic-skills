@@ -22,3 +22,4 @@
 
 STATUS: DONE
 cost: in=~60k out=~3k (estimate)
+- Push done 2026-12-21 at the human's request: 7130e5d..c616a6c  main -> main.
