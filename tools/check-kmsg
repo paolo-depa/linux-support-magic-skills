@@ -100,6 +100,16 @@ VARIABLE = (
 # run-time value. Replace it before the message checks so it is treated as data.
 PLACEHOLDER = re.compile(r"(?:0x)?<[A-Za-z][A-Za-z0-9_]*>")
 
+# The variable token a placeholder becomes, as a whole word inside a larger word.
+VAR_IN_WORD = re.compile(r"(?:^|[^A-Za-z0-9_])VAR(?:$|[^A-Za-z0-9_])")
+
+# A source file's printk prefix: `#define pr_fmt(fmt) "TCP: " fmt`. The kernel adds
+# this literal in front of every message the file prints; only a literal counts.
+PR_FMT_DEFINE = re.compile(
+    r'^[ \t]*#[ \t]*define[ \t]+pr_fmt\([ \t]*fmt[ \t]*\)[ \t]+'
+    r'("(?:\\.|[^"\\\n])*")[ \t]*fmt\b',
+    re.MULTILINE)
+
 # Topics whose backticked spans may quote kernel text with no keyword.
 KERNEL_LOG_TOPICS = ("kernel-log", "system-log")
 
@@ -252,11 +262,15 @@ def is_symptom_text(text):
 
 
 def signature(text):
-    """The literal head of a message, cut at the first variable token."""
-    s = strip_prefix(text)
+    """The literal head of a message, cut at the first variable token.
+
+    A placeholder is substituted first, as in is_message, so a word that carries
+    one (`CSTS=0x<CSTS>,`) ends the head before it, not as literal text.
+    """
+    s = substitute_placeholders(strip_prefix(text))
     kept = []
     for word in s.split():
-        if any(pattern.match(word) for pattern in VARIABLE):
+        if VAR_IN_WORD.search(word) or any(pattern.match(word) for pattern in VARIABLE):
             break
         kept.append(word)
         if len(kept) >= 8:
@@ -353,6 +367,25 @@ def cut_at_ellipsis(text):
     if match is None:
         return text, False
     return text[:match.start()].rstrip(" \t[(:,;-"), True
+
+
+def pr_fmt_prefix(raw_source):
+    """The literal printk prefix the mapped file adds through pr_fmt, or None."""
+    match = PR_FMT_DEFINE.search(raw_source)
+    if match is None:
+        return None
+    return match.group(1)[1:-1]
+
+
+def strip_pr_fmt(quote, prefix):
+    """Drop the file's own pr_fmt prefix from a quote; return (quote, was_stripped).
+
+    Only the prefix the checked file defines is dropped. A quote with any other
+    leading `X: ` is checked as written.
+    """
+    if prefix and quote.startswith(prefix) and len(quote) > len(prefix):
+        return quote[len(prefix):], True
+    return quote, False
 
 
 def display_string(text):
@@ -526,12 +559,14 @@ def check_message(message, source, tag, offline, shorthand=True):
             fetch(tag, source["path"])
         except CheckError as exc:
             return "not-checkable", str(exc)
-    text = normalize_source(expand_string_macros(
-        cached.read_text(encoding="utf-8", errors="replace")))
+    raw = cached.read_text(encoding="utf-8", errors="replace")
+    prefix = pr_fmt_prefix(raw)
+    text = normalize_source(expand_string_macros(raw))
     flat = norm_text(text)
 
     quote, truncated = (cut_at_ellipsis(strip_prefix(message))
                         if shorthand else (message, False))
+    quote, stripped = strip_pr_fmt(quote, prefix)
     result, detail = first_pass(quote, source["path"], tag, flat)
 
     if result in ("changed", "absent") or (result == "not-checkable" and detail == NO_SIGNATURE):
@@ -551,6 +586,8 @@ def check_message(message, source, tag, offline, shorthand=True):
             detail = (f"truncated phrase (...), head not found as a quote: "
                       f"{result}: {detail}")
             result = "unchecked"
+    if stripped:
+        detail = f"pr_fmt prefix '{prefix}' stripped before the check; {detail}"
     return result, detail
 
 

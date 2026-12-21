@@ -293,7 +293,11 @@ class KmsgTest(unittest.TestCase):
             result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
             self.assertEqual(result, "unchecked", detail)
             self.assertIn("truncated", detail)
-            self.assertTrue("changed" in detail or "absent" in detail, detail)
+            # A placeholder-led head has no literal signature (C-1); before C-1
+            # the literal "<COMM>[<PID>]" head gave changed or absent for it.
+            self.assertTrue(any(word in detail for word in
+                                ("changed", "absent", "too generic to have a signature")),
+                            detail)
 
         self.write("v6.1", "arch/x86/kernel/traps.c",
                    'static void show_signal(void)\n{\n'
@@ -537,6 +541,85 @@ class KmsgTest(unittest.TestCase):
             source = kmsg.pick_source(message, self.sources)
             self.assertIsNotNone(source, message)
             self.assertEqual(source["path"], path, message)
+
+
+    # -- C-1: pr_fmt prefix and placeholder signatures ------------------------
+
+    TCP_PR_FMT = ('#define pr_fmt(fmt) "TCP: " fmt\n\n'
+                  'static void x(void)\n{\n'
+                  '\tpr_err("out of memory -- consider tuning tcp_mem\\n");\n}\n')
+
+    NVME = {"match": "x", "path": "drivers/nvme/host/pci.c", "note": ""}
+
+    def test_pr_fmt_prefix_is_stripped_before_the_check(self):
+        self.write("v6.1", "net/ipv4/tcp.c", self.TCP_PR_FMT)
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        self.assertEqual(source["path"], "net/ipv4/tcp.c")
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_pr_fmt_prefix_is_not_stripped_when_it_differs(self):
+        self.write("v6.1", "net/ipv4/tcp.c", self.TCP_PR_FMT.replace('"TCP: "', '"UDP: "'))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace('#define pr_fmt(fmt) "TCP: " fmt\n\n', ""))
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+
+    def test_pr_fmt_longer_macro_and_literal_prefix(self):
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        # A longer macro is not a match for the shorter quoted prefix: no strip, no false hit.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace('"TCP: "', '"TCP: memory: "'))
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+        # No pr_fmt, but the prefix is a literal in the string: still found, nothing stripped.
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   'static void x(void)\n{\n'
+                   '\tpr_err("TCP: out of memory -- consider tuning tcp_mem\\n");\n}\n')
+        result, detail = kmsg.check_message(message, source, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_placeholder_is_substituted_in_the_signature(self):
+        self.assertEqual(kmsg.signature("Abort status: 0x<STATUS>"), "Abort status")
+        self.assertEqual(
+            kmsg.signature("controller is down; will reset: CSTS=0x<CSTS>, PCI_STATUS=0x<STATUS>"),
+            "controller is down; will reset")
+        self.assertIsNone(kmsg.signature("I/O <REQ> QID <QID> timeout, aborting"))
+
+    def test_placeholder_false_absent_is_now_found(self):
+        self.write("v6.1", "drivers/nvme/host/pci.c",
+                   'static void x(void)\n{\n'
+                   '\tpr_err("Abort status: 0x%x\\n", status);\n}\n')
+        message = "Abort status: 0x<STATUS>"
+        result, detail = kmsg.check_message(message, self.NVME, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+
+        self.write("v6.1", "drivers/nvme/host/pci.c",
+                   'static void x(void)\n{\n'
+                   '\tpr_err("controller is down; will reset: CSTS=0x%x, PCI_STATUS=0x%hx\\n",\n'
+                   '\t\tcsts, pci_status);\n}\n')
+        message = "controller is down; will reset: CSTS=0x<CSTS>, PCI_STATUS=0x<STATUS>"
+        result, detail = kmsg.check_message(message, self.NVME, "v6.1", offline=True)
+        self.assertEqual(result, "found", detail)
+
+    def test_genuinely_absent_placeholder_message_stays_absent(self):
+        self.write("v6.1", "drivers/nvme/host/pci.c",
+                   'static void x(void)\n{\n'
+                   '\tpr_err("Command status: 0x%x\\n", status);\n}\n')
+        result, detail = kmsg.check_message("Abort status: 0x<STATUS>", self.NVME, "v6.1",
+                                            offline=True)
+        self.assertEqual(result, "absent", detail)
 
 
     # -- N14: user-space tool messages and command starts ---------------------
