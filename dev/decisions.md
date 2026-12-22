@@ -5,7 +5,6 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 ## Open now
 
 - entry 3: The E3 fetch list ranked in the E3 survey (retired 2026-12-04, in git history).
-- entry 5: Risk level of `ldd`, `valgrind` and ASan reproducer runs: intrusive or disruptive.
 - entry 6: Card-level `verified` read per tool, rather than the lowest tag overall.
 - entry 7: Lab runs on the three families for kernel-written cores, PIE specimens and SI_KERNEL.
 - entry 8: the check-kmsg extractor gate (log-eval fix list B1 and B2); the env -u parse half was fixed in N5 (2026-12-14).
@@ -42,7 +41,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: they run or trace a program, so they change state; the risk class is a risk call.
    - Options: intrusive or disruptive.
    - Recommendation: keep intrusive with a `CONFIRM WITH HUMAN` line.
-   - Status: open; triaged in RB-1 (2026-12-21): the tree already follows the recommendation (the `ldd`, `valgrind` and ASan cards are `risk: intrusive`, each with a `CONFIRM WITH HUMAN` line, `strace` the same), so no card edit is pending; the risk class itself is the human's call, see dev/logs/RB-1.md.
+   - Status: answered 2026-12-22: keep intrusive with a CONFIRM WITH HUMAN line for ldd, valgrind and ASan reproducer runs (the cards already follow it).
 
 6. Card-level `verified` read per tool, rather than the lowest tag overall.
    - Context: a card about one tool can show `verified: man` because unrelated grep rows pass, while no text for the subject tool was checked.
