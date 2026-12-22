@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [zypper, dnf, dpkg]
 artifacts: [live]
 symptoms: [dependency conflict, zypper verify, solver test case, nothing provides]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-02
 lab_record: [20261210-2d14f666]
@@ -33,11 +33,11 @@ CONFIRM WITH HUMAN: `zypper verify` without `--dry-run` installs and removes pac
 
 | Family | Command | Verified |
 | - | - | - |
-| sles | `zypper verify --dry-run` | unverified |
+| sles | `zypper verify --dry-run` | man |
 | sles | `zypper verify --dry-run --debug-solver` | lab |
-| rhel | `dnf check` | unverified |
+| rhel | `dnf check` | man |
 | debian | `dpkg --audit` | man |
-| sles | `zypper verify` | unverified |
+| sles | `zypper verify` | man |
 
 ## Pitfalls
 - `zypper verify` repairs unless `--dry-run` is given; it is not a read-only check.

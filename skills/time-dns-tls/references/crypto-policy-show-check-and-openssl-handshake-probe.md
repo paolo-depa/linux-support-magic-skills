@@ -37,8 +37,8 @@ CONFIRM WITH HUMAN: `--set LEGACY` downgrades the policy for every back-end that
 | all | `update-crypto-policies --check` | unverified |
 | all | `update-crypto-policies --set LEGACY` | unverified |
 | all | `update-crypto-policies --set <PREVIOUS>` | unverified |
-| all | `openssl s_client -connect <HOST>:<PORT> -showcerts` | unverified |
-| all | `openssl x509 -in <PEM> -noout -dates -subject` | unverified |
+| all | `openssl s_client -connect <HOST>:<PORT> -showcerts` | man |
+| all | `openssl x509 -in <PEM> -noout -dates -subject` | man |
 
 ## Pitfalls
 - Without `-verify_return_error` a verification error does not stop the connection (openssl-s_client(1)).

@@ -39,7 +39,7 @@ CONFIRM WITH HUMAN: `makestep` jumps the clock and `--systohc` overwrites the ha
 | all | `chronyc tracking` | unverified |
 | all | `chronyc sources -v` | unverified |
 | all | `chronyc makestep` | unverified |
-| all | `hwclock --systohc` | unverified |
+| all | `hwclock --systohc` | man |
 
 ## Pitfalls
 - The margin of error is the number after `+/-` in `Last sample`, not the stratum.

@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [ausearch, audit2allow, getenforce, sestatus, semodule]
 artifacts: [log]
 symptoms: [avc: denied, permission denied with no AVC line, dontaudit hides the denial]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-02
 ---
@@ -30,12 +30,12 @@ CONFIRM WITH HUMAN: `semodule -DB` changes the running policy and makes hidden d
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `getenforce` | unverified |
-| all | `sestatus` | unverified |
-| all | `ausearch -m avc,user_avc -ts recent` | unverified |
-| all | `audit2allow -a -w` | unverified |
-| all | `semodule -DB` | unverified |
-| all | `semodule -B` | unverified |
+| all | `getenforce` | man |
+| all | `sestatus` | man |
+| all | `ausearch -m avc,user_avc -ts recent` | man |
+| all | `audit2allow -a -w` | man |
+| all | `semodule -DB` | man |
+| all | `semodule -B` | man |
 
 ## Pitfalls
 - `semodule -D` is temporary; the rules return at the next rebuild, so reverse the capture with `-B`.

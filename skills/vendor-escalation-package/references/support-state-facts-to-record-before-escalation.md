@@ -35,7 +35,7 @@ The vendor decides what counts as supported. Record these read-only facts and as
 | all | `cat /proc/cmdline` | unverified |
 | all | `lsmod` | man |
 | all | `modinfo -F license <MODULE>` | man |
-| all | `mokutil --sb-state` | unverified |
+| all | `mokutil --sb-state` | man |
 | rhel | `rpm -qi <PACKAGE>` | unverified |
 | sles | `rpm -qi <PACKAGE>` | unverified |
 | rhel | `rpm -V <PACKAGE>` | man |
