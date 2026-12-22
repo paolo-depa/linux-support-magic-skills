@@ -27,3 +27,5 @@
 
 ## Next
 Next run: G6 - tier human - push (T080), the open decisions above, and the D6 man-check list as the next networked run candidate
+
+- Push done 2026-12-22 at the human's request (T080): e81eb24..564ea41  main -> main.
