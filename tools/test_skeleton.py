@@ -51,6 +51,47 @@ POINTER_GOTCHAS = """- Symbol build mismatch: symbols-must-match-the-dump
 - Build id flag availability: read-kernel-release-from-vmcore
 """
 
+# A synthetic opted-in skill for the regeneration cases (acceptance 1 and 3).
+# The fixture must not depend on the real skill's evolving text: its Workflow
+# names three of the four dealt cards, and its Rules hold hand lines only, so a
+# run has to put the three standard lines first and keep the hand lines.
+SYNTH_CARDS = ["kdump-capture-chain", "kdump-failure-modes",
+               "symbols-must-match-the-dump", "crash-triage-first-commands"]
+SYNTH_UNNAMED = "kdump-failure-modes"  # dealt, never named by the Workflow
+SYNTH_SKILL = """---
+name: kernel-crash-analysis
+description: "Use when a synthetic fixture needs a hand-written skill: open the dump and name the failing path."
+license: "CC-BY-4.0 (text), Apache-2.0 (code)"
+compatibility: "Needs a shell on the analysis host."
+---
+
+# Synthetic crash fixture
+
+An intro paragraph written by hand, with `inline code` and a second sentence.
+
+## Workflow
+
+1. Open `references/kdump-capture-chain.md`. Done when one dump path is known.
+2. Match the symbols: `references/symbols-must-match-the-dump.md`. Done when the build ids agree.
+3. Triage: `references/crash-triage-first-commands.md`. Done when the first evidence is noted.
+
+## Cards dealt
+
+Stale text that a run replaces.
+
+- not-a-card
+
+## Rules
+
+- Never run a step on a host the user has not named.
+- Work on a copy; keep the original input untouched.
+
+## Gotchas
+
+- Symbol build mismatch: symbols-must-match-the-dump
+- Unexpected dump level: kdump-capture-chain
+"""
+
 
 class SkeletonTest(unittest.TestCase):
     def setUp(self):
@@ -155,6 +196,15 @@ class SkeletonTest(unittest.TestCase):
         start = text.index(marker) + len(marker)
         self.skill_md.write_text(text[:start] + "\n" + POINTER_GOTCHAS, encoding="utf-8")
 
+    def use_synthetic_skill(self):
+        """Replace the copied skill's SKILL.md and manifest by SYNTH_SKILL, then
+        place the references the way tools/build.py would."""
+        self.skill_md.write_text(SYNTH_SKILL, encoding="utf-8")
+        (self.crash / "references.txt").write_text(
+            "\n".join(SYNTH_CARDS) + "\n", encoding="utf-8")
+        result = self.run_tool(script="build.py")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def parse(self, text):
         fm_text, body = lib.split_front_matter(text)
         fm, errors = lib.parse_yaml_subset(fm_text)
@@ -174,8 +224,8 @@ class SkeletonTest(unittest.TestCase):
     # -- acceptance 1 -----------------------------------------------------
 
     def test_round_trip_keeps_hand_content(self):
+        self.use_synthetic_skill()
         header_values = self.set_headers()
-        self.use_pointer_gotchas()
         before = self.skill_md.read_text(encoding="utf-8")
         _, _, _, intro_before, found_before, _ = self.parse(before)
 
@@ -195,6 +245,8 @@ class SkeletonTest(unittest.TestCase):
         rules = [line for line in found_after["Rules"].split("\n") if line.strip()]
         self.assertEqual(rules[:len(skeleton.STANDARD_RULES)], skeleton.STANDARD_RULES)
         hand_before = [line for line in found_before["Rules"].split("\n") if line.strip()]
+        self.assertTrue(hand_before)
+        self.assertFalse(set(hand_before) & set(skeleton.STANDARD_RULES))
         self.assertEqual(rules[len(skeleton.STANDARD_RULES):], hand_before)
         self.assertEqual(self.cards_dealt(found_after), build.read_manifest(self.crash))
         self.assertLessEqual(lib.tokens(body), 1000)
@@ -234,7 +286,10 @@ class SkeletonTest(unittest.TestCase):
     # -- acceptance 3 -----------------------------------------------------
 
     def test_manifest_add_remove_reorder_changes_only_generated_blocks(self):
-        self.prepare()
+        self.use_synthetic_skill()
+        self.set_headers()
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         before = self.skill_md.read_text(encoding="utf-8")
         _, _, _, intro, found, _ = self.parse(before)
         manifest = self.crash / "references.txt"
@@ -257,7 +312,9 @@ class SkeletonTest(unittest.TestCase):
         self.assertIn(EXTRA_CARD, regenerate())
 
         # remove a card the Workflow does not name
-        dropped = "task-struct-state-field-rename"
+        dropped = SYNTH_UNNAMED
+        self.assertNotIn(dropped, found["Workflow"])
+        self.assertIn(dropped, self.skill_md.read_text(encoding="utf-8"))
         lines = [line for line in manifest.read_text(encoding="utf-8").split("\n")
                  if line.strip() != dropped]
         manifest.write_text("\n".join(lines), encoding="utf-8")
