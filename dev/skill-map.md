@@ -7,7 +7,7 @@ Date: 2026-12-02. Status: `interim, approved as working map 2026-12-02 (G5)`. Au
 ## 0. G5 decisions (2026-12-02)
 
 1. This interim map is the working map; skill tasks may run before T078 closes. T078 itself stays open. Start now: T094 and T097 only.
-4. `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again when T106 lands.
+4. `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again when T106 lands. Note 2026-12-22: the trigger has fired and is resolved - T106 landed (9 cards; skill built and reviewed in T111 and T076-e10), the union of the two hands is 16 cards (three shared), exactly at the 16-card ceiling, and the human kept the two skills separate (2026-12-03).
 5. T096 `hardware-memory-evidence` keeps its INDEX dependency on T142 and waits.
 6. No task for the archive-layout cards now (blocked for lack of a source).
 7. The five weak-fit assignments are dropped. `x86-user-trap-lines-ip-sp-error` and `log-auth-lines-are-data` keep both skills, because dropping would leave them in no skill; see `dev/logs/G5-R.md`.
@@ -168,7 +168,7 @@ Verdict count: can start now 7, partly 0, built and reviewed 12, not assessed 5,
 
 | # | Finding | Proposal | Reason |
 | - | - | - | - |
-| 2 | `stuck-process-debugging` against `kernel-hang-analysis`: 3 shared cards (hung-task report decode, hung-task knobs and live D-state, NFS D-state). Union now 12 cards, 7597 tokens, below the ceiling. | Keep separate; decide again when T106 lands. If T106 adds 4 cards the union is about 16, then merge into `kernel-hang-analysis` is possible. | Triggers differ: logs and dumps of a host-wide stall against one live stuck process. Shared cards cost nothing (overlap rule). T106 content is `not checked`. G5: resolved, keep separate; decide again at T106. |
+| 2 | `stuck-process-debugging` against `kernel-hang-analysis`: 3 shared cards (hung-task report decode, hung-task knobs and live D-state, NFS D-state). Union now 12 cards, 7597 tokens, below the ceiling. | Keep separate; decide again when T106 lands. If T106 adds 4 cards the union is about 16, then merge into `kernel-hang-analysis` is possible. Note 2026-12-22: resolved - T106 landed with 9 cards, the union is 16 cards (three shared), exactly at the ceiling, so no merge; the human kept them separate (2026-12-03). | Triggers differ: logs and dumps of a host-wide stall against one live stuck process. Shared cards cost nothing (overlap rule). T106 content is `not checked`. G5: resolved, keep separate; decide again at T106. |
 | 3 | `package-and-livepatch-forensics` against `support-archive-reading`: no existing card sits in the first, so overlap cannot be measured. | No change now. Re-check after T122. If T122 cards mostly read package data out of an sos or supportconfig archive, merge into `support-archive-reading`; if they run on a live host, keep separate. | Facts about T122 content are `not checked` (task row only). |
 | 4 | `support-archive-reading` shares 4 cards with `systemd-investigation` (journald corruption, limits, persistence, previous boot); union with systemd 13 cards. | Keep both. Journal reading is one set of cards used for two different questions. | Overlap rule; each skill has a different trigger. |
 | 5 | `support-archive-reading` and `vendor-escalation-package` share the two collect cards. The first is meant to read an archive, the second to build one. | Keep both; the collect cards stay in both hands. `support-archive-reading` needs layout cards (no task row) before it is more than a journal skill. | Both support-bundles cards are collect cards. G5: no layout card task now; the skill starts as a journal and log workflow (point 6). |
@@ -190,7 +190,7 @@ Not ready: T096 (T142, kept at G5 point 5), T107-T111, T125-T129, T134-T137, T14
 Decisions at G5 (2026-12-02), all resolved:
 
 1. Resolved: the map is the working map; T094 and T097 start before T078 closes (T078 stays open).
-4. Resolved: `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again at T106.
+4. Resolved: `stuck-process-debugging` stays separate from `kernel-hang-analysis`; decide again at T106. Settled 2026-12-22: T106 landed (9 cards), the union of the two hands is 16 cards with three shared, and the human kept them separate (2026-12-03).
 5. Resolved: `hardware-memory-evidence` keeps T142; T096 waits.
 6. Resolved: the five weak fits are dropped, except the two that dropping would orphan.
 7. Resolved: no task for archive-layout cards now.

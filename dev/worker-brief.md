@@ -11,6 +11,7 @@ A gap is filled by the word `unverified` or `not checked`, never by recall.
 - A weaker-tier worker writes `STATUS: BLOCKED_TOO_COMPLEX: <reason>` instead of guessing, and also instead of cutting sourced content to fit the size limit.
 - Delete only temporary files you created. List them in the reply. Never delete a file that existed before or is tracked.
 - Never delete a git-ignored folder such as `tools/__pycache__` or anything under `dev/cache` or `dev/research`; kill no process.
+- Run every python command with `-B` (or `PYTHONDONTWRITEBYTECODE=1`) so no `__pycache__` appears; then there is nothing to clean.
 
 ## 3. Defect classes (a writer avoids them, a reviewer tests each one)
 - A command or flag meaning stated from memory.
