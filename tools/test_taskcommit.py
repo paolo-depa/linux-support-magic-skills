@@ -541,6 +541,24 @@ class TaskCommitTest(unittest.TestCase):
         self.assertIn("code span", proc.stderr)
         self.assertIn("| `a|b` | 2 |", (root / "dev/AUDIT.md").read_text())
 
+    def test_merge_audit_refuses_a_lane_without_a_carrier_h1(self):
+        # Without the check, the first line of such a lane is dropped, so the
+        # lane's own `##` heading vanishes from the table. Fail closed instead,
+        # with the wording `merge-logs` already uses for its lanes.
+        root = self.make_repo("audit-no-h1", {"dev/AUDIT.md": "Old.\n"})
+        self.write(root / "dev/logs/T6.md", log_text("T6"))
+        lane = self.input_root / "audit" / "no-h1.md"
+        self.write(lane, "## card\n\n| a | b |\n| - | - |\n| 1 | 2 |\n")
+        head = self.head(root)
+        before = (root / "dev/AUDIT.md").read_bytes()
+        proc = self.run_tool(root, self.audit_manifest(lane), "--apply",
+                             name="audit-no-h1")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn(str(lane), proc.stderr)
+        self.assertIn("must be an H1", proc.stderr)
+        self.assertEqual((root / "dev/AUDIT.md").read_bytes(), before)
+        self.assertEqual(self.head(root), head)
+
     # -- acceptance 7 -----------------------------------------------------
 
     def test_refused_paths_also_under_apply(self):

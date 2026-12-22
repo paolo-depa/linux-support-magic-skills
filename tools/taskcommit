@@ -549,6 +549,8 @@ def audit_body(entry, lane, text):
     first = next((i for i, line in enumerate(lines) if line.strip()), None)
     if first is None:
         raise Refusal(f"{lane.raw}: an empty lane file")
+    if not lines[first].startswith("# "):
+        raise Refusal(f"{lane.raw}: the first non-blank line must be an H1")
     body = lines[first + 1:]
     while body and not body[0].strip():
         body.pop(0)
