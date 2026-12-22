@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [findmnt]
 artifacts: [kernel-log]
 symptoms: [emergency mode after a disk is offline, failed to mount at boot, add nofail to fstab]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-02
 ---
@@ -33,8 +33,8 @@ CONFIRM WITH HUMAN: editing `/etc/fstab` changes how the next boot mounts that e
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `findmnt --verify --fstab` | unverified |
-| all | `systemctl daemon-reload` | unverified |
+| all | `findmnt --verify --fstab` | man |
+| all | `systemctl daemon-reload` | man |
 
 ## Pitfalls
 - `nofail` stops the boot being held, not the mount from failing: the mount unit can still end up failed. A timeout only bounds the wait.

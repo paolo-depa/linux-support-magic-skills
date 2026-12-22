@@ -34,7 +34,7 @@ CONFIRM WITH HUMAN: an `options` line in `/etc/resolv.conf` changes resolution f
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `dig +timeout=2 <NAME>` | unverified |
+| all | `dig +timeout=2 <NAME>` | man |
 | all | `RES_OPTIONS="single-request-reopen" getent ahosts <NAME>` | unverified |
 | all | `printf '%s\n' 'options single-request-reopen' >> /etc/resolv.conf` | unverified |
 

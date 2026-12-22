@@ -33,10 +33,10 @@ CONFIRM WITH HUMAN: `systemctl reset-failed <UNIT>` clears the recorded failure.
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `systemctl is-system-running` | unverified |
-| all | `systemctl --failed --no-pager` | unverified |
+| all | `systemctl is-system-running` | man |
+| all | `systemctl --failed --no-pager` | man |
 | all | `systemctl status <UNIT> --no-pager` | unverified |
-| all | `systemctl reset-failed <UNIT>` | unverified |
+| all | `systemctl reset-failed <UNIT>` | man |
 
 ## Pitfalls
 - an empty `--failed` does not prove nothing failed earlier: a restart or `reset-failed` clears the record.

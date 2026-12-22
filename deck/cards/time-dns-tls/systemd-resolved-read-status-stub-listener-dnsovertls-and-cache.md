@@ -37,7 +37,7 @@ systemd-resolved is a local resolver with a stub listener and a cache; whether `
 | all | `resolvectl statistics` | unverified |
 | all | `systemd-analyze cat-config systemd/resolved.conf` | unverified |
 | all | `ss -lntu` | unverified |
-| all | `journalctl -u systemd-resolved -b --no-pager` | unverified |
+| all | `journalctl -u systemd-resolved -b --no-pager` | man |
 
 ## Pitfalls
 - `resolvectl monitor` from systemd 252, `show-cache` 254, `show-server-state` 255; 249: `status`, `statistics`.

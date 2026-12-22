@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [auditctl, dmesg]
 artifacts: [kernel-log]
 symptoms: [audit_backlog greater than audit_backlog_limit, audit_lost, audit daemon not running, tasks stuck in audit]
-verified: unverified
+verified: man
 risk: intrusive
 updated: 2026-12-02
 ---
@@ -32,9 +32,9 @@ CONFIRM WITH HUMAN: `auditctl -b` changes the queue limit and can drop evidence;
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `auditctl -s` | unverified |
-| all | `auditctl -b <N>` | unverified |
-| all | `auditctl -f 2` | unverified |
+| all | `auditctl -s` | man |
+| all | `auditctl -b <N>` | man |
+| all | `auditctl -f 2` | man |
 
 ## Pitfalls
 - `-f 2` panics at the next audit failure; keep it off a host you diagnose.

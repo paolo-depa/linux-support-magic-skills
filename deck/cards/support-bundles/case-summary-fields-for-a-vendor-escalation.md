@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [journalctl, timedatectl, uname]
 artifacts: [log, live]
 symptoms: [support case fields, summarize logs for a ticket]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-22
 sources: [https://www.suse.com/support/handbook/how-to-effectively-work-with-support]
@@ -35,10 +35,10 @@ A triage summary is a short, evidence-based handoff of what happened and when. T
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `journalctl --list-boots` | unverified |
-| all | `journalctl -b <BOOT_ID> -o short-iso --utc` | unverified |
-| all | `timedatectl` | unverified |
-| all | `uname -r` | unverified |
+| all | `journalctl --list-boots` | man |
+| all | `journalctl -b <BOOT_ID> -o short-iso --utc` | man |
+| all | `timedatectl` | man |
+| all | `uname -r` | man |
 
 ## Pitfalls
 - Red Hat and Canonical requirements and size limits are not checked; SUSE's page names four basic questions.

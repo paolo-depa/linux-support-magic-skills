@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [systemd-analyze]
 artifacts: [live]
 symptoms: [boot is slow, which service delayed boot, systemd-analyze blame, critical-chain timeout]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-02
 ---
@@ -30,10 +30,10 @@ updated: 2026-12-02
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `systemd-analyze time` | unverified |
-| all | `systemd-analyze blame` | unverified |
-| all | `systemd-analyze critical-chain` | unverified |
-| all | `systemd-analyze verify <FILE>` | unverified |
+| all | `systemd-analyze time` | man |
+| all | `systemd-analyze blame` | man |
+| all | `systemd-analyze critical-chain` | man |
+| all | `systemd-analyze verify <FILE>` | man |
 
 ## Pitfalls
 - which subcommands exist and how they read per family and release is not checked; the evidence is one host (systemd 262.2).

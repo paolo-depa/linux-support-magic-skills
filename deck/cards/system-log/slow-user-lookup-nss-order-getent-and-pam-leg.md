@@ -34,7 +34,7 @@ A user lookup asks each service on the matching `nsswitch.conf` line, in turn, u
 | Family | Command | Verified |
 | - | - | - |
 | all | `cat /etc/nsswitch.conf` | unverified |
-| all | `getent passwd <NAME>` | unverified |
+| all | `getent passwd <NAME>` | man |
 | all | `getent -s <SERVICE> passwd <NAME>` | man |
 
 ## Pitfalls

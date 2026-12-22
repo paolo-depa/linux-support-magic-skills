@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [getent, dig]
 artifacts: [live]
 symptoms: [getent finds a name but dig does not, /etc/hosts ignored, nsswitch hosts order]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-02
 ---
@@ -32,10 +32,10 @@ updated: 2026-12-02
 
 | Family | Command | Verified |
 | - | - | - |
-| all | `getent ahosts <NAME>` | unverified |
-| all | `getent hosts <NAME>` | unverified |
-| all | `dig <NAME>` | unverified |
-| all | `dig +search <NAME>` | unverified |
+| all | `getent ahosts <NAME>` | man |
+| all | `getent hosts <NAME>` | man |
+| all | `dig <NAME>` | man |
+| all | `dig +search <NAME>` | man |
 
 ## Pitfalls
 - `getent hosts` uses `gethostbyname2` or `gethostbyaddr`; `ahosts` uses `getaddrinfo`, so the rows can differ (getent(1)).

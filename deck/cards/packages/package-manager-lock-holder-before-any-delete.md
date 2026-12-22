@@ -9,7 +9,7 @@ arch: [x86_64]
 tools: [fuser, ls]
 artifacts: [live]
 symptoms: [Could not get lock, another process is holding, zypp lock, dpkg frontend lock]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-02
 ---
@@ -31,7 +31,7 @@ A package tool takes a lock around a transaction. A lock file that exists is not
 ## Commands
 | Family | Command | Verified |
 | - | - | - |
-| all | `fuser -v <LOCKFILE>` | unverified |
+| all | `fuser -v <LOCKFILE>` | man |
 | all | `ls -l <LOCKFILE>` | man |
 
 ## Pitfalls

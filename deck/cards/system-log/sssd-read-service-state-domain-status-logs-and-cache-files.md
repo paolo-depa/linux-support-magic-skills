@@ -10,7 +10,7 @@ tools: [sssctl, systemctl, journalctl]
 tool: sssctl
 artifacts: [live, log]
 symptoms: [sssctl domain-status, Offline, sssd offline, /var/log/sssd, sssd cache]
-verified: unverified
+verified: man
 risk: read-only
 updated: 2026-12-22
 ---
@@ -33,13 +33,13 @@ SSSD is a set of daemons behind NSS and PAM that caches remote directory data. T
 | Family | Command | Verified |
 | - | - | - |
 | all | `systemctl status sssd --no-pager` | unverified |
-| all | `sssctl domain-list` | unverified |
-| all | `sssctl domain-status <DOMAIN>` | unverified |
-| all | `sssctl user-show <USER>` | unverified |
-| all | `sssctl config-check` | unverified |
+| all | `sssctl domain-list` | man |
+| all | `sssctl domain-status <DOMAIN>` | man |
+| all | `sssctl user-show <USER>` | man |
+| all | `sssctl config-check` | man |
 | all | `ls -l /var/log/sssd` | unverified |
 | all | `ls -l /var/lib/sss/db` | unverified |
-| all | `journalctl -u sssd -b --no-pager` | unverified |
+| all | `journalctl -u sssd -b --no-pager` | man |
 
 ## Pitfalls
 - `--start` on `domain-list` or `domain-status` starts SSSD; never remove a cache offline logins rely on.
