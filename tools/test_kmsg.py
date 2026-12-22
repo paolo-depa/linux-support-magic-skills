@@ -857,6 +857,173 @@ class KmsgTest(unittest.TestCase):
                      "--error-exitcode=9 ."):
             self.assertFalse(kmsg.is_message(text), text)
 
+    # -- CK-1: the 4 command records, the splitter and prefixed literals ------
+
+    # The three stress-ng rows of performance/stress-ng-load-generation-and-safety-
+    # limits and the valgrind row of process-core/valgrind-memcheck-report-decode,
+    # as the whole-deck report of 2026-12-14 recorded them.
+    COMMAND_RECORDS = (
+        "stress-ng --cpu <N> --timeout <T>",
+        "stress-ng --vm <N> --vm-bytes <SIZE> --timeout <T>",
+        "stress-ng --hdd <N> --temp-path <DIR> --timeout <T>",
+        "valgrind -q --leak-check=full --track-origins=yes --error-exitcode=9 ./<BIN>",
+    )
+
+    def test_the_four_command_records_are_not_message_candidates(self):
+        # After: each card row is a command, so no record and no not-checkable noise.
+        stress = "\n".join(f"Text `{text}` here." for text in self.COMMAND_RECORDS[:3])
+        cards = [self.make_card("performance", "stress-ng-load-generation-and-safety-limits",
+                                stress),
+                 self.make_card("process-core", "valgrind-memcheck-report-decode",
+                                f"Text `{self.COMMAND_RECORDS[3]}` here.")]
+        self.assertEqual(kmsg.card_candidates(cards, self.sources), [])
+        # Before: without the two names the `timeout` and `error` keywords made each
+        # row a message, and the whole-deck report held 4 unmapped not-checkable records.
+        saved = kmsg.COMMAND_STARTS
+        kmsg.COMMAND_STARTS = tuple(name for name in saved
+                                    if name not in ("stress-ng", "valgrind"))
+        try:
+            for text in self.COMMAND_RECORDS:
+                self.assertTrue(kmsg.is_message(text), text)
+        finally:
+            kmsg.COMMAND_STARTS = saved
+        self.assertEqual(len(kmsg.card_candidates(cards, self.sources)), 0)
+
+    def test_char_literal_semicolon_does_not_split_a_statement(self):
+        self.assertEqual(kmsg.source_statements('f("a", \';\', "b");'), [["a", "b"]])
+        self.assertEqual(kmsg.source_statements('case \';\': f("a" "b"); break;'),
+                         [["ab"]])
+        self.assertEqual(kmsg.source_statements('switch (c) { case \'{\': f("a" "b"); }'),
+                         [["ab"]])
+        # A real statement boundary still splits.
+        self.assertEqual(kmsg.source_statements('f(\';\', "a"); g("b");'),
+                         [["a"], ["b"]])
+
+    def test_char_literal_semicolon_keeps_the_fill_in_one_statement(self):
+        # The `%s` fill needs the format and the argument in one statement; a `;`
+        # character literal between them must not split that statement.
+        self.write("v6.1", "mm/oom_kill.c",
+                   'static void x(struct device *d, char c)\n{\n'
+                   '\tdev_warn(d, "device %s timed out", c == \';\' ? \'?\' : \'!\',\n'
+                   '\t\t "alpha beta gamma delta");\n}\n')
+        result, detail = kmsg.check_message("device alpha beta gamma delta timed out",
+                                            self.GATE, "v6.1", offline=True)
+        self.assertEqual(result, "found-words", detail)
+        self.assertIn("filled in", detail)
+        # A real `;` still splits the two literals into two statements: no fill.
+        self.write("v6.1", "mm/oom_kill.c",
+                   'static void x(struct device *d, char c)\n{\n'
+                   '\tdev_warn(d, "device %s timed out", c);\n'
+                   '\tdev_warn(d, "alpha beta gamma delta");\n}\n')
+        result, detail = kmsg.check_message("device alpha beta gamma delta timed out",
+                                            self.GATE, "v6.1", offline=True)
+        self.assertEqual(result, "absent", detail)
+
+    def test_prefixed_and_multi_character_literals_are_consumed(self):
+        # The prefix and every character are part of the one token.
+        self.assertEqual(kmsg.literal_call_groups('f(L\'x\', U\'y\', u8\'z\', "a");'),
+                         [["f", "a"]])
+        # A paren inside a multi-character constant belongs to the constant.
+        self.assertEqual(kmsg.literal_call_groups("f(')x', \"a\");"), [["f", "a"]])
+        self.assertEqual(kmsg.literal_call_groups("f(L')x', \"a\");"), [["f", "a"]])
+        self.assertEqual(kmsg.literal_call_groups("f(u8')x', \"a\");"), [["f", "a"]])
+        self.assertEqual(kmsg.source_statements("case L')': f(\"a\" \"b\");"),
+                         [["ab"]])
+        # Five or more characters stay unmatched, as before.
+        self.assertEqual(kmsg.source_statements("x = 'abcdef'; f(\"a\");"), [["a"]])
+
+    def test_prefixed_multichar_literal_keeps_the_pr_fmt_call(self):
+        # P-2b shape with a prefixed multi-character constant: `)` is not a pop.
+        result, detail = self.check_tcp_call(
+            '\tpr_info("%c%s", L\')x\', helper(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+        result, detail = self.check_tcp_call(
+            '\tpr_info("%c%s", \')x\', helper(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    # -- CK-1b: the multi-character body is character components ---------------
+
+    def test_whitespace_is_not_a_character_constant_body(self):
+        # Review CK-2: `''` is not a literal, so the two quotes around ` , ` are
+        # not one either. Before, the second quote of `''` paired with the quote
+        # that opens `')'`, the body ` , ` matched as a 3-character constant and
+        # the real `)` came out bare, popping dev_err: false found. Grouped as
+        # HEAD: the literal under pr_state( stays with the outer dev_err.
+        groups = kmsg.literal_call_groups(
+            'dev_err(d, "%c%s", \'\' , \')\', pr_state(x ? LIT : "z"))')
+        self.assertEqual(groups, [["dev_err", "%c%s"], ["dev_err", "z"]])
+        result, detail = self.check_tcp_call(
+            '\tdev_err(d, "%c%s", \'\' , \')\', pr_state(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_whitespace_body_quotes_hide_no_argument_and_split_no_statement(self):
+        # A whitespace body (` , `, ` ; `) is not a character constant: the real
+        # `;` after it still ends a statement, and the literal after it keeps the
+        # call. Before, `' ; '` was consumed whole and swallowed that `;`.
+        self.assertEqual(
+            kmsg.literal_call_groups(
+                'dev_err(d, "%c%s", \' , \', \')\', pr_state(x ? LIT : "z"))'),
+            [["dev_err", "%c%s"], ["dev_err", "z"]])
+        self.assertEqual(kmsg.source_statements('f("a" \'\' ; \'x\' "b"); g("c");'),
+                         [["a"], ["b"], ["c"]])
+        self.assertEqual(kmsg.source_statements('f("a" \'\' { \'x\' "b"); g("c");'),
+                         [["a"], ["b"], ["c"]])
+        # A real `';'` literal still ends nothing, as CK-1 fixed it.
+        self.assertEqual(kmsg.source_statements('f("a" \'\' , \';\' "b"); g("c");'),
+                         [["a", "b"], ["c"]])
+
+    def test_multi_character_literal_with_an_escape_component_is_consumed(self):
+        # A component is an escape or one non-quote, non-backslash, non-space
+        # character: `'a\tb'` is one token, and a `)` inside it is no pop.
+        self.assertEqual(kmsg.literal_call_groups("f('a\\tb', \"a\");"), [["f", "a"]])
+        self.assertEqual(kmsg.literal_call_groups("f('a\\tb)', \"a\"); g(\"b\");"),
+                         [["f", "a"], ["g", "b"]])
+        result, detail = self.check_tcp_call(
+            '\tpr_info("%c%s", \'a\\tb\', helper(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    # -- CK-1c: the escape unit is lazy, so it cannot eat a closing quote -----
+
+    def test_escape_then_quote_char_literals_are_not_one_token(self):
+        # Review CK-2b: a greedy escape unit read `'\n', '` as one token, so the
+        # real `)` came out bare, popped dev_err and pr_state owned "z": false
+        # found. The escape is lazy, so each quote pair closes its own literal.
+        self.assertEqual(
+            kmsg.literal_call_groups(
+                'dev_err(d, "%c%s", \'\\n\', \')\', pr_state(x ? LIT : "z"))'),
+            [["dev_err", "%c%s"], ["dev_err", "z"]])
+        result, detail = self.check_tcp_call(
+            '\tdev_err(d, "%c%s", \'\\n\', \')\', pr_state(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+        # No space after the comma: the same two literals, the same verdict.
+        self.assertEqual(
+            kmsg.literal_call_groups(
+                'dev_err(d, "%c%s", \'\\n\',\')\', pr_state(x ? LIT : "z"))'),
+            [["dev_err", "%c%s"], ["dev_err", "z"]])
+        result, detail = self.check_tcp_call(
+            '\tdev_err(d, "%c%s", \'\\n\',\')\', pr_state(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_escape_before_a_semicolon_keeps_the_call_and_the_split(self):
+        # The `;` after the escape is the statement boundary, not the escape's
+        # own character: `f` still owns "a", and the next statement is apart.
+        self.assertEqual(kmsg.literal_call_groups('f(\'\\n\', \';\', "a");'),
+                         [["f", "a"]])
+        self.assertEqual(kmsg.source_statements('f(\'\\n\', \';\', "a"); g("b");'),
+                         [["a"], ["b"]])
+
 
 REAL_CACHE = kmsg.lib.ROOT / "dev" / "cache" / "kmsg-check"
 

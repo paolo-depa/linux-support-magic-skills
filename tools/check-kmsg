@@ -115,15 +115,35 @@ PR_FMT_DEFINE = re.compile(
 # is a define, not a printing call. A bare printk or dev_* call does not apply it.
 PR_FMT_CALL = re.compile(r"^(?:pr_(?!fmt$)[a-z_]+|net_[a-z]+_ratelimited)$")
 
+# One character-constant component: an escape sequence (a backslash and up to
+# four characters, never a newline) or a single character that is neither a
+# quote, a backslash nor whitespace. Whitespace is excluded so that a stray pair
+# of quotes cannot pair across it: in `'' , ')'` the body between the two middle
+# quotes is ` , `, which is not a character-constant body, and no literal is read
+# there, so the real `')'` keeps its own quote pair. The escape's quantifier is
+# lazy, so `'\n', ')'` is two literals: the escape ends at `n` and the next
+# quote closes the literal instead of being swallowed.
+CHAR_UNIT = r"(?:\\[^\n]{1,4}?|[^'\\\n\s])"
+
+# A C character literal, consumed whole: one component, or two to four
+# components (the multi-character extension), each form with or without a C
+# prefix (`L'x'`, `U'x'`, `u8'x'`, `L')x'`). A paren, quote or semicolon inside
+# it never becomes a token of its own. Five or more components, the empty `''`
+# and a body with whitespace in it are not matched.
+CHAR_LITERAL = (
+    r"(?:u8|[LuU])?'" + CHAR_UNIT + r"'"
+    r"|(?:u8|[LuU])?'" + CHAR_UNIT + r"{2,4}'"
+)
+
 # A string literal, a character literal, a comment, a statement boundary, a
 # preprocessor directive start (`#` first on its line), a call name (an identifier
 # directly followed by `(`), or a bare parenthesis. The call name is what a
 # literal's format call is; the parentheses let a closed call stop owning the
-# literals after it. A character literal (`')'`, `'\''`, `'\x41'`) is consumed
-# whole, so a paren or quote inside it is never counted.
+# literals after it. A character literal (`')'`, `'\''`, `'\x41'`, `L')x'`) is
+# consumed whole, so a paren or quote inside it is never counted.
 CALL_OR_LITERAL = re.compile(
     r'"(?:\\.|[^"\\\n])*"'
-    r"|'(?:\\[^\n]{1,4}?|[^'\\\n])'"
+    r"|" + CHAR_LITERAL +
     r'|/\*.*?\*/'
     r'|//[^\n]*'
     r'|[;{}]'
@@ -157,12 +177,15 @@ STRING_MACRO_DEFINE = re.compile(
 # A comment, removed from a gap between two literals before the join test.
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 
-# The tokens the statement scanner keeps: string literals, comments and the
-# statement boundaries. Other source text is ignored.
+# The tokens the statement scanner keeps: string literals, comments, character
+# literals and the statement boundaries. Other source text is ignored. A `;`, `{`
+# or `}` inside a character literal (`';'`, `'{'`) is part of the literal, so it
+# does not end a statement.
 SOURCE_TOKEN = re.compile(
     r'"(?:\\.|[^"\\\n])*"'
     r'|/\*.*?\*/'
     r'|//[^\n]*'
+    r'|' + CHAR_LITERAL +
     r'|[;{}]',
     re.DOTALL)
 
@@ -448,7 +471,8 @@ def source_statements(text):
     ignored and does not break the join; `;`, `{` and `}` end a statement. Text
     outside string literals is never read, so a comment never counts as a match.
     The gap is measured from the previous literal, with comments removed, so
-    other text between two literals keeps them apart even across a comment.
+    other text between two literals keeps them apart even across a comment. A
+    `;`, `{` or `}` inside a character literal (`';'`) ends nothing.
     """
     statements, current, last_end = [], [], 0
     for match in SOURCE_TOKEN.finditer(text):
