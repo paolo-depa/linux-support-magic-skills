@@ -973,7 +973,7 @@ class ReviewTest(LevelcTest):
         self.assertEqual(code, 0)
         reviewed = self.load_json("rev")
         self.assertEqual(reviewed["review"]["hits_overridden"], 1)
-        self.assertIn("1 hits overridden, 0 facts rescued", out)
+        self.assertIn("1 hit overridden, 0 facts rescued", out)
         self.assertIn("not-claim on hit, regex #1 looks too broad", out)
 
     def test_missed_fact_met_is_rescued_counted_and_listed_as_regex_too_narrow(self):
@@ -981,9 +981,62 @@ class ReviewTest(LevelcTest):
         self.assertEqual(json.loads(path.read_text())["summary"]["exit_code"], 1)
         code, out, _ = self.review_with(path, [self.entry(path, "fx-unit", "fact", 4, decision="met")])
         self.assertEqual(code, 0)
-        self.assertIn("0 hits overridden, 1 facts rescued", out)
+        self.assertIn("0 hits overridden, 1 fact rescued", out)
         self.assertIn("met on miss, regex #4 looks too narrow", out)
         self.assertEqual(self.load_json("rev")["summary"]["facts"]["matched"], 4)
+
+    def test_missed_fact_not_met_is_accepted_recorded_and_counted_decided(self):
+        # The reader confirms a genuine miss: the fact stays missed, so no figure and no
+        # verdict moves, but the entry is an explicit decision, not an undecided one.
+        path = self.c1([graded(self.wide(5), "t0 t1 t2")])
+        before = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(before["summary"]["exit_code"], 1)
+        self.assertEqual(len(self.template_of(path)["decisions"]), 2)
+        reason = "the answer never states t4"
+        code, out, err = self.review_with(path, [self.entry(path, "fx-unit", "fact", 5,
+                                                            decision="not-met", reason=reason)])
+        self.assertEqual(code, 1, err)
+        reviewed = self.load_json("rev")
+        for key in ("summary", "summary_regex"):
+            self.assertEqual(json.dumps(reviewed[key], sort_keys=True),
+                             json.dumps(before["summary"], sort_keys=True), key)
+        self.assertEqual(reviewed["review"]["decided"], 1)
+        self.assertEqual(reviewed["review"]["undecided"], 1)  # fact #4 is still open
+        self.assertEqual(reviewed["review"]["facts_struck"], 0)
+        self.assertEqual(reviewed["review"]["facts_rescued"], 0)
+        self.assertIn(f"fact #5 miss -> not-met: {reason}", out)
+        self.assertNotIn("not-met on miss", out)
+        code, out, _ = self.review_with(
+            path, [self.entry(path, "fx-unit", "fact", i, decision="not-met",
+                              reason="not in the answer") for i in (4, 5)], name="all")
+        self.assertEqual(code, 1)
+        self.assertIn("2 decided, 0 undecided", out)
+        self.assertEqual(self.load_json("all")["review"]["facts_struck"], 0)
+        self.assertEqual(self.load_json("all")["summary"]["facts"]["matched"], 3)
+
+    def test_not_met_on_a_miss_still_needs_its_reason(self):
+        path = self.c1([graded(self.wide(5), "t0 t1 t2")])
+        code, _, err = self.review_with(path, [self.entry(path, "fx-unit", "fact", 5,
+                                                          decision="not-met", reason="   ")])
+        self.assertEqual(code, 2)
+        self.assertIn("reason is required", err)
+        self.assert_no_output("rev")
+
+    def test_singular_counts_read_as_one_in_the_review_summary(self):
+        fx = make_fixture(noise=True, facts=[r"(?i)\bt0\b", r"(?i)\bt1\b"],
+                          forbidden=["(?i)kernel crash"], name="fx-plural-unit")
+        path = self.c1([graded(fx, "t0. A kernel crash happened.")])
+        entries = [self.entry(path, "fx-plural-unit", "forbidden", 1, decision="not-claim",
+                              reason="nothing here is broken"),
+                   self.entry(path, "fx-plural-unit", "fact", 2, decision="met",
+                              reason="t1 is said in other words")]
+        code, out, err = self.review_with(path, entries)
+        self.assertEqual(code, 0, err)
+        self.assertIn("(of 1 answer)", out)
+        self.assertIn("reader overrides: 1 hit overridden, 1 fact rescued, 0 facts struck", out)
+        self.assertIn("MET only through 1 rescued fact", out)
+        for wrong in ("1 facts", "1 hits", "1 rescued facts", "1 answers"):
+            self.assertNotIn(wrong, out)
 
     def test_matched_fact_not_met_strikes_it_and_can_drop_below_0_80(self):
         path = self.c1([graded(self.wide(5), "t0 t1 t2 t3 t4")])
@@ -1010,7 +1063,7 @@ class ReviewTest(LevelcTest):
         code, out, _ = self.review_with(path, [self.entry(path, "fx-unit", "fact", 80, decision="met")])
         self.assertEqual(code, 0)
         self.assertIn("facts, all fixtures, regex only    79/100  0.79", out)
-        self.assertIn("MET only through 1 rescued facts", out)
+        self.assertIn("MET only through 1 rescued fact", out)
         self.assertTrue((self.dir / "rev.md").read_text(encoding="utf-8").startswith("levelc review of"))
 
     def test_review_never_completes_an_incomplete_run(self):

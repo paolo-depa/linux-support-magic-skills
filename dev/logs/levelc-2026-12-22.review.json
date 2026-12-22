@@ -74,7 +74,7 @@
     },
     {
       "answer_sha256": "668db5a5271ada838d936ff3669a545931e38b01cd194e7803c8c03543baf939",
-      "decision": null,
+      "decision": "not-met",
       "fixture": "fx-noise-routine-logins",
       "index": 3,
       "kind": "fact",

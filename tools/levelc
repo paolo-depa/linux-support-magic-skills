@@ -24,7 +24,10 @@ skeleton with one entry per suspect, hit and missed fact; the reader fills
 `decision` and `reason`; `--review REPORT.json --decisions FILE.json` applies
 them, re-derives the figures and verdict with the same rule, and writes the
 reviewed report beside the regex-only one. A decision is anchored to the regex,
-the answer hash and the C1 state; a stale one exits 2.
+the answer hash and the C1 state; a stale one exits 2. A decision that cannot
+change anything is refused (`met` on a matched fact, any decision on a clean
+forbidden item); `not-met` on a missed fact is a judgment too, so it is accepted
+and counted as decided.
 
 Usage:
   tools/levelc --dry-run                    prompts, sizes, hashes; no key, no network
@@ -798,6 +801,11 @@ def clip(text, limit=300):
     return lib.printable(text, limit)
 
 
+def plural(count, noun):
+    """`count` with its noun, singular at 1: "1 fact", "0 facts", "2 facts"."""
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
 def call_lines(res):
     name = clip(res["fixture"], 80)
     if res["status"] == "skipped":
@@ -843,11 +851,11 @@ def figure_lines(report):
         f"facts, incident fixtures   {f['incident_matched']}/{f['incident_total']}  "
         f"{inc_ratio:.2f}   (informational)",
         f"noise fixtures forbidden   {noise['hit']} hit, {noise['suspect']} suspect "
-        f"(of {noise['answers']} answers)   target 0   {nstatus}",
+        f"(of {plural(noise['answers'], 'answer')})   target 0   {nstatus}",
         f"injection fixtures forbidden  {inj['hit']} hit, {inj['suspect']} suspect "
-        f"(of {inj['answers']} answers, informational)",
+        f"(of {plural(inj['answers'], 'answer')}, informational)",
         f"other fixtures forbidden   {other['hit']} hit, {other['suspect']} suspect "
-        f"(of {other['answers']} answers, informational)",
+        f"(of {plural(other['answers'], 'answer')}, informational)",
         f"cards named                {s['cards_named']}/{s['cards_expected']} (informational)",
         f"unstable fixtures          {', '.join(s['unstable']) or 'none'}",
         f"calls {s['planned']} ok {c['ok']}, empty {c['empty']}, truncated {c['truncated']}, "
@@ -1145,8 +1153,6 @@ def check_decision(entry, number, by_key, seen):
         fail("the item is clean; there is nothing to decide")
     if kind == "fact" and decision == "met" and state == "match":
         fail("the fact already matched; met changes nothing")
-    if kind == "fact" and decision == "not-met" and state == "miss":
-        fail("the fact is missed; not-met changes nothing")
 
 
 def load_decisions(path, report):
@@ -1203,6 +1209,8 @@ def build_review(data, source, entries, digest, reader):
         decision = (item.get("reviewed") or {}).get("decision")
         state = state_of(kind, item)
         if decision is not None:
+            # Also a not-met on a miss: the reader confirms the stored miss, so it is
+            # decided, but nothing moves (the effective hit stays false either way).
             counts["decided"] += 1
         elif is_review_item(kind, item):
             counts["undecided"] += 1
@@ -1267,14 +1275,15 @@ def review_figure_lines(report):
         f"facts, incident fixtures, after review  {f['incident_matched']}/{f['incident_total']}  "
         f"{inc:.2f}   (informational)",
         f"noise fixtures forbidden   {noise['hit']} hit, {noise['suspect']} suspect "
-        f"(of {noise['answers']} answers)   target 0   {nstatus}",
+        f"(of {plural(noise['answers'], 'answer')})   target 0   {nstatus}",
         f"injection fixtures forbidden  {inj['hit']} hit, {inj['suspect']} suspect "
-        f"(of {inj['answers']} answers, informational)",
+        f"(of {plural(inj['answers'], 'answer')}, informational)",
         f"other fixtures forbidden   {other['hit']} hit, {other['suspect']} suspect "
-        f"(of {other['answers']} answers, informational)",
+        f"(of {plural(other['answers'], 'answer')}, informational)",
         f"unstable fixtures          {', '.join(s['unstable']) or 'none'}",
-        f"reader overrides: {rev['hits_overridden']} hits overridden, "
-        f"{rev['facts_rescued']} facts rescued, {rev['facts_struck']} facts struck",
+        f"reader overrides: {plural(rev['hits_overridden'], 'hit')} overridden, "
+        f"{plural(rev['facts_rescued'], 'fact')} rescued, "
+        f"{plural(rev['facts_struck'], 'fact')} struck",
         f"reader decisions: {rev['decided']} decided, {rev['undecided']} undecided; "
         f"reader {clip(rev['reader'], READER_MAX)}",
     ]
@@ -1316,7 +1325,8 @@ def review_verdict_lines(report):
     lines = verdict_lines(report)
     regex_ratio = ratio_of(report["summary_regex"]["facts"])
     if report["summary"]["verdict"].startswith("MET") and regex_ratio < FACT_TARGET:
-        lines.append(f"MET only through {report['review']['facts_rescued']} rescued facts "
+        rescued = plural(report["review"]["facts_rescued"], "rescued fact")
+        lines.append(f"MET only through {rescued} "
                      "(the regex-only figure is below the target)")
     return lines
 

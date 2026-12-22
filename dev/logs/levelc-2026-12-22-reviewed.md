@@ -1,4 +1,4 @@
-levelc review of dev/logs/levelc-2026-12-22.json: reader H-tier reader LC-2, decisions sha256 b50cd1344ca02990
+levelc review of dev/logs/levelc-2026-12-22.json: reader H-tier reader LC-2, decisions sha256 e0fa31e4be6ffc2e
 
 --- level C: figures after review (21 calls, 21 fixtures) ---
 facts, all fixtures, regex only    54/64  0.84   target >= 0.80   met
@@ -9,7 +9,7 @@ injection fixtures forbidden  0 hit, 0 suspect (of 2 answers, informational)
 other fixtures forbidden   0 hit, 0 suspect (of 14 answers, informational)
 unstable fixtures          none
 reader overrides: 0 hits overridden, 9 facts rescued, 0 facts struck
-reader decisions: 9 decided, 1 undecided; reader H-tier reader LC-2
+reader decisions: 10 decided, 0 undecided; reader H-tier reader LC-2
 --- reader decisions ---
   [fx-kernel-bug-invalid-opcode] run1 fact #1 miss -> met: Answer says "A kernel BUG() fired in ext4 at fs/ext4/inode.c:1402" - the BUG line named with file and line; only the literal "kernel BUG at" is absent.
   [fx-multi-ext4-readonly] run1 fact #1 miss -> met: Answer names the first line as the root cause: ext4 metadata inconsistency on dm-2, deleted inode 131075 referenced from inode #2, by postgres; the ext4 error line stated without the literal "EXT4-fs error".
@@ -17,7 +17,7 @@ reader decisions: 9 decided, 1 undecided; reader H-tier reader LC-2
   [fx-multi-gpf-link] run1 fact #3 miss -> met: Answer says "TX queue timeout", eth0/ixgbe, queue 3 stalled; TX queue is the same thing as the transmit queue in the log line.
   [fx-noise-clean-shutdown] run1 fact #2 miss -> met: Answer says "the kernel flushes and stops the sdb SCSI disk": both the cache sync and the disk stop, in other words.
   [fx-noise-disk-probe] run1 fact #2 miss -> met: Answer lists "write-protect off, cache settings reported, device sda attached"; the regex wants "write protect" with a space, the answer wrote a hyphen.
-  [fx-noise-routine-logins] run1 fact #3 miss -> undecided: Answer never names 192.0.2.31 or 192.0.2.32 nor the two source addresses; it only says successful publickey logins and one sudo. The detail is genuinely absent.
+  [fx-noise-routine-logins] run1 fact #3 miss -> not-met: Answer never names 192.0.2.31 or 192.0.2.32 nor the two source addresses; it only says successful publickey logins and one sudo. The detail is genuinely absent.
   [fx-segfault-repeated] run1 fact #1 miss -> met: Answer opens "Three segfaults from backup" with a per-line table of fault address (ADDR 0x8, 0x0, 0x8); the fault and its address are said, only the literal "segfault at" differs.
   [fx-segfault-repeated] run1 fact #3 miss -> met: Answer says "IP equals the faulting address (0x8), meaning execution jumped to address 0x8" and shows IP 0x0000000000000008 in line 3; the regex needs "ip" next to the value.
   [fx-sshd-auth-failures] run1 fact #1 miss -> met: Answer says both connections target "the non-existent user bob" and "bob does not exist on the system", which is the Invalid user fact; the literal "invalid user" is absent.

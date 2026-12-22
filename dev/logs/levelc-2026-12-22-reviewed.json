@@ -963,7 +963,7 @@
           "hit": false,
           "regex": "(?i)192\\.0\\.2\\.31|192\\.0\\.2\\.32",
           "reviewed": {
-            "decision": null,
+            "decision": "not-met",
             "reason": "Answer never names 192.0.2.31 or 192.0.2.32 nor the two source addresses; it only says successful publickey logins and one sudo. The detail is genuinely absent."
           }
         }
@@ -1408,14 +1408,14 @@
   ],
   "review": {
     "claims": 0,
-    "decided": 9,
-    "decisions_sha256": "b50cd1344ca029904d81cc9770d359385160e3b935b0d3cda8a361af91861290",
+    "decided": 10,
+    "decisions_sha256": "e0fa31e4be6ffc2e92c6c161e854f3d99fd146b0ed5eecb175c0b3ab7b741d28",
     "facts_rescued": 9,
     "facts_struck": 0,
     "hits_overridden": 0,
     "not_claims": 0,
     "reader": "H-tier reader LC-2",
-    "undecided": 1
+    "undecided": 0
   },
   "reviewed_from": "dev/logs/levelc-2026-12-22.json",
   "runs": 1,
