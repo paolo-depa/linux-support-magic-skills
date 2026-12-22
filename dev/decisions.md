@@ -5,15 +5,10 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 ## Open now
 
 - entry 3: The E3 fetch list ranked in the E3 survey (retired 2026-12-04, in git history).
-- entry 6: Card-level `verified` read per tool, rather than the lowest tag overall.
-- entry 7: Lab runs on the three families for kernel-written cores, PIE specimens and SI_KERNEL.
-- entry 8: the check-kmsg extractor gate (log-eval fix list B1 and B2); the env -u parse half was fixed in N5 (2026-12-14).
-- entry 24: Open items after E11.
+- entry 24 (c), (g), (k): the small epic for the postponed cards D18, D21 and SSSD; the man-check list proposal for the E11 tools, then the human's approval; the taskcommit merge-audit heading fix in the next tooling plan; the rest closed (RB-5).
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
 - entry 35 (j): the tools/task import and the naive fence toggles stay later options.
-- entry 38 (b): the runner step is optional from N4, only for cards with many runnable rows that read host state; answered, in force from N4.
-- entry 38 (c): the validator size warning moves from 600 to 700 tokens in N4; done in N4 (N4-T, entry 39): the 600 warning is removed, the 700 error stays.
-- entries holding open items inside: 26, 28, 29, 31, 32, 36, 37, 38, 39
+- entries holding open items inside: 24, 26, 28, 29, 31, 32, 36, 37, 38, 39
 
 This list is a pointer; the Status line of each entry is the record.
 
@@ -58,7 +53,7 @@ This list is a pointer; the Status line of each entry is the record.
    - Context: both are small tool defects with tests needed.
    - Options: one task, or separate tasks.
    - Recommendation: register as one M task.
-   - Status: the env -u parse was fixed in N5 (2026-12-14, N5-P, tested); B1 and B2 were already implemented in N9 (commit 263d54f, reviewed N9-R, pipe test fixed N9-FX) and verified against real cards in K-1 (2026-12-21); two new open items recorded in dev/logs/K-1.md: the pr_fmt prefix (false absent on lines whose prefix comes from pr_fmt) and placeholder substitution in signature() (false absent/changed when a claim carries a placeholder).
+   - Status: the env -u parse was fixed in N5 (2026-12-14, N5-P, tested); B1 and B2 were already implemented in N9 (commit 263d54f, reviewed N9-R, pipe test fixed N9-FX) and verified against real cards in K-1 (2026-12-21); the two open items recorded in dev/logs/K-1.md were fixed after K-1: the pr_fmt prefix (C-1/C-2, commit 89bce88; P-2b, 742772f; K-1b/K-2b, 1dde78f) and placeholder substitution in signature() (C-1/C-2, commit 89bce88); entry 8 is closed.
 
 9. Answers on `dev/taskcommit.md` (given 2026-12-02). (answered 2026-12-02; full text in dev/decisions-archive.md).
 10. Skill Gotchas converted to card-id pointers at T090 and T094, and `kernel-hang-analysis` converted at T094. (answered 2026-12-01; full text in dev/decisions-archive.md).
@@ -94,20 +89,20 @@ This list is a pointer; the Status line of each entry is the record.
 23. E11 gate decisions. (answered 2026-12-02; full text in dev/decisions-archive.md).
 24. Open items after E11.
     - Context: items found while running E11.
-    - Options and status: open for each:
-      - (a) the card log-pam-sudo-and-faillock-lines names `faillock --reset` as a state change but has no `CONFIRM WITH HUMAN` line (needs a card task);
-      - (b) whether `live-system` should get a topic ADR or a wording change;
-      - (c) the postponed cards D18, D21 and the SSSD content wait for an approved fetch or a human decision;
-      - (d) the 15 cards flagged by the placeholder-defined lint (decision 16) are still not fixed;
-      - (e) the review policy (T079) and G5 decision 4 for stuck-process-debugging and kernel-hang-analysis;
-      - (f) an artifacts value for live tools (ADR needed);
-      - (g) the man-check cache fetch list;
-      - (h) lab runs;
-      - (i) push;
-      - (j) workers deleted the git-ignored tools/__pycache__ in two skill lanes (a recurrence of the E10 lesson);
-      - (k) taskcommit merge-audit drops a lane's first card heading when the lane file has no carrier H1 (seen on the R5 audit lane of T076-e11).
-    - Recommendation: take the items up one at a time, no action now.
-    - Status: open.
+    - Options and status: re-checked 2026-12-22 (RB-4); (a) to (i) were answered by entry 25 (2026-12-03), and each is verified in the tree:
+      - (a) faillock card: fixed 2026-12-03 (WF-L, commit db99c56): the Pitfalls line now says a human must confirm `faillock --reset`; no CONFIRM line is needed (it is not a command row; the card stays read-only);
+      - (b) `live-system`: answered, ADR 0011 keeps its wording (nine cards moved to `packages` and `time-dns-tls`);
+      - (c) postponed cards D18, D21 and the SSSD content: open; human 2026-12-22: schedule a small epic under the N1 network rule (one SSSD card, one `systemd-resolved` card, a new survey first for the case-summary card), rows `unverified`; closes when that epic is written;
+      - (d) the 15 placeholder-defined-lint cards: fixed 2026-12-03 (WF-L); validate reports 0 placeholder warnings;
+      - (e) review policy and G5 decision 4: answered; the two-step check is in PROTOCOL.md (amended by entries 33 and 38 (b)), `stuck-process-debugging` stays separate (union 16 cards, three shared); the three stale `dev/skill-map.md` lines (10, 171, 193) follow in a docs lane;
+      - (f) `artifacts` value for live tools: fixed, ADR 0010 (`live`, 90 cards use it);
+      - (g) man-check cache list: answered by D4 (approved and run in N5, 2026-12-14); open for the E11 tools, which are not in `packages.txt` (32 rows stay `unverified`); human 2026-12-22: a list-proposal lane proposes the exact install list in this run, the list goes to the human for approval, then a networked `tools/check-man` run;
+      - (h) lab runs: answered by entry 7 and ADR 0014; tools/lab ran the core-fixture epic (N16 to N19, 18 rows `lab`); the other 11 cards of dev/lab-sheet.md need a new approved epic;
+      - (i) push: done (E11 pushes in entries 12 and 35; HEAD equals origin/main on 2026-12-22);
+      - (j) tools/__pycache__ deleted by workers: closed as a lesson; the rule is in dev/worker-brief.md section 2 since WF-1, one recurrence on 2026-12-04, none since;
+      - (k) taskcommit merge-audit drops a first card heading when the lane has no carrier H1: open, reproduced in RB-4; human 2026-12-22: fix in the next tooling plan (a `tools/` lane: a refusal in `audit_body`, a test, two doc lines, strongest-tier review);
+    - Recommendation: the human decided 2026-12-22: (c) schedule a small epic; (g) approve a list-proposal lane, then approve its list; (k) fix in the next tooling plan.
+    - Status: partly answered 2026-12-22 (RB-4): (a), (b), (d), (e), (f), (h), (i) and (j) closed; (c), (g) and (k) stay open with the human's decisions (a small epic; a list-proposal lane then an approved list; a `tools/` fix in the next tooling plan); see dev/logs/RB-4.md and dev/logs/RB-5.md.
 
 25. Decisions after E11 (2026-12-03). (answered 2026-12-03; full text in dev/decisions-archive.md).
 26. E12 completion and open items.
