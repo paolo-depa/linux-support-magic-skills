@@ -70,3 +70,4 @@ Priority: group 1 first, as one small task: widen nine regexes, then `--regrade`
 
 STATUS: DONE
 cost: in=70000 out=9000 (estimate)
+- Push done 2026-12-22 at the human's request: 09b5d2d..e6238b4  main -> main.
