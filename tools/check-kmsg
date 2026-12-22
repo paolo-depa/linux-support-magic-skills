@@ -115,12 +115,15 @@ PR_FMT_DEFINE = re.compile(
 # is a define, not a printing call. A bare printk or dev_* call does not apply it.
 PR_FMT_CALL = re.compile(r"^(?:pr_(?!fmt$)[a-z_]+|net_[a-z]+_ratelimited)$")
 
-# A string literal, a comment, a statement boundary, a preprocessor directive
-# start (`#` first on its line), a call name (an identifier directly followed by
-# `(`), or a bare parenthesis. The call name is what a literal's format call is;
-# the parentheses let a closed call stop owning the literals after it.
+# A string literal, a character literal, a comment, a statement boundary, a
+# preprocessor directive start (`#` first on its line), a call name (an identifier
+# directly followed by `(`), or a bare parenthesis. The call name is what a
+# literal's format call is; the parentheses let a closed call stop owning the
+# literals after it. A character literal (`')'`, `'\''`, `'\x41'`) is consumed
+# whole, so a paren or quote inside it is never counted.
 CALL_OR_LITERAL = re.compile(
     r'"(?:\\.|[^"\\\n])*"'
+    r"|'(?:\\[^\n]{1,4}?|[^'\\\n])'"
     r'|/\*.*?\*/'
     r'|//[^\n]*'
     r'|[;{}]'

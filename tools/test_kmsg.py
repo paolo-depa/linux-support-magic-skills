@@ -730,6 +730,57 @@ class KmsgTest(unittest.TestCase):
         self.assertEqual(result, "found", detail)
         self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
 
+    # -- K-1b: character literals are tokens, not parentheses --------------------
+
+    def check_tcp_call(self, call):
+        """Stub tcp.c with one call line in place of the pr_err, return the verdict."""
+        self.write("v6.1", "net/ipv4/tcp.c",
+                   self.TCP_PR_FMT.replace('\tpr_err("out of memory -- consider tuning tcp_mem\\n");\n',
+                                           call))
+        message = "TCP: out of memory -- consider tuning tcp_mem"
+        source = kmsg.pick_source(message, self.sources)
+        return kmsg.check_message(message, source, "v6.1", offline=True)
+
+    def test_pr_fmt_char_literal_close_paren_does_not_hide_nested_pr_state(self):
+        # P-2b residual: the ')' char argument must not pop dev_err early, so the
+        # literal under pr_state( still belongs to dev_err and is not stripped.
+        result, detail = self.check_tcp_call(
+            '\tdev_err(d, "%c%s", \')\', pr_state(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+
+    def test_pr_fmt_char_literal_open_paren_keeps_the_outer_call(self):
+        # '(' is a char constant, not a call: the outer dev_err is still the open
+        # call that owns the literal, so absent is the truthful verdict.
+        result, detail = self.check_tcp_call(
+            '\tdev_err(d, "%c%s", \'(\', pr_state(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "absent", detail)
+        self.assertNotIn("stripped", detail)
+        # The same char in a pr_info call: the outer pr_info owns the literal: found.
+        result, detail = self.check_tcp_call(
+            '\tpr_info("%c%s", \'(\', helper(x ? '
+            '"out of memory -- consider tuning tcp_mem\\n" : "z"));\n')
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_pr_fmt_escaped_quote_char_literal_does_not_break_the_next_literal(self):
+        # '\'' is one char literal; the real literal after it is still seen under pr_info.
+        result, detail = self.check_tcp_call(
+            '\tpr_info("%c%s", \'\\\'\', "out of memory -- consider tuning tcp_mem\\n");\n')
+        self.assertEqual(result, "found", detail)
+        self.assertIn("pr_fmt prefix 'TCP: ' stripped", detail)
+
+    def test_literal_call_groups_skip_char_literals(self):
+        self.assertEqual(
+            kmsg.literal_call_groups('dev_err(d, "%c%s", \')\', pr_state(x ? "b" : "z"));'),
+            [["dev_err", "%c%s"], ["dev_err", "b"], ["dev_err", "z"]])
+        self.assertEqual(kmsg.literal_call_groups("f('\\'', \"a\"); pr_err(\"b\");"),
+                         [["f", "a"], ["pr_err", "b"]])
+        self.assertEqual(kmsg.literal_call_groups("f('\\\\', '\\x41', '(') ; \"c\";"),
+                         [[None, "c"]])
+
     def test_literal_call_groups_outermost_open_call_decides(self):
         self.assertEqual(kmsg.literal_call_groups('pr_info("a", f(x) ? "b" : "c");'),
                          [["pr_info", "a"], ["pr_info", "b"], ["pr_info", "c"]])
