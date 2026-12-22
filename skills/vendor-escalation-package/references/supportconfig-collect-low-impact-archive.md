@@ -18,13 +18,13 @@ sources: [https://raw.githubusercontent.com/openSUSE/supportutils/master/man/sup
 # Collect a supportconfig archive with low impact
 
 ## Summary
-`supportconfig` (a SLES tool per `sources`) builds a support archive but runs many root commands and can load an impaired host. No local copy exists, so every flag below, the package name `supportutils` and its presence on a release are from `sources` and not checked.
+`supportconfig` (a SLES tool per `sources`) builds a support archive but runs many root commands and can load an impaired host. The flags in the `man` rows below are checked for syntax only; paths and behaviour are from `sources` and not checked.
 
 ## Details
-- No supportconfig, man page or cache entry is local; every flag, path and behaviour here is from `sources` and package presence is not checked.
+- The `-r`, `-m`, `-i`, `-T` and `-l` flags are documented in the man page and help of package `supportutils` 3.2.10 (SLE BCI 15.6); other releases are not checked.
 - `<CASE>` is the case or SR number; `<KEY>` is a feature key from `supportconfig -F`; `<SECONDS>` a timeout.
 - Collection runs many root commands and writes a compressed archive; it can load a host under pressure.
-- if under pressure -> `-m` (minimum), `-i <KEY>` (features), `-T <SECONDS>` (cap slow commands); `-l` adds rotated logs (upstream, not checked).
+- if under pressure -> `-m` (minimum), `-i <KEY>` (features), `-T <SECONDS>` (cap slow commands); `-l` adds rotated logs.
 - `-j` (scrub) is not covered: its package and behaviour are not checked. Treat the archive as holding secrets and keep it access-controlled.
 
 ## Commands
@@ -36,10 +36,10 @@ CONFIRM WITH HUMAN: `supportconfig` runs many root commands and writes a compres
 | sles | `rpm -q supportutils` | man |
 | rhel | n/a: not checked | none |
 | debian | n/a: not checked | none |
-| sles | `supportconfig -r <CASE> -m` | unverified |
-| sles | `supportconfig -i <KEY>` | unverified |
-| sles | `supportconfig -T <SECONDS>` | unverified |
-| sles | `supportconfig -l` | unverified |
+| sles | `supportconfig -r <CASE> -m` | man |
+| sles | `supportconfig -i <KEY>` | man |
+| sles | `supportconfig -T <SECONDS>` | man |
+| sles | `supportconfig -l` | man |
 
 ## Pitfalls
 - The default output paths and archive name are not checked; the two `df` paths are only candidates.

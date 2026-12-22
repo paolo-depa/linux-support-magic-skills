@@ -173,6 +173,15 @@ debuginfod-find rhel:libdebuginfod1 sles:libdebuginfod1 debian:libdebuginfod1t64
 subscription-manager rhel:subscription-manager
 # Tool name equals package name on rhel/AlmaLinux; sles/debian: not used in any row; human-approved in N5-D4 (2026-12-14).
 
+sos rhel:sos debian:sosreport
+# rhel: the sosreport-collect-low-impact-archive row `rpm -q sos` names the package.
+# debian: the same card's row `dpkg -s sosreport` names the package.
+# sles: no row uses sos on sles. Human-approved 2026-12-22 (dev/logs/TM-1.md entry A).
+
+supportconfig sles:supportutils
+# sles: the supportconfig-collect-low-impact-archive row `rpm -q supportutils` and that card's text name the package.
+# rhel/debian: no row uses supportconfig there. Human-approved 2026-12-22 (dev/logs/TM-1.md entry A).
+
 # ipmitool and nvme (nvme-cli): no entry on purpose. No repository document
 # names the rhel, sles or debian package that provides either binary: the
 # cards say distro packages are not checked (ipmi-sel-read-triage-clock-and-clear,

@@ -21,9 +21,9 @@ sources: [https://raw.githubusercontent.com/sosreport/sos/main/man/en/sos-report
 `sos report` writes a support archive but runs many root commands and can load an impaired host. Check presence and space, then collect the smallest set.
 
 ## Details
-- No sos tool, man page or cache entry is local; every flag, path and behaviour here is from the upstream pages in `sources`, not checked.
+- The `man` rows are checked for flag syntax in the `sos report` and `sos clean` help (sos 4.11.2 on AlmaLinux 10, 4.9.1 on Debian 13). Paths and behaviour are from `sources`, not checked.
 - <CASE> is the case or SR number; <ARCHIVE> is the archive path; profile names come from `sos report --list-profiles`.
-- Which family ships `sos`, its package names and per-release presence are not checked.
+- The package is `sos` on RHEL and `sosreport` on Debian; other releases are not checked.
 - if the host is already loaded -> run only the `sos report` row below, which sets low priority and one thread; stop and ask a human if the stall persists.
 - Plugin options and output paths are not covered here; the `df` paths are candidates.
 - `sos clean` writes a second archive and a mapping file and keeps the original (upstream, not checked); treat the original archive and the mapping file as holding secrets and keep them access-controlled.
@@ -37,10 +37,10 @@ CONFIRM WITH HUMAN: `sos clean` writes a second archive and a mapping file that 
 | all | `df -h /var/tmp /var/log` | unverified |
 | rhel | `rpm -q sos` | man |
 | debian | `dpkg -s sosreport` | man |
-| rhel | `sos report --batch --case-id <CASE> --low-priority --threads=1` | unverified |
-| debian | `sos report --batch --case-id <CASE> --low-priority --threads=1` | unverified |
-| rhel | `sos clean <ARCHIVE>` | unverified |
-| debian | `sos clean <ARCHIVE>` | unverified |
+| rhel | `sos report --batch --case-id <CASE> --low-priority --threads=1` | man |
+| debian | `sos report --batch --case-id <CASE> --low-priority --threads=1` | man |
+| rhel | `sos clean <ARCHIVE>` | man |
+| debian | `sos clean <ARCHIVE>` | man |
 
 ## Related
 - supportconfig-collect-low-impact-archive: the SLES tool
