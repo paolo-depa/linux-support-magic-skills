@@ -8,10 +8,10 @@ releases: [all]
 arch: [x86_64]
 tools: [journalctl]
 artifacts: [kernel-log]
-symptoms: [invoked oom-killer, Killed process total-vm anon-rss, Memory cgroup out of memory, oom-kill constraint]
+symptoms: [invoked oom-killer, Killed process total-vm anon-rss, Memory cgroup out of memory, oom-kill constraint, container oom kill]
 verified: unverified
 risk: read-only
-updated: 2026-12-02
+updated: 2026-12-22
 ---
 
 # Tell a host OOM from a cgroup OOM in the kill lines
