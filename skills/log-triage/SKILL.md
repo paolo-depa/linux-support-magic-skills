@@ -7,7 +7,7 @@ compatibility: "Needs a shell on the analysis host, or the pasted lines alone."
 
 # Log triage
 
-Read-only path from pasted lines or a log to a timeline. Keep logs out of this repo.
+Read-only path from log lines to a timeline. Keep logs out of this repo.
 
 ## Workflow
 
@@ -16,7 +16,7 @@ Read-only path from pasted lines or a log to a timeline. Keep logs out of this r
 3. One clock (dmesg wall-clock drift: skill time-dns-tls): `references/log-boot-ids-and-merging-timelines.md`, `references/log-clock-jumps-and-time-source.md`. Done when order holds or jumps are listed.
 4. Holes, repeats: `references/log-gaps-from-rate-limits-and-ring-wrap.md`, `references/log-counting-and-deduplicating-messages.md`. Done when gaps and repeats are named.
 5. Judge lines: `references/log-line-triage-by-context.md`, `references/log-alarming-wording-but-informational.md`, `references/log-routine-looking-lines-that-are-faults.md`, `references/log-lines-over-reading-pitfalls.md`. Done when each line is baseline, noise, fault, unclassified.
-6. Route each fault. kernel BUG at line: `references/kernel-bug-at-line-and-report-fields.md`; Tainted: `references/kernel-taint-flags-decode.md`; oops: `references/oops-address-to-source-line.md`; segfault: `references/segfault-line-fields-and-visibility.md`, error field `references/x86-page-fault-error-code-decode.md`. Else skill: OOM, MCE, EDAC, PCIe, IOMMU hardware-memory-evidence; Xid gpu-hpc-fabric; hung task, lockup, RCU kernel-hang-analysis; panic, vmcore kernel-crash-analysis; NFS nfs-analysis; block, SCSI, NVMe, ext4, XFS storage-latency-analysis; link, conntrack network-drop-analysis; unit, emergency, initramfs systemd-investigation; AVC, audit, sshd, PAM access-control-forensics; archives support-archive-reading. Earliest fault: `references/log-first-error-versus-cascade.md`. Done when each fault has a card or skill, cause apart from cascade.
+6. Route each fault. BUG at line: `references/kernel-bug-at-line-and-report-fields.md`; Tainted: `references/kernel-taint-flags-decode.md`; oops: `references/oops-address-to-source-line.md`; segfault: `references/segfault-line-fields-and-visibility.md`, error field `references/x86-page-fault-error-code-decode.md`. Else skill: OOM, MCE, EDAC, PCIe, IOMMU hardware-memory-evidence; Xid gpu-hpc-fabric; GPF, lockdep splat kernel-oops-triage; hung task, lockup, RCU kernel-hang-analysis; panic, vmcore kernel-crash-analysis; NFS nfs-analysis; block, SCSI, NVMe, ext4, XFS storage-latency-analysis; link, conntrack network-drop-analysis; unit, emergency, initramfs systemd-investigation; AVC, audit, sshd, PAM access-control-forensics; archives support-archive-reading. Earliest fault: `references/log-first-error-versus-cascade.md`. Done when each fault has a card or skill, cause apart from cascade.
 7. Report a timeline (time, boot, line, class, card id), open questions, unverified commands. Done when each row has evidence.
 
 ## Cards dealt
@@ -52,5 +52,5 @@ Each card is one file, `references/<id>.md`.
 ## Gotchas
 
 - Over-reading one line: log-lines-over-reading-pitfalls
-- Order after reboot or clock step: log-clock-jumps-and-time-source
+- Order after a clock step: log-clock-jumps-and-time-source
 - Missing lines: log-gaps-from-rate-limits-and-ring-wrap
