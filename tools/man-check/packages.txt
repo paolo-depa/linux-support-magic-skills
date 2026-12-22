@@ -182,6 +182,136 @@ supportconfig sles:supportutils
 # sles: the supportconfig-collect-low-impact-archive row `rpm -q supportutils` and that card's text name the package.
 # rhel/debian: no row uses supportconfig there. Human-approved 2026-12-22 (dev/logs/TM-1.md entry A).
 
+# E11 tools (cards T120 to T124): list proposed 2026-12-22 in dev/logs/MC3-L.md.
+# rhel sources are AlmaLinux 10 BaseOS or AppStream primary metadata, which lists
+# the files of each package; sles sources are the SCC query plus the Leap 15.6
+# filelists (proxy for the SLE 15.6 codebase); debian sources are the trixie
+# Contents files. Every `none` carries its reason.
+
+systemctl   rhel:systemd sles:systemd debian:systemd
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/systemctl in systemd.
+# sles: https://scc.suse.com/api/package_search/packages?product_id=2609&query=systemd lists systemd in the Basesystem Module; the Leap 15.6 filelists list /usr/bin/systemctl in systemd.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/systemctl in systemd.
+
+systemd-analyze rhel:systemd sles:systemd debian:systemd
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/systemd-analyze in systemd.
+# sles: SCC query=systemd; the Leap 15.6 filelists list /usr/bin/systemd-analyze in systemd.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/systemd-analyze in systemd.
+
+journalctl rhel:systemd sles:systemd debian:systemd
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/journalctl in systemd.
+# sles: SCC query=systemd; the Leap 15.6 filelists list /usr/bin/journalctl in systemd.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/journalctl in systemd.
+
+timedatectl rhel:systemd sles:systemd debian:systemd
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/timedatectl in systemd.
+# sles: SCC query=systemd; the Leap 15.6 filelists list /usr/bin/timedatectl in systemd.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/timedatectl in systemd.
+
+resolvectl rhel:systemd sles:none debian:systemd-resolved
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/resolvectl in systemd (on AlmaLinux 9 the same binary is in systemd-resolved).
+# sles: none - no read source shows which SLE 15.6 package carries /usr/bin/resolvectl; the Leap 15.6 filelists put it in systemd-network, which SCC lists only under SUSE Package Hub.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/resolvectl in systemd-resolved.
+
+findmnt rhel:util-linux-core sles:util-linux-systemd debian:util-linux
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/findmnt in util-linux-core.
+# sles: SCC query=util-linux-systemd lists it in the Basesystem Module; the Leap 15.6 filelists list /usr/bin/findmnt in util-linux-systemd.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/findmnt in util-linux.
+
+hwclock rhel:util-linux sles:util-linux debian:util-linux-extra
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/hwclock in util-linux.
+# sles: SCC query=util-linux; the Leap 15.6 filelists list /usr/sbin/hwclock in util-linux.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/hwclock in util-linux-extra.
+
+getenforce rhel:libselinux-utils sles:selinux-tools debian:selinux-utils
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/getenforce in libselinux-utils.
+# sles: SCC query=selinux-tools lists it in the Basesystem Module; the Leap 15.6 filelists list /usr/sbin/getenforce in selinux-tools.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/getenforce in selinux-utils.
+
+sestatus rhel:policycoreutils sles:policycoreutils debian:policycoreutils
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/sestatus in policycoreutils (not in libselinux-utils).
+# sles: SCC query=policycoreutils; the Leap 15.6 filelists list /usr/sbin/sestatus in policycoreutils.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/sestatus in policycoreutils.
+
+ausearch rhel:audit sles:audit debian:auditd
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/ausearch in audit.
+# sles: SCC query=audit; the Leap 15.6 filelists list /usr/sbin/ausearch in audit.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/ausearch in auditd.
+
+auditctl rhel:audit-rules sles:audit debian:auditd
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/auditctl in audit-rules (on AlmaLinux 9 the same binary is in audit).
+# sles: SCC query=audit; the Leap 15.6 filelists list /usr/sbin/auditctl in audit.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/auditctl in auditd.
+
+audit2allow rhel:policycoreutils-python-utils sles:policycoreutils-python-utils debian:policycoreutils-python-utils
+# rhel: AlmaLinux 10 AppStream primary metadata, /usr/bin/audit2allow in policycoreutils-python-utils.
+# sles: SCC query=policycoreutils-python-utils; the Leap 15.6 filelists list /usr/bin/audit2allow in policycoreutils-python-utils.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-all.gz, /usr/bin/audit2allow in policycoreutils-python-utils.
+
+semodule rhel:policycoreutils sles:policycoreutils debian:policycoreutils
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/semodule in policycoreutils.
+# sles: SCC query=policycoreutils; the Leap 15.6 filelists list /usr/sbin/semodule in policycoreutils.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/semodule in policycoreutils.
+
+aa-status rhel:none sles:apparmor-parser debian:apparmor
+# rhel: none - AlmaLinux 10 BaseOS and AppStream primary metadata list no package with apparmor in the name, so the tool is not installable there.
+# sles: SCC query=apparmor-parser; the Leap 15.6 filelists list /usr/sbin/aa-status in apparmor-parser (not in apparmor-utils).
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/aa-status in apparmor.
+
+aa-complain rhel:none sles:apparmor-utils debian:apparmor-utils
+# rhel: none - no apparmor package in the AlmaLinux 10 repositories.
+# sles: SCC query=apparmor-utils; the Leap 15.6 filelists list /usr/sbin/aa-complain in apparmor-utils.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-all.gz, /usr/sbin/aa-complain in apparmor-utils.
+
+aa-enforce rhel:none sles:apparmor-utils debian:apparmor-utils
+# rhel: none - no apparmor package in the AlmaLinux 10 repositories.
+# sles: SCC query=apparmor-utils; the Leap 15.6 filelists list /usr/sbin/aa-enforce in apparmor-utils.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-all.gz, /usr/sbin/aa-enforce in apparmor-utils.
+
+fuser rhel:psmisc sles:psmisc debian:psmisc
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/fuser in psmisc.
+# sles: SCC query=psmisc; the Leap 15.6 filelists list /usr/bin/fuser in psmisc.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/fuser in psmisc.
+
+chronyc rhel:chrony sles:chrony debian:chrony
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/chronyc in chrony.
+# sles: SCC query=chrony; the Leap 15.6 filelists list /usr/bin/chronyc in chrony.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/chronyc in chrony.
+
+dig rhel:bind-utils sles:bind-utils debian:bind9-dnsutils
+# rhel: AlmaLinux 10 AppStream primary metadata, /usr/bin/dig in bind-utils (AlmaLinux 9 also ships bind9.18-utils).
+# sles: SCC query=bind-utils; the Leap 15.6 filelists list /usr/bin/dig in bind-utils.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/dig in bind9-dnsutils.
+
+update-crypto-policies rhel:crypto-policies-scripts sles:crypto-policies-scripts debian:none
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/update-crypto-policies in crypto-policies-scripts.
+# sles: SCC query=crypto-policies-scripts; the Leap 15.6 filelists list /usr/bin/update-crypto-policies in crypto-policies-scripts.
+# debian: none - https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz and Contents-all.gz list no update-crypto-policies.
+
+openssl rhel:openssl sles:openssl-3 debian:openssl
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/openssl in openssl.
+# sles: SCC query=openssl-3 lists it in the Basesystem Module; the Leap 15.6 filelists list /usr/bin/openssl in openssl-3.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/openssl in openssl.
+
+mokutil rhel:mokutil sles:mokutil debian:mokutil
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/bin/mokutil in mokutil.
+# sles: SCC query=mokutil; the Leap 15.6 filelists list /usr/bin/mokutil in mokutil.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/mokutil in mokutil.
+
+sssctl rhel:sssd-tools sles:sssd-tools debian:sssd-tools
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/sssctl in sssd-tools.
+# sles: rpm -qf /usr/sbin/sssctl in registry.suse.com/bci/bci-base:15.6 (SLES 15-SP6) returns sssd-tools (settled in-image, dev/logs/MC3-R.md; human-approved 2026-12-22).
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/sbin/sssctl in sssd-tools.
+
+ss rhel:iproute sles:iproute2 debian:iproute2
+# rhel: AlmaLinux 10 BaseOS primary metadata, /usr/sbin/ss in iproute.
+# sles: SCC query=iproute2; the Leap 15.6 filelists list /usr/bin/ss in iproute2.
+# debian: https://ftp.debian.org/debian/dists/trixie/main/Contents-amd64.gz, /usr/bin/ss in iproute2.
+
+zypper-log sles:zypper-log
+# sles: SCC query=zypper-log; the Leap 15.6 filelists list /usr/sbin/zypper-log in zypper-log.
+# rhel/debian: not used in any row.
+
 # ipmitool and nvme (nvme-cli): no entry on purpose. No repository document
 # names the rhel, sles or debian package that provides either binary: the
 # cards say distro packages are not checked (ipmi-sel-read-triage-clock-and-clear,
