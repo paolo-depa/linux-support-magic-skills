@@ -105,7 +105,4 @@ Questions:
 
 Conflicts (nothing edited):
 - `PROTOCOL.md` says verdict and merge are one commit; E3 history commits the verdict first, as here.
-- `EXECUTION.md` rule 2 says `tools/validate`, `tools/export` without `.py`.
-- `.github/workflows/validate.yml` runs every `tools/test_*.py`; this tool globs the same way.
-- `dev/logs/T016.md` has two STATUS lines; `T167.md` ends `NEEDS_INPUT`.
-- AUDIT.md holds card headings at H2 inside an H3 lane (T061 Lane R4); "never demote" keeps that.
+- Conflicts: none open. EXECUTION rule 2 now names `tools/mkmanifest` and `tools/taskcommit`; `.github/workflows/validate.yml` loops over every `tools/test_*.py`, as this tool does; `allow-status` exists (sections 1, 4, 5) and `dev/logs/T016.md` (two STATUS lines) and `dev/logs/T167.md` (`NEEDS_INPUT` end) are closed history that no manifest names; card headings at H2 inside an H3 lane in `dev/AUDIT.md` are the convention `merge-audit` keeps and `tools/hedgelint --calibrate` reads. Recorded in `dev/decisions.md` entry 13.

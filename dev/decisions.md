@@ -8,7 +8,6 @@ One list of the open decisions. Each entry gives context, options, a recommendat
 - entry 6: Card-level `verified` read per tool, rather than the lowest tag overall.
 - entry 7: Lab runs on the three families for kernel-written cores, PIE specimens and SI_KERNEL.
 - entry 8: the check-kmsg extractor gate (log-eval fix list B1 and B2); the env -u parse half was fixed in N5 (2026-12-14).
-- entry 13: Conflicts listed in `dev/taskcommit.md` section 6.
 - entry 24: Open items after E11.
 - entry 29, D2: an M reviewer for link-only batches; waits for a real link-only batch.
 - entry 35 (j): the tools/task import and the naive fence toggles stay later options.
@@ -73,12 +72,12 @@ This list is a pointer; the Status line of each entry is the record.
 13. Conflicts listed in `dev/taskcommit.md` section 6.
     - Context: several small process conflicts.
     - Options and status:
-      - EXECUTION naming (`tools/validate`, `tools/export` without `.py`): fixed here 2026-12-02.
-      - CI hard-codes four tests: open; update the workflow to run every `tools/test_*.py`. Fixed: the workflow loops over every `tools/test_*.py` (commit f88fab1).
-      - `dev/logs/T016.md` has two STATUS lines and `T167.md` ends `NEEDS_INPUT`: open; taskcommit needs `allow-status`.
-      - `dev/AUDIT.md` card sub-headings at H2 inside a lane section: open.
+      - EXECUTION naming: fixed 2026-12-02; verified 2026-12-22 (RB-2): `dev/backlog/EXECUTION.md` rule 2 names `tools/mkmanifest` and `tools/taskcommit`, no extensionless validate/export remain.
+      - CI hard-codes four tests: fixed (commit f88fab1); `.github/workflows/validate.yml` loops over every `tools/test_*.py`.
+      - `dev/logs/T016.md` two STATUS lines, `T167.md` `NEEDS_INPUT` end: `allow-status` exists in `tools/taskcommit` since T192 (tested); both logs are closed history that no manifest names, and the gate refuses them if one ever does; closed as a documented exception, no log or tool edit.
+      - `dev/AUDIT.md` card sub-headings at H2 inside a lane section: the convention `merge-audit` keeps (about 160 headings, 25 blocks) and `tools/hedgelint --calibrate` reads; `validate.py` does not check it; closed as convention, no change.
     - Recommendation: none beyond the fixes named.
-    - Status: one fixed here, three open.
+    - Status: answered 2026-12-22 (RB-2): all four closed (two fixed, two documented exceptions); no tool or card change; see dev/logs/RB-2.md.
 
 14. T193 two-pass review trial. (answered 2026-12-02; full text in dev/decisions-archive.md).
 15. `Tag man on rows that name a path or a session.` (answered 2026-12-02; full text in dev/decisions-archive.md).
