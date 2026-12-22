@@ -51,5 +51,5 @@ Each card is one file, `references/<id>.md`.
 - Corrected count as failure: edac-memory-ce-and-ue-lines-and-counters
 - Passed health as healthy: smartctl-first-pass-health-flags-and-exit-status-bits
 - Exit status read as one number: smartctl-exit-status-bitmask-decode
-- OOM killer before counters: oom-settings-and-cgroup-memory-counters
+- Panic-on-OOM setting that misses a cgroup OOM: oom-settings-and-cgroup-memory-counters
 - SEL clock read as event time: ipmi-sel-read-triage-clock-and-clear

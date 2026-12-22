@@ -1,5 +1,10 @@
 # The cards this skill deals. tools/build.py copies them into references/.
 # Order is the reading order of the workflow, not alphabetical.
+#! title: Kernel crash analysis
+#! description: Use when a host panicked and a vmcore exists or should exist, or crash cannot read a dump: confirm the dump is usable, match symbols, open it in crash or drgn and name the failing path on RHEL, SLES, Debian or Ubuntu.
+#! compatibility: Needs a shell on the analysis host; installing debug packages needs root and repository access.
+#! topics: vmcore, debug-artifacts
+#! license: CC-BY-4.0 (text), Apache-2.0 (code)
 
 kdump-capture-chain
 kdump-failure-modes

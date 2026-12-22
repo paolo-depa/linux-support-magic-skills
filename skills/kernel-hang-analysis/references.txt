@@ -1,7 +1,7 @@
 # The cards this skill deals. tools/build.py copies them into references/.
 # Order is the reading order of the workflow, not alphabetical.
 #! title: Kernel hang analysis
-#! description: L3 kernel hang analysis: classify a frozen or slow host from hung-task, lockup, RCU stall or NFS D-state evidence, capture with SysRq and take a kdump. Use when a host is unresponsive or logs show blocked for more than, soft lockup, hard LOCKUP or rcu stall.
+#! description: Use when a host is frozen or unresponsive, or logs show blocked for more than, soft lockup, hard LOCKUP or rcu stall: classify the stall from the log, capture with SysRq and take a kdump, then name the shared wait or looping CPU.
 #! compatibility: Needs a root shell, serial console or BMC console on the affected host.
 #! topics: vmcore, kernel-log
 #! license: CC-BY-4.0 (text), Apache-2.0 (code)
