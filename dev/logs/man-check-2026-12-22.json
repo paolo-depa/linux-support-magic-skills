@@ -1,0 +1,4505 @@
+{
+  "candidates": [
+    {
+      "image": "registry.suse.com/bci/bci-base:15.7",
+      "reason": "",
+      "status": "pulled"
+    },
+    {
+      "image": "registry.suse.com/suse/sle15:15.6",
+      "reason": "",
+      "status": "pulled"
+    }
+  ],
+  "date": "2026-12-22",
+  "images": [
+    {
+      "docs": "man",
+      "docs_note": "man: audit2allow, auditctl, ausearch, dig, fuser, getenforce, hwclock, lsmod, modinfo, mokutil, semodule, sestatus; help-only: cat, chronyc, cp, dnf, du, findmnt, getent, gzip, journalctl, ls, openssl, printf, readlink, resolvectl, rpm, rpmdb, sha256sum, split, ss, sssctl, systemctl, systemd-analyze, tar, timedatectl, uname, update-crypto-policies, xz",
+      "family": "rhel",
+      "image": "almalinux:10",
+      "proxy": true,
+      "status": "present"
+    },
+    {
+      "docs": "man",
+      "docs_note": "man: aa-complain, aa-enforce, aa-status, audit2allow, auditctl, ausearch, cat, dig, dpkg, findmnt, fuser, getenforce, grep, gzip, hwclock, journalctl, ls, lsmod, modinfo, mokutil, printf, readlink, semodule, sestatus, sha256sum, split, systemctl, tar, timedatectl, uname, xz; help-only: chronyc, du, getent, openssl, resolvectl, ss, sssctl, systemctl, systemd-analyze",
+      "family": "debian",
+      "image": "debian:13",
+      "proxy": false,
+      "status": "present"
+    },
+    {
+      "docs": "man",
+      "docs_note": "man: aa-complain, aa-enforce, aa-status, audit2allow, auditctl, ausearch, dig, findmnt, fuser, getenforce, gzip, journalctl, lsmod, modinfo, mokutil, semodule, sestatus, systemctl, timedatectl, update-crypto-policies, xz, zypper-log; help-only: cat, chronyc, cp, du, getent, hwclock, ls, openssl, printf, readlink, rpm, rpmdb, sha256sum, split, ss, systemctl, systemd-analyze, tar, uname, zypper",
+      "family": "sles",
+      "image": "registry.suse.com/bci/bci-base:15.6",
+      "proxy": true,
+      "status": "present"
+    }
+  ],
+  "records": [
+    {
+      "card": "apparmor-denied-and-allowed-lines-and-complain-mode",
+      "checks": [
+        {
+          "command": "aa-status",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "aa-status"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "aa-status"
+        },
+        {
+          "command": "aa-status",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "aa-status"
+        },
+        {
+          "command": "aa-status",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "aa-status"
+        }
+      ],
+      "command": "aa-status",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "aa-status"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 1
+    },
+    {
+      "card": "apparmor-denied-and-allowed-lines-and-complain-mode",
+      "checks": [
+        {
+          "command": "aa-status --complaining",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "aa-status"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "aa-status"
+        },
+        {
+          "command": "aa-status --complaining",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "aa-status"
+        },
+        {
+          "command": "aa-status --complaining",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "aa-status"
+        }
+      ],
+      "command": "aa-status --complaining",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "aa-status"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 2
+    },
+    {
+      "card": "apparmor-denied-and-allowed-lines-and-complain-mode",
+      "checks": [
+        {
+          "command": "journalctl -g \"apparmor=\"",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -g \"apparmor=\"",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -g \"apparmor=\"",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "journalctl"
+        }
+      ],
+      "command": "journalctl -g \"apparmor=\"",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "apparmor-denied-and-allowed-lines-and-complain-mode",
+      "checks": [
+        {
+          "command": "aa-complain <EXECUTABLE>",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "aa-complain"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "aa-complain"
+        },
+        {
+          "command": "aa-complain <EXECUTABLE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "aa-complain"
+        },
+        {
+          "command": "aa-complain <EXECUTABLE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "aa-complain"
+        }
+      ],
+      "command": "aa-complain <EXECUTABLE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "aa-complain"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 4
+    },
+    {
+      "card": "apparmor-denied-and-allowed-lines-and-complain-mode",
+      "checks": [
+        {
+          "command": "aa-enforce <EXECUTABLE>",
+          "docs": "none",
+          "image": "almalinux:10",
+          "missing": [
+            "aa-enforce"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "aa-enforce"
+        },
+        {
+          "command": "aa-enforce <EXECUTABLE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "aa-enforce"
+        },
+        {
+          "command": "aa-enforce <EXECUTABLE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "aa-enforce"
+        }
+      ],
+      "command": "aa-enforce <EXECUTABLE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "aa-enforce"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 5
+    },
+    {
+      "card": "case-summary-fields-for-a-vendor-escalation",
+      "checks": [
+        {
+          "command": "journalctl --list-boots",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl --list-boots",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl --list-boots",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "journalctl"
+        }
+      ],
+      "command": "journalctl --list-boots",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "case-summary-fields-for-a-vendor-escalation",
+      "checks": [
+        {
+          "command": "journalctl -b <BOOT_ID> -o short-iso --utc",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -b <BOOT_ID> -o short-iso --utc",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -b <BOOT_ID> -o short-iso --utc",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "journalctl"
+        }
+      ],
+      "command": "journalctl -b <BOOT_ID> -o short-iso --utc",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "case-summary-fields-for-a-vendor-escalation",
+      "checks": [
+        {
+          "command": "timedatectl",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "timedatectl"
+        },
+        {
+          "command": "timedatectl",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "timedatectl"
+        },
+        {
+          "command": "timedatectl",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "timedatectl"
+        }
+      ],
+      "command": "timedatectl",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "case-summary-fields-for-a-vendor-escalation",
+      "checks": [
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "uname"
+        }
+      ],
+      "command": "uname -r",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "chrony-sources-symbols-makestep-and-rtc-before-stepping",
+      "checks": [
+        {
+          "command": "chronyc tracking",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "tracking"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        },
+        {
+          "command": "chronyc tracking",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "tracking"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        },
+        {
+          "command": "chronyc tracking",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "tracking"
+          ],
+          "proxy": false,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        }
+      ],
+      "command": "chronyc tracking",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "tracking"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "subcommand-missing",
+      "row": 1
+    },
+    {
+      "card": "chrony-sources-symbols-makestep-and-rtc-before-stepping",
+      "checks": [
+        {
+          "command": "chronyc sources -v",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "sources"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        },
+        {
+          "command": "chronyc sources -v",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "sources"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        },
+        {
+          "command": "chronyc sources -v",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "sources"
+          ],
+          "proxy": false,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        }
+      ],
+      "command": "chronyc sources -v",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "sources"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "subcommand-missing",
+      "row": 2
+    },
+    {
+      "card": "chrony-sources-symbols-makestep-and-rtc-before-stepping",
+      "checks": [
+        {
+          "command": "chronyc makestep",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "makestep"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        },
+        {
+          "command": "chronyc makestep",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "makestep"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        },
+        {
+          "command": "chronyc makestep",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "makestep"
+          ],
+          "proxy": false,
+          "result": "subcommand-missing",
+          "tool": "chronyc"
+        }
+      ],
+      "command": "chronyc makestep",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "makestep"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "subcommand-missing",
+      "row": 3
+    },
+    {
+      "card": "chrony-sources-symbols-makestep-and-rtc-before-stepping",
+      "checks": [
+        {
+          "command": "hwclock --systohc",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "hwclock"
+        },
+        {
+          "command": "hwclock --systohc",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "hwclock"
+        },
+        {
+          "command": "hwclock --systohc",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "hwclock"
+        }
+      ],
+      "command": "hwclock --systohc",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "crypto-policy-show-check-and-openssl-handshake-probe",
+      "checks": [
+        {
+          "command": "update-crypto-policies --show",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --show",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --show",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "update-crypto-policies"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "update-crypto-policies"
+        }
+      ],
+      "command": "update-crypto-policies --show",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "update-crypto-policies"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 1
+    },
+    {
+      "card": "crypto-policy-show-check-and-openssl-handshake-probe",
+      "checks": [
+        {
+          "command": "update-crypto-policies --is-applied",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --is-applied",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --is-applied",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "update-crypto-policies"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "update-crypto-policies"
+        }
+      ],
+      "command": "update-crypto-policies --is-applied",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "update-crypto-policies"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 2
+    },
+    {
+      "card": "crypto-policy-show-check-and-openssl-handshake-probe",
+      "checks": [
+        {
+          "command": "update-crypto-policies --check",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --check",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --check",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "update-crypto-policies"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "update-crypto-policies"
+        }
+      ],
+      "command": "update-crypto-policies --check",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "update-crypto-policies"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 3
+    },
+    {
+      "card": "crypto-policy-show-check-and-openssl-handshake-probe",
+      "checks": [
+        {
+          "command": "update-crypto-policies --set LEGACY",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --set LEGACY",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --set LEGACY",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "update-crypto-policies"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "update-crypto-policies"
+        }
+      ],
+      "command": "update-crypto-policies --set LEGACY",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "update-crypto-policies"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 4
+    },
+    {
+      "card": "crypto-policy-show-check-and-openssl-handshake-probe",
+      "checks": [
+        {
+          "command": "update-crypto-policies --set <PREVIOUS>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --set <PREVIOUS>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "update-crypto-policies"
+        },
+        {
+          "command": "update-crypto-policies --set <PREVIOUS>",
+          "docs": "none",
+          "image": "debian:13",
+          "missing": [
+            "update-crypto-policies"
+          ],
+          "proxy": false,
+          "result": "tool-missing",
+          "tool": "update-crypto-policies"
+        }
+      ],
+      "command": "update-crypto-policies --set <PREVIOUS>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "update-crypto-policies"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 5
+    },
+    {
+      "card": "crypto-policy-show-check-and-openssl-handshake-probe",
+      "checks": [
+        {
+          "command": "openssl s_client -connect <HOST>:<PORT> -showcerts",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "openssl"
+        },
+        {
+          "command": "openssl s_client -connect <HOST>:<PORT> -showcerts",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "openssl"
+        },
+        {
+          "command": "openssl s_client -connect <HOST>:<PORT> -showcerts",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "openssl"
+        }
+      ],
+      "command": "openssl s_client -connect <HOST>:<PORT> -showcerts",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "crypto-policy-show-check-and-openssl-handshake-probe",
+      "checks": [
+        {
+          "command": "openssl x509 -in <PEM> -noout -dates -subject",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "openssl"
+        },
+        {
+          "command": "openssl x509 -in <PEM> -noout -dates -subject",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "openssl"
+        },
+        {
+          "command": "openssl x509 -in <PEM> -noout -dates -subject",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "openssl"
+        }
+      ],
+      "command": "openssl x509 -in <PEM> -noout -dates -subject",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 7
+    },
+    {
+      "card": "dns-lookup-path-nsswitch-hosts-getent-versus-dig",
+      "checks": [
+        {
+          "command": "getent ahosts <NAME>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent ahosts <NAME>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent ahosts <NAME>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "getent"
+        }
+      ],
+      "command": "getent ahosts <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "dns-lookup-path-nsswitch-hosts-getent-versus-dig",
+      "checks": [
+        {
+          "command": "getent hosts <NAME>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent hosts <NAME>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent hosts <NAME>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "getent"
+        }
+      ],
+      "command": "getent hosts <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "dns-lookup-path-nsswitch-hosts-getent-versus-dig",
+      "checks": [
+        {
+          "command": "dig <NAME>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dig"
+        },
+        {
+          "command": "dig <NAME>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dig"
+        },
+        {
+          "command": "dig <NAME>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dig"
+        }
+      ],
+      "command": "dig <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "dns-lookup-path-nsswitch-hosts-getent-versus-dig",
+      "checks": [
+        {
+          "command": "dig +search <NAME>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dig"
+        },
+        {
+          "command": "dig +search <NAME>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dig"
+        },
+        {
+          "command": "dig +search <NAME>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dig"
+        }
+      ],
+      "command": "dig +search <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "evidence-archive-check-size-and-checksum-before-upload",
+      "checks": [
+        {
+          "command": "du -sh <ARCHIVE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "-sh"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "du"
+        },
+        {
+          "command": "du -sh <ARCHIVE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "-sh"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "du"
+        },
+        {
+          "command": "du -sh <ARCHIVE>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "-sh"
+          ],
+          "proxy": false,
+          "result": "flag-missing",
+          "tool": "du"
+        }
+      ],
+      "command": "du -sh <ARCHIVE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "-sh"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 1
+    },
+    {
+      "card": "evidence-archive-check-size-and-checksum-before-upload",
+      "checks": [
+        {
+          "command": "sha256sum <ARCHIVE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sha256sum"
+        },
+        {
+          "command": "sha256sum <ARCHIVE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sha256sum"
+        },
+        {
+          "command": "sha256sum <ARCHIVE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "sha256sum"
+        }
+      ],
+      "command": "sha256sum <ARCHIVE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "evidence-archive-check-size-and-checksum-before-upload",
+      "checks": [
+        {
+          "command": "sha256sum -c <LISTFILE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sha256sum"
+        },
+        {
+          "command": "sha256sum -c <LISTFILE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sha256sum"
+        },
+        {
+          "command": "sha256sum -c <LISTFILE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "sha256sum"
+        }
+      ],
+      "command": "sha256sum -c <LISTFILE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "evidence-archive-check-size-and-checksum-before-upload",
+      "checks": [
+        {
+          "command": "tar --list --file <ARCHIVE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "tar"
+        },
+        {
+          "command": "tar --list --file <ARCHIVE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "tar"
+        },
+        {
+          "command": "tar --list --file <ARCHIVE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "tar"
+        }
+      ],
+      "command": "tar --list --file <ARCHIVE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "evidence-archive-check-size-and-checksum-before-upload",
+      "checks": [
+        {
+          "command": "xz -t <ARCHIVE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "xz"
+        },
+        {
+          "command": "xz -t <ARCHIVE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "xz"
+        },
+        {
+          "command": "xz -t <ARCHIVE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "xz"
+        }
+      ],
+      "command": "xz -t <ARCHIVE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "evidence-archive-check-size-and-checksum-before-upload",
+      "checks": [
+        {
+          "command": "gzip -t <ARCHIVE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gzip"
+        },
+        {
+          "command": "gzip -t <ARCHIVE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "gzip"
+        },
+        {
+          "command": "gzip -t <ARCHIVE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "gzip"
+        }
+      ],
+      "command": "gzip -t <ARCHIVE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "evidence-archive-check-size-and-checksum-before-upload",
+      "checks": [
+        {
+          "command": "split -b <SIZE> <ARCHIVE> <PREFIX>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "split"
+        },
+        {
+          "command": "split -b <SIZE> <ARCHIVE> <PREFIX>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "split"
+        },
+        {
+          "command": "split -b <SIZE> <ARCHIVE> <PREFIX>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "split"
+        }
+      ],
+      "command": "split -b <SIZE> <ARCHIVE> <PREFIX>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 7
+    },
+    {
+      "card": "failed-unit-triage-is-system-running-and-systemctl-failed",
+      "checks": [
+        {
+          "command": "systemctl is-system-running",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl is-system-running",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl is-system-running",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl is-system-running",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "failed-unit-triage-is-system-running-and-systemctl-failed",
+      "checks": [
+        {
+          "command": "systemctl --failed --no-pager",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl --failed --no-pager",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl --failed --no-pager",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl --failed --no-pager",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "failed-unit-triage-is-system-running-and-systemctl-failed",
+      "checks": [
+        {
+          "command": "systemctl status <UNIT> --no-pager",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl status <UNIT> --no-pager",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl status <UNIT> --no-pager",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl status <UNIT> --no-pager",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "failed-unit-triage-is-system-running-and-systemctl-failed",
+      "checks": [
+        {
+          "command": "systemctl reset-failed <UNIT>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl reset-failed <UNIT>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl reset-failed <UNIT>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl reset-failed <UNIT>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "fstab-nofail-and-device-timeout-against-emergency-mode",
+      "checks": [
+        {
+          "command": "findmnt --verify --fstab",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "findmnt"
+        },
+        {
+          "command": "findmnt --verify --fstab",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "findmnt"
+        },
+        {
+          "command": "findmnt --verify --fstab",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "findmnt"
+        }
+      ],
+      "command": "findmnt --verify --fstab",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "fstab-nofail-and-device-timeout-against-emergency-mode",
+      "checks": [
+        {
+          "command": "systemctl daemon-reload",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl daemon-reload",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl daemon-reload",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl daemon-reload",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "glibc-dns-timeouts-resolv-conf-options-and-res-options",
+      "checks": [
+        {
+          "command": "dig +timeout=2 <NAME>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dig"
+        },
+        {
+          "command": "dig +timeout=2 <NAME>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dig"
+        },
+        {
+          "command": "dig +timeout=2 <NAME>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dig"
+        }
+      ],
+      "command": "dig +timeout=2 <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "glibc-dns-timeouts-resolv-conf-options-and-res-options",
+      "checks": [
+        {
+          "command": "RES_OPTIONS=\"single-request-reopen\" getent ahosts <NAME>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "RES_OPTIONS=\"single-request-reopen\" getent ahosts <NAME>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "RES_OPTIONS=\"single-request-reopen\" getent ahosts <NAME>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "getent"
+        }
+      ],
+      "command": "RES_OPTIONS=\"single-request-reopen\" getent ahosts <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "glibc-dns-timeouts-resolv-conf-options-and-res-options",
+      "checks": [
+        {
+          "command": "printf '%s\\n' 'options single-request-reopen' >> /etc/resolv.conf",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "printf"
+        },
+        {
+          "command": "printf '%s\\n' 'options single-request-reopen' >> /etc/resolv.conf",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "printf"
+        },
+        {
+          "command": "printf '%s\\n' 'options single-request-reopen' >> /etc/resolv.conf",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "printf"
+        }
+      ],
+      "command": "printf '%s\\n' 'options single-request-reopen' >> /etc/resolv.conf",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "kauditd-backlog-full-stall-and-failure-mode",
+      "checks": [
+        {
+          "command": "auditctl -s",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "auditctl"
+        },
+        {
+          "command": "auditctl -s",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "auditctl"
+        },
+        {
+          "command": "auditctl -s",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "auditctl"
+        }
+      ],
+      "command": "auditctl -s",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "kauditd-backlog-full-stall-and-failure-mode",
+      "checks": [
+        {
+          "command": "auditctl -b <N>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "auditctl"
+        },
+        {
+          "command": "auditctl -b <N>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "auditctl"
+        },
+        {
+          "command": "auditctl -b <N>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "auditctl"
+        }
+      ],
+      "command": "auditctl -b <N>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "kauditd-backlog-full-stall-and-failure-mode",
+      "checks": [
+        {
+          "command": "auditctl -f 2",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "auditctl"
+        },
+        {
+          "command": "auditctl -f 2",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "auditctl"
+        },
+        {
+          "command": "auditctl -f 2",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "auditctl"
+        }
+      ],
+      "command": "auditctl -f 2",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "livepatch-state-sysfs-directory-modules-and-taint",
+      "checks": [],
+      "command": "ls -la /sys/kernel/livepatch",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 1
+    },
+    {
+      "card": "livepatch-state-sysfs-directory-modules-and-taint",
+      "checks": [
+        {
+          "command": "lsmod",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "lsmod"
+        },
+        {
+          "command": "lsmod",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "lsmod"
+        },
+        {
+          "command": "lsmod",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "lsmod"
+        }
+      ],
+      "command": "lsmod",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "livepatch-state-sysfs-directory-modules-and-taint",
+      "checks": [],
+      "command": "cat /proc/sys/kernel/tainted",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+      "checks": [
+        {
+          "command": "rpm -qa --last",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "-qa"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -qa --last",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [
+        "-qa"
+      ],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 1
+    },
+    {
+      "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+      "checks": [
+        {
+          "command": "rpm -qa --last",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "-qa"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -qa --last",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "-qa"
+      ],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 2
+    },
+    {
+      "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+      "checks": [
+        {
+          "command": "zypper-log",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "zypper-log"
+        }
+      ],
+      "command": "zypper-log",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+      "checks": [
+        {
+          "command": "dnf history",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dnf"
+        }
+      ],
+      "command": "dnf history",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "package-history-sources-rpm-zypp-dnf-and-dpkg",
+      "checks": [
+        {
+          "command": "grep \" install \" /var/log/dpkg.log",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "grep"
+        }
+      ],
+      "command": "grep \" install \" /var/log/dpkg.log",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "package-manager-lock-holder-before-any-delete",
+      "checks": [
+        {
+          "command": "fuser -v <LOCKFILE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "fuser"
+        },
+        {
+          "command": "fuser -v <LOCKFILE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "fuser"
+        },
+        {
+          "command": "fuser -v <LOCKFILE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "fuser"
+        }
+      ],
+      "command": "fuser -v <LOCKFILE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "package-manager-lock-holder-before-any-delete",
+      "checks": [
+        {
+          "command": "ls -l <LOCKFILE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        },
+        {
+          "command": "ls -l <LOCKFILE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        },
+        {
+          "command": "ls -l <LOCKFILE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "ls"
+        }
+      ],
+      "command": "ls -l <LOCKFILE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpm --eval '%_dbpath %_db_backend'",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm --eval '%_dbpath %_db_backend'",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpm --eval '%_dbpath %_db_backend'",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm --eval '%_dbpath %_db_backend'",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "cp -a <DBDIR> <COPY>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "cp"
+        }
+      ],
+      "command": "cp -a <DBDIR> <COPY>",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "cp -a <DBDIR> <COPY>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "cp"
+        }
+      ],
+      "command": "cp -a <DBDIR> <COPY>",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpmdb --verifydb --dbpath <COPY>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpmdb"
+        }
+      ],
+      "command": "rpmdb --verifydb --dbpath <COPY>",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpmdb --verifydb --dbpath <COPY>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "--verifydb"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpmdb"
+        }
+      ],
+      "command": "rpmdb --verifydb --dbpath <COPY>",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "--verifydb"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 6
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpm --dbpath <COPY> -qa",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "-qa"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm --dbpath <COPY> -qa",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [
+        "-qa"
+      ],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 7
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpm --dbpath <COPY> -qa",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "-qa"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm --dbpath <COPY> -qa",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "-qa"
+      ],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 8
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "dpkg --audit",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg"
+        }
+      ],
+      "command": "dpkg --audit",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 9
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpmdb --rebuilddb",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpmdb"
+        }
+      ],
+      "command": "rpmdb --rebuilddb",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 10
+    },
+    {
+      "card": "rpm-database-check-on-a-copy-before-rebuild",
+      "checks": [
+        {
+          "command": "rpmdb --rebuilddb",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpmdb"
+        }
+      ],
+      "command": "rpmdb --rebuilddb",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 11
+    },
+    {
+      "card": "selinux-avc-search-and-dontaudit-visibility",
+      "checks": [
+        {
+          "command": "getenforce",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getenforce"
+        },
+        {
+          "command": "getenforce",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getenforce"
+        },
+        {
+          "command": "getenforce",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "getenforce"
+        }
+      ],
+      "command": "getenforce",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "selinux-avc-search-and-dontaudit-visibility",
+      "checks": [
+        {
+          "command": "sestatus",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sestatus"
+        },
+        {
+          "command": "sestatus",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sestatus"
+        },
+        {
+          "command": "sestatus",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "sestatus"
+        }
+      ],
+      "command": "sestatus",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "selinux-avc-search-and-dontaudit-visibility",
+      "checks": [
+        {
+          "command": "ausearch -m avc,user_avc -ts recent",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ausearch"
+        },
+        {
+          "command": "ausearch -m avc,user_avc -ts recent",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ausearch"
+        },
+        {
+          "command": "ausearch -m avc,user_avc -ts recent",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "ausearch"
+        }
+      ],
+      "command": "ausearch -m avc,user_avc -ts recent",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "selinux-avc-search-and-dontaudit-visibility",
+      "checks": [
+        {
+          "command": "audit2allow -a -w",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "audit2allow"
+        },
+        {
+          "command": "audit2allow -a -w",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "audit2allow"
+        },
+        {
+          "command": "audit2allow -a -w",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "audit2allow"
+        }
+      ],
+      "command": "audit2allow -a -w",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "selinux-avc-search-and-dontaudit-visibility",
+      "checks": [
+        {
+          "command": "semodule -DB",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "semodule"
+        },
+        {
+          "command": "semodule -DB",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "semodule"
+        },
+        {
+          "command": "semodule -DB",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "semodule"
+        }
+      ],
+      "command": "semodule -DB",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "selinux-avc-search-and-dontaudit-visibility",
+      "checks": [
+        {
+          "command": "semodule -B",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "semodule"
+        },
+        {
+          "command": "semodule -B",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "semodule"
+        },
+        {
+          "command": "semodule -B",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "semodule"
+        }
+      ],
+      "command": "semodule -B",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "slow-user-lookup-nss-order-getent-and-pam-leg",
+      "checks": [
+        {
+          "command": "cat /etc/nsswitch.conf",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "cat"
+        },
+        {
+          "command": "cat /etc/nsswitch.conf",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "cat"
+        },
+        {
+          "command": "cat /etc/nsswitch.conf",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "cat"
+        }
+      ],
+      "command": "cat /etc/nsswitch.conf",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "slow-user-lookup-nss-order-getent-and-pam-leg",
+      "checks": [
+        {
+          "command": "getent passwd <NAME>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent passwd <NAME>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent passwd <NAME>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "getent"
+        }
+      ],
+      "command": "getent passwd <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "slow-user-lookup-nss-order-getent-and-pam-leg",
+      "checks": [
+        {
+          "command": "getent -s <SERVICE> passwd <NAME>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent -s <SERVICE> passwd <NAME>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "getent"
+        },
+        {
+          "command": "getent -s <SERVICE> passwd <NAME>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "getent"
+        }
+      ],
+      "command": "getent -s <SERVICE> passwd <NAME>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver",
+      "checks": [
+        {
+          "command": "zypper verify --dry-run",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "zypper"
+        }
+      ],
+      "command": "zypper verify --dry-run",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver",
+      "checks": [
+        {
+          "command": "zypper verify --dry-run --debug-solver",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "zypper"
+        }
+      ],
+      "command": "zypper verify --dry-run --debug-solver",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "lab",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver",
+      "checks": [
+        {
+          "command": "dnf check",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "dnf"
+        }
+      ],
+      "command": "dnf check",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver",
+      "checks": [
+        {
+          "command": "dpkg --audit",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg"
+        }
+      ],
+      "command": "dpkg --audit",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "solver-conflict-evidence-zypper-verify-dry-run-and-debug-solver",
+      "checks": [
+        {
+          "command": "zypper verify",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "zypper"
+        }
+      ],
+      "command": "zypper verify",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "systemctl status sssd --no-pager",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "sssd"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl status sssd --no-pager",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "sssd"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl status sssd --no-pager",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "sssd"
+          ],
+          "proxy": false,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl status sssd --no-pager",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "sssd"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "subcommand-missing",
+      "row": 1
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "sssctl domain-list",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl domain-list",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "sssctl"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl domain-list",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "sssctl"
+        }
+      ],
+      "command": "sssctl domain-list",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "sssctl"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 2
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "sssctl domain-status <DOMAIN>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl domain-status <DOMAIN>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "sssctl"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl domain-status <DOMAIN>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "sssctl"
+        }
+      ],
+      "command": "sssctl domain-status <DOMAIN>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "sssctl"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 3
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "sssctl user-show <USER>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl user-show <USER>",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "sssctl"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl user-show <USER>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "sssctl"
+        }
+      ],
+      "command": "sssctl user-show <USER>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "sssctl"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 4
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "sssctl config-check",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl config-check",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "sssctl"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "sssctl"
+        },
+        {
+          "command": "sssctl config-check",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "sssctl"
+        }
+      ],
+      "command": "sssctl config-check",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "sssctl"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 5
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "ls -l /var/log/sssd",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        },
+        {
+          "command": "ls -l /var/log/sssd",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        },
+        {
+          "command": "ls -l /var/log/sssd",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "ls"
+        }
+      ],
+      "command": "ls -l /var/log/sssd",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "ls -l /var/lib/sss/db",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        },
+        {
+          "command": "ls -l /var/lib/sss/db",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "ls"
+        },
+        {
+          "command": "ls -l /var/lib/sss/db",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "ls"
+        }
+      ],
+      "command": "ls -l /var/lib/sss/db",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 7
+    },
+    {
+      "card": "sssd-read-service-state-domain-status-logs-and-cache-files",
+      "checks": [
+        {
+          "command": "journalctl -u sssd -b --no-pager",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -u sssd -b --no-pager",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -u sssd -b --no-pager",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "journalctl"
+        }
+      ],
+      "command": "journalctl -u sssd -b --no-pager",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 8
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "cat /etc/os-release",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "cat"
+        },
+        {
+          "command": "cat /etc/os-release",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "cat"
+        },
+        {
+          "command": "cat /etc/os-release",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "cat"
+        }
+      ],
+      "command": "cat /etc/os-release",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "uname"
+        },
+        {
+          "command": "uname -r",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "uname"
+        }
+      ],
+      "command": "uname -r",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [],
+      "command": "cat /proc/sys/kernel/tainted",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 3
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [],
+      "command": "cat /proc/cmdline",
+      "family": "all",
+      "images": [],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": false,
+      "reason": "kernel path under /proc or /sys",
+      "result": "not-checkable",
+      "row": 4
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "lsmod",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "lsmod"
+        },
+        {
+          "command": "lsmod",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "lsmod"
+        },
+        {
+          "command": "lsmod",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "lsmod"
+        }
+      ],
+      "command": "lsmod",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "modinfo -F license <MODULE>",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F license <MODULE>",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "modinfo"
+        },
+        {
+          "command": "modinfo -F license <MODULE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "modinfo"
+        }
+      ],
+      "command": "modinfo -F license <MODULE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 6
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "mokutil --sb-state",
+          "docs": "man",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "mokutil"
+        },
+        {
+          "command": "mokutil --sb-state",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "mokutil"
+        },
+        {
+          "command": "mokutil --sb-state",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "mokutil"
+        }
+      ],
+      "command": "mokutil --sb-state",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 7
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "rpm -qi <PACKAGE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "-qi"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -qi <PACKAGE>",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [
+        "-qi"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 8
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "rpm -qi <PACKAGE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "-qi"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -qi <PACKAGE>",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "-qi"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 9
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "rpm -V <PACKAGE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -V <PACKAGE>",
+      "family": "rhel",
+      "images": [
+        "almalinux:10"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 10
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "rpm -V <PACKAGE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "rpm"
+        }
+      ],
+      "command": "rpm -V <PACKAGE>",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 11
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "zypper lifecycle",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "reason": "no cached help for zypper lifecycle",
+          "result": "not-checkable",
+          "tool": "zypper"
+        }
+      ],
+      "command": "zypper lifecycle",
+      "family": "sles",
+      "images": [
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "reason": "no cached help for zypper lifecycle",
+      "result": "not-checkable",
+      "row": 12
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "dpkg -s <PACKAGE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg"
+        }
+      ],
+      "command": "dpkg -s <PACKAGE>",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 13
+    },
+    {
+      "card": "support-state-facts-to-record-before-escalation",
+      "checks": [
+        {
+          "command": "dpkg -V <PACKAGE>",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "dpkg"
+        }
+      ],
+      "command": "dpkg -V <PACKAGE>",
+      "family": "debian",
+      "images": [
+        "debian:13"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": false,
+      "result": "confirmed",
+      "row": 14
+    },
+    {
+      "card": "systemd-analyze-blame-critical-chain-time-and-verify",
+      "checks": [
+        {
+          "command": "systemd-analyze time",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze time",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze time",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        }
+      ],
+      "command": "systemd-analyze time",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 1
+    },
+    {
+      "card": "systemd-analyze-blame-critical-chain-time-and-verify",
+      "checks": [
+        {
+          "command": "systemd-analyze blame",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze blame",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze blame",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        }
+      ],
+      "command": "systemd-analyze blame",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "systemd-analyze-blame-critical-chain-time-and-verify",
+      "checks": [
+        {
+          "command": "systemd-analyze critical-chain",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze critical-chain",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze critical-chain",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        }
+      ],
+      "command": "systemd-analyze critical-chain",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 3
+    },
+    {
+      "card": "systemd-analyze-blame-critical-chain-time-and-verify",
+      "checks": [
+        {
+          "command": "systemd-analyze verify <FILE>",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze verify <FILE>",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze verify <FILE>",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        }
+      ],
+      "command": "systemd-analyze verify <FILE>",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 4
+    },
+    {
+      "card": "systemd-boot-targets-and-required-versus-wanted-units",
+      "checks": [
+        {
+          "command": "systemctl list-dependencies local-fs.target",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "local-fs.target"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl list-dependencies local-fs.target",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "local-fs.target"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl list-dependencies local-fs.target",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "local-fs.target"
+          ],
+          "proxy": false,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl list-dependencies local-fs.target",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "local-fs.target"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "subcommand-missing",
+      "row": 1
+    },
+    {
+      "card": "systemd-boot-targets-and-required-versus-wanted-units",
+      "checks": [
+        {
+          "command": "systemctl list-jobs --after",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl list-jobs --after",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "--after"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl list-jobs --after",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl list-jobs --after",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "--after"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 2
+    },
+    {
+      "card": "systemd-resolved-read-status-stub-listener-dnsovertls-and-cache",
+      "checks": [
+        {
+          "command": "systemctl is-active systemd-resolved",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "systemd-resolved"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl is-active systemd-resolved",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "systemd-resolved"
+          ],
+          "proxy": true,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        },
+        {
+          "command": "systemctl is-active systemd-resolved",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "systemd-resolved"
+          ],
+          "proxy": false,
+          "result": "subcommand-missing",
+          "tool": "systemctl"
+        }
+      ],
+      "command": "systemctl is-active systemd-resolved",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "systemd-resolved"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "subcommand-missing",
+      "row": 1
+    },
+    {
+      "card": "systemd-resolved-read-status-stub-listener-dnsovertls-and-cache",
+      "checks": [
+        {
+          "command": "readlink -f /etc/resolv.conf",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readlink"
+        },
+        {
+          "command": "readlink -f /etc/resolv.conf",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "readlink"
+        },
+        {
+          "command": "readlink -f /etc/resolv.conf",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "readlink"
+        }
+      ],
+      "command": "readlink -f /etc/resolv.conf",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 2
+    },
+    {
+      "card": "systemd-resolved-read-status-stub-listener-dnsovertls-and-cache",
+      "checks": [
+        {
+          "command": "resolvectl status",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "resolvectl"
+        },
+        {
+          "command": "resolvectl status",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "resolvectl"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "resolvectl"
+        },
+        {
+          "command": "resolvectl status",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "resolvectl"
+        }
+      ],
+      "command": "resolvectl status",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "resolvectl"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 3
+    },
+    {
+      "card": "systemd-resolved-read-status-stub-listener-dnsovertls-and-cache",
+      "checks": [
+        {
+          "command": "resolvectl statistics",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "resolvectl"
+        },
+        {
+          "command": "resolvectl statistics",
+          "docs": "none",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "resolvectl"
+          ],
+          "proxy": true,
+          "result": "tool-missing",
+          "tool": "resolvectl"
+        },
+        {
+          "command": "resolvectl statistics",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "resolvectl"
+        }
+      ],
+      "command": "resolvectl statistics",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "resolvectl"
+      ],
+      "note": "results differ between families; split the row by family",
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "tool-missing",
+      "row": 4
+    },
+    {
+      "card": "systemd-resolved-read-status-stub-listener-dnsovertls-and-cache",
+      "checks": [
+        {
+          "command": "systemd-analyze cat-config systemd/resolved.conf",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze cat-config systemd/resolved.conf",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        },
+        {
+          "command": "systemd-analyze cat-config systemd/resolved.conf",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "systemd-analyze"
+        }
+      ],
+      "command": "systemd-analyze cat-config systemd/resolved.conf",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 5
+    },
+    {
+      "card": "systemd-resolved-read-status-stub-listener-dnsovertls-and-cache",
+      "checks": [
+        {
+          "command": "ss -lntu",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [
+            "-lntu"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "ss"
+        },
+        {
+          "command": "ss -lntu",
+          "docs": "help-only",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [
+            "-lntu"
+          ],
+          "proxy": true,
+          "result": "flag-missing",
+          "tool": "ss"
+        },
+        {
+          "command": "ss -lntu",
+          "docs": "help-only",
+          "image": "debian:13",
+          "missing": [
+            "-lntu"
+          ],
+          "proxy": false,
+          "result": "flag-missing",
+          "tool": "ss"
+        }
+      ],
+      "command": "ss -lntu",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [
+        "-lntu"
+      ],
+      "proposed_tag": "unverified",
+      "proxy": true,
+      "result": "flag-missing",
+      "row": 6
+    },
+    {
+      "card": "systemd-resolved-read-status-stub-listener-dnsovertls-and-cache",
+      "checks": [
+        {
+          "command": "journalctl -u systemd-resolved -b --no-pager",
+          "docs": "help-only",
+          "image": "almalinux:10",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -u systemd-resolved -b --no-pager",
+          "docs": "man",
+          "image": "registry.suse.com/bci/bci-base:15.6",
+          "missing": [],
+          "proxy": true,
+          "result": "confirmed",
+          "tool": "journalctl"
+        },
+        {
+          "command": "journalctl -u systemd-resolved -b --no-pager",
+          "docs": "man",
+          "image": "debian:13",
+          "missing": [],
+          "proxy": false,
+          "result": "confirmed",
+          "tool": "journalctl"
+        }
+      ],
+      "command": "journalctl -u systemd-resolved -b --no-pager",
+      "family": "all",
+      "images": [
+        "almalinux:10",
+        "debian:13",
+        "registry.suse.com/bci/bci-base:15.6"
+      ],
+      "missing": [],
+      "proposed_tag": "man",
+      "proxy": true,
+      "result": "confirmed",
+      "row": 7
+    }
+  ]
+}
