@@ -83,6 +83,23 @@ class SubcommandHelpTest(unittest.TestCase):
         row = man.Row("card", 1, "sles", "", "unverified")
         self.assertEqual(man.proposed_tag(row, check["result"]), "unverified")
 
+    def test_positional_package_name_is_not_read_as_a_subcommand(self):
+        # The package-name argument is not a subcommand, so the row needs only
+        # `zypper install`'s own help; with that help cached it is confirmed.
+        self.write("zypper.help", GLOBAL_HELP)
+        self.write("zypper.install.help", INSTALL_HELP)
+        unit, check = self.check("zypper install kernel-default-debuginfo-<VERSION>")
+        self.assertEqual(unit.subcommands, ["install"], check)
+        self.assertEqual(check["result"], "confirmed", check)
+
+    def test_positional_package_name_without_install_help_names_only_install(self):
+        # Negative: without `zypper.install.help` the reason names `install`
+        # alone; the package name is no longer a missing subcommand.
+        self.write("zypper.help", GLOBAL_HELP)
+        _, check = self.check("zypper install kernel-default-debuginfo-<VERSION>")
+        self.assertEqual(check["result"], "not-checkable", check)
+        self.assertEqual(check["reason"], "no cached help for zypper install", check)
+
     def test_empty_subcommand_help_is_not_a_silent_pass(self):
         # A help file that exists but is empty documents nothing: the
         # subcommand is reported missing, never confirmed.

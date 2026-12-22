@@ -244,9 +244,20 @@ def not_checkable(piece):
     return ""
 
 
+PH_MARK = "\x01"
+
+
 def parse_unit(piece):
-    cleaned = clean_piece(piece)
-    words = tokens(cleaned)
+    # A <PLACEHOLDER> is replaced by a marker before cleaning, so a word such as
+    # `kernel-default-debuginfo-<VERSION>` keeps its marker and is known to be
+    # an argument. A word that is only a placeholder is dropped, as before.
+    marked = tokens(clean_piece(PLACEHOLDER_RE.sub(PH_MARK, piece)))
+    pairs = []
+    for raw in marked:
+        word = raw.replace(PH_MARK, "")
+        if word:
+            pairs.append((word, PH_MARK in raw))
+    words = [word for word, _ in pairs]
     if not words:
         return None
     index = 0
@@ -279,8 +290,8 @@ def parse_unit(piece):
     if not tool:
         return None
 
-    flags, subcommands, flag_seen = [], [], False
-    for word in words[index + 1:]:
+    flags, subcommands, flag_seen, argument_seen = [], [], False, False
+    for word, placeholder in pairs[index + 1:]:
         if NUMERIC_ARG_RE.match(word):
             # A negative number is an argument, not a flag; skip it here so it
             # never joins the flags list (for example `-1` in `journalctl -b -1`).
@@ -290,7 +301,15 @@ def parse_unit(piece):
             flag = word.split("=", 1)[0]
             if flag not in flags:
                 flags.append(flag)
-        elif not flag_seen and SUBCOMMAND_RE.match(word):
+        elif placeholder:
+            # `kernel-default-debuginfo-<VERSION>`: a placeholder marks a
+            # positional argument, never a subcommand.
+            argument_seen = True
+        elif argument_seen or flag_seen:
+            # Once a positional argument has appeared, the rest of the words
+            # are arguments too (`zypper install <pkg>`, `apt install <pkg>`).
+            continue
+        elif SUBCOMMAND_RE.match(word):
             if word not in subcommands:
                 subcommands.append(word)
     return Unit(piece, tool, flags, subcommands)

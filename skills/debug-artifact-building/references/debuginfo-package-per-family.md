@@ -30,16 +30,16 @@ The kernel's DWARF comes as a separate package whose version must equal the dump
 | Family | Command | Verified |
 | - | - | - |
 | rhel | `rpm -q kernel-debuginfo-<KVER>` | man |
-| rhel | `dnf repoquery kernel-debuginfo-<KVER>` | unverified |
+| rhel | `dnf repoquery kernel-debuginfo-<KVER>` | man |
 | sles | `zypper search -s kernel-default-debuginfo` | man |
 | debian | `dpkg -s linux-image-<KVER>-dbg` | man |
-| debian | `apt-cache policy linux-image-<KVER>-dbg` | unverified |
+| debian | `apt-cache policy linux-image-<KVER>-dbg` | man |
 CONFIRM WITH HUMAN: enables a RHEL 9 debug repository (entitlement or network needed).
 | rhel9 | `subscription-manager repos --enable=rhel-9-for-$(uname -m)-baseos-debug-rpms` | unverified |
 CONFIRM WITH HUMAN: installs a multi-gigabyte debuginfo package.
-| rhel9 | `dnf install kernel-debuginfo-<KVER>` | unverified |
-| sles15sp6 | `zypper install kernel-default-debuginfo-<VERSION>` | unverified |
-| debian | `apt install linux-image-<KVER>-dbg` | unverified |
+| rhel9 | `dnf install kernel-debuginfo-<KVER>` | man |
+| sles15sp6 | `zypper install kernel-default-debuginfo-<VERSION>` | man |
+| debian | `apt install linux-image-<KVER>-dbg` | man |
 | ubuntu | n/a: not checked (ddebs unverified) | none |
 
 ## Pitfalls

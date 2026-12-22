@@ -44,6 +44,41 @@ class EnvWrapperTest(unittest.TestCase):
         self.assertEqual(unit.flags, ["-h"], unit)
 
 
+class PositionalArgumentTest(unittest.TestCase):
+    """A package name after a subcommand is an argument, not a subcommand."""
+
+    def unit(self, command):
+        unit = man.parse_unit(command)
+        self.assertIsNotNone(unit, command)
+        return unit
+
+    def test_placeholder_package_name_is_not_a_subcommand(self):
+        # Positive: the subcommand is `install`; the versioned package name
+        # keeps its placeholder marker and stays an argument.
+        unit = self.unit("zypper install kernel-default-debuginfo-<VERSION>")
+        self.assertEqual(unit.tool, "zypper", unit)
+        self.assertEqual(unit.subcommands, ["install"], unit)
+        self.assertEqual(unit.flags, [], unit)
+
+    def test_literal_word_after_placeholder_argument_is_not_a_subcommand(self):
+        # Negative: once a positional argument has appeared, a later plain
+        # word (`kernel`) is also an argument, never `zypper install <sub>`.
+        unit = self.unit("zypper install kernel-debuginfo-<KVER> kernel")
+        self.assertEqual(unit.subcommands, ["install"], unit)
+
+    def test_placeholder_only_word_is_dropped_and_chain_kept(self):
+        # Regression guard: a bare placeholder is removed (as before), and the
+        # chained subcommands before it are still read one by one.
+        unit = self.unit("ipmitool sel elist last <COUNT>")
+        self.assertEqual(unit.tool, "ipmitool", unit)
+        self.assertEqual(unit.subcommands, ["sel", "elist", "last"], unit)
+
+    def test_flag_between_subcommand_and_package_name_keeps_the_subcommand(self):
+        unit = self.unit("dnf install -y kernel-debuginfo-<KVER>")
+        self.assertEqual(unit.subcommands, ["install"], unit)
+        self.assertEqual(unit.flags, ["-y"], unit)
+
+
 class SudoWrapperTest(unittest.TestCase):
     """Regression guard for the `sudo` wrapper, which keeps its own handling."""
 
