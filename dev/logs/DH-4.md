@@ -84,3 +84,4 @@ Only this line changed in `dev/decisions.md`; entry 44's Status line and the res
 
 STATUS: DONE
 cost: in=62000 out=5200 (estimate)
+- Push done 2026-12-22 at the human's request: bbc6332..990bec4  main -> main.
