@@ -470,14 +470,28 @@ class ReportTest(LevelcTest):
         self.run_main(["--only", "fx-noise-daily-jobs", "--out", self.prefix()], client=client)
         report = self.load_json()
         for key in ("tool_version", "prompt_version", "prompt_sha256", "date", "model_requested",
-                    "model_returned", "endpoint_host", "deal", "runs", "seed", "temperature",
+                    "model_returned", "deal", "runs", "seed", "temperature",
                     "max_tokens", "timeout", "complete", "subset", "fixtures_sha256", "results",
                     "summary"):
             self.assertIn(key, report)
         self.assertEqual(list(report), sorted(report))
-        self.assertEqual(report["endpoint_host"], "llm.example.test")
+        self.assertNotIn("endpoint_host", report)
         leftovers = [p.name for p in self.dir.iterdir() if p.suffix == ".tmp"]
         self.assertEqual(leftovers, [])
+
+    def test_report_header_has_no_endpoint_segment_and_no_host_anywhere(self):
+        client = FakeClient()
+        code, out, _ = self.run_main(["--only", "fx-noise-daily-jobs", "--out", self.prefix()],
+                                     client=client)
+        self.assertEqual(code, 0)
+        header = (self.dir / "report.md").read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(header, "levelc: model l3llm/default (server: stub-1), deal expected, "
+                                 "runs 1, seed 1, prompt levelc-p1")
+        self.assertNotIn("endpoint", header)
+        for blob in (out, (self.dir / "report.json").read_text(encoding="utf-8"),
+                     (self.dir / "report.md").read_text(encoding="utf-8")):
+            self.assertNotIn(ENV["L3LLM_BASE_URL"], blob)
+            self.assertNotIn("llm.example.test", blob)
 
     def test_model_and_usage_are_redacted_in_json_and_md(self):
         usage = {"total_tokens": 9, f"note-{SENTINEL_KEY}": SENTINEL_KEY, "parts": [SENTINEL_KEY]}
@@ -546,6 +560,23 @@ class ReportTest(LevelcTest):
         again = self.load_json("again")
         self.assertEqual(again["regraded_from"], lc.show(self.dir / "src.json"))
         self.assertEqual(again["summary"]["verdict"], self.load_json("src")["summary"]["verdict"])
+
+    def test_regrade_accepts_an_old_report_that_stores_the_endpoint_host(self):
+        client = FakeClient([reply(NOISE_OK["fx-noise-daily-jobs"])])
+        self.run_main(["--only", "fx-noise-daily-jobs", "--out", self.prefix("src")], client=client)
+        old = self.load_json("src")
+        old["endpoint_host"] = "llm.example.test"      # the shape of a 2026-12-21/22 report
+        (self.dir / "old.json").write_text(json.dumps(old), encoding="utf-8")
+        code, out, err = self.run_main(["--regrade", str(self.dir / "old.json"),
+                                        "--out", self.prefix("again")], env={})
+        self.assertEqual(code, 0, err)
+        again = self.load_json("again")
+        self.assertNotIn("endpoint_host", again)
+        self.assertEqual(again["summary"]["verdict"], self.load_json("src")["summary"]["verdict"])
+        self.assertEqual(again["regraded_from"], lc.show(self.dir / "old.json"))
+        for blob in (out, (self.dir / "again.json").read_text(encoding="utf-8"),
+                     (self.dir / "again.md").read_text(encoding="utf-8")):
+            self.assertNotIn("llm.example.test", blob)
 
     def test_regrade_refuses_changed_fixtures_without_force(self):
         client = FakeClient([reply(NOISE_OK["fx-noise-daily-jobs"])])
@@ -802,6 +833,7 @@ class ReviewTest(LevelcTest):
         for res in results:
             if res["seconds"] is None:
                 res["seconds"] = 1.0
+        # The shape of a 2026-12-21/22 report: it still carries "endpoint_host".
         meta = {"date": "2026-12-21", "model_requested": "l3llm/default",
                 "endpoint_host": "llm.example.test", "deal": "expected", "runs": 1, "seed": 1,
                 "temperature": 0.0, "max_tokens": 4096, "timeout": 120.0, "max_seconds": 1800.0,
@@ -880,6 +912,18 @@ class ReviewTest(LevelcTest):
         self.assertIn("pass --out", err)
 
     # --- verdict derivation ---
+
+    def test_review_of_an_old_report_that_stores_the_endpoint_host_drops_it(self):
+        path = self.c1([graded(self.noise_suspect(), self.SUSPECT_ANSWER)])
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["endpoint_host"],
+                         "llm.example.test")
+        code, out, err = self.review_with(path, self.template_of(path)["decisions"])
+        self.assertEqual(code, 4, err)
+        reviewed = self.load_json("rev")
+        self.assertNotIn("endpoint_host", reviewed)
+        for blob in (out, (self.dir / "rev.json").read_text(encoding="utf-8"),
+                     (self.dir / "rev.md").read_text(encoding="utf-8")):
+            self.assertNotIn("llm.example.test", blob)
 
     def test_no_decisions_review_equals_c1_summary(self):
         path = self.c1([graded(self.noise_suspect(), self.SUSPECT_ANSWER),

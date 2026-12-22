@@ -787,9 +787,10 @@ def build_report(meta, results, complete, subset, planned, stop):
 # --- text rendering -----------------------------------------------------------
 
 def header_line(meta, model_returned):
+    # No endpoint host: a report is evidence that travels, and the host adds nothing
+    # to the figures. Older reports may still carry "endpoint_host"; it is not printed.
     return (f"levelc: model {meta['model_requested']} (server: "
-            f"{model_returned or 'not reported'}), endpoint "
-            f"{meta['endpoint_host'] or 'none (dry run)'}, deal {meta['deal']}, "
+            f"{model_returned or 'not reported'}), deal {meta['deal']}, "
             f"runs {meta['runs']}, seed {meta['seed']}, prompt {PROMPT_VERSION}")
 
 
@@ -1216,6 +1217,9 @@ def build_review(data, source, entries, digest, reader):
         elif decision == "not-met" and state == "match":
             counts["facts_struck"] += 1
     report = dict(data)
+    # A reviewed report is a new report: an old source may carry "endpoint_host", and
+    # the host is dropped here rather than copied into the output.
+    report.pop("endpoint_host", None)
     report["results"] = sorted(data["results"], key=lambda r: (r["run"], r["fixture"]))
     report["date"] = date.today().isoformat()
     report["reviewed_from"] = show(source)
@@ -1508,7 +1512,7 @@ def run_regrade(args, fixtures, today_fixtures_sha):
         results.append(grade_result(dict(res), fx) if res.get("answer") is not None
                        else dict(res, noise=fx.noise, cards=list(fx.cards)))
     results.sort(key=lambda r: (r["run"], r["fixture"]))
-    meta = {k: data.get(k) for k in ("date", "model_requested", "endpoint_host", "deal", "runs",
+    meta = {k: data.get(k) for k in ("date", "model_requested", "deal", "runs",
                                      "seed", "temperature", "max_tokens", "timeout",
                                      "max_seconds")}
     meta["date"] = date.today().isoformat()
@@ -1543,8 +1547,10 @@ def run_model(args, fixtures, prompts, env, client, clock, fixtures_hash):
                         max_seconds=args.max_seconds, key=key)
     subset = bool(args.only)
     plan = [(run, fx) for run in range(1, args.runs + 1) for fx in fixtures]
+    # The endpoint host is not stored: a report travels as evidence and the host adds
+    # nothing to it. The scheme, port and path never reach a report either.
     meta = {"date": date.today().isoformat(), "model_requested": args.model,
-            "endpoint_host": endpoint[1], "deal": args.deal, "runs": args.runs,
+            "deal": args.deal, "runs": args.runs,
             "seed": args.seed, "temperature": args.temperature, "max_tokens": args.max_tokens,
             "timeout": args.timeout, "max_seconds": args.max_seconds,
             "fixtures_sha256": fixtures_hash}
