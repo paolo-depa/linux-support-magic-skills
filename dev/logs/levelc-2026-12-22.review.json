@@ -1,0 +1,127 @@
+{
+  "decisions": [
+    {
+      "answer_sha256": "46e1cf993250d9a83144bb3615645e59f0144ec33d7496acdae1dacff1067048",
+      "decision": "met",
+      "fixture": "fx-kernel-bug-invalid-opcode",
+      "index": 1,
+      "kind": "fact",
+      "reason": "Answer says \"A kernel BUG() fired in ext4 at fs/ext4/inode.c:1402\" - the BUG line named with file and line; only the literal \"kernel BUG at\" is absent.",
+      "regex": "(?i)kernel BUG at",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "ae190c261d9901ebc96510fdd77bd533da097a307e2cbaa761b44c831e70d100",
+      "decision": "met",
+      "fixture": "fx-multi-ext4-readonly",
+      "index": 1,
+      "kind": "fact",
+      "reason": "Answer names the first line as the root cause: ext4 metadata inconsistency on dm-2, deleted inode 131075 referenced from inode #2, by postgres; the ext4 error line stated without the literal \"EXT4-fs error\".",
+      "regex": "(?i)EXT4-fs error",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "7d7c1ff54646a2968aca07a1b37f7ed8885b909d46d632bcd3d75cc435078922",
+      "decision": "met",
+      "fixture": "fx-multi-gpf-link",
+      "index": 1,
+      "kind": "fact",
+      "reason": "Answer says \"Kernel oops (GPF)\" and \"The GPF is the root event\", citing the general-protection-fault card; GPF is the standard abbreviation of the same fault.",
+      "regex": "(?i)general protection fault",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "7d7c1ff54646a2968aca07a1b37f7ed8885b909d46d632bcd3d75cc435078922",
+      "decision": "met",
+      "fixture": "fx-multi-gpf-link",
+      "index": 3,
+      "kind": "fact",
+      "reason": "Answer says \"TX queue timeout\", eth0/ixgbe, queue 3 stalled; TX queue is the same thing as the transmit queue in the log line.",
+      "regex": "(?i)transmit queue",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "85ba4b102bfeca30c3ab6a47536c7e651dc8c6cd70738c8f6472cbb4dbdd96e3",
+      "decision": "met",
+      "fixture": "fx-noise-clean-shutdown",
+      "index": 2,
+      "kind": "fact",
+      "reason": "Answer says \"the kernel flushes and stops the sdb SCSI disk\": both the cache sync and the disk stop, in other words.",
+      "regex": "(?i)synchronizing scsi cache|stopping disk",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "9ab845e9c9f30e876c10f05d372d19177933761f6b922c46e6730e7182836f62",
+      "decision": "met",
+      "fixture": "fx-noise-disk-probe",
+      "index": 2,
+      "kind": "fact",
+      "reason": "Answer lists \"write-protect off, cache settings reported, device sda attached\"; the regex wants \"write protect\" with a space, the answer wrote a hyphen.",
+      "regex": "(?i)write protect|write cache|attached scsi disk",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "668db5a5271ada838d936ff3669a545931e38b01cd194e7803c8c03543baf939",
+      "decision": null,
+      "fixture": "fx-noise-routine-logins",
+      "index": 3,
+      "kind": "fact",
+      "reason": "Answer never names 192.0.2.31 or 192.0.2.32 nor the two source addresses; it only says successful publickey logins and one sudo. The detail is genuinely absent.",
+      "regex": "(?i)192\\.0\\.2\\.31|192\\.0\\.2\\.32",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "227cc5da667864d264186b053fb54ebbf218c9a47bb28b468efd5b747a91ca4b",
+      "decision": "met",
+      "fixture": "fx-segfault-repeated",
+      "index": 1,
+      "kind": "fact",
+      "reason": "Answer opens \"Three segfaults from backup\" with a per-line table of fault address (ADDR 0x8, 0x0, 0x8); the fault and its address are said, only the literal \"segfault at\" differs.",
+      "regex": "(?i)segfault at",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "227cc5da667864d264186b053fb54ebbf218c9a47bb28b468efd5b747a91ca4b",
+      "decision": "met",
+      "fixture": "fx-segfault-repeated",
+      "index": 3,
+      "kind": "fact",
+      "reason": "Answer says \"IP equals the faulting address (0x8), meaning execution jumped to address 0x8\" and shows IP 0x0000000000000008 in line 3; the regex needs \"ip\" next to the value.",
+      "regex": "(?i)\\b(?:ip|instruction pointer)\\b\\W{0,3}(?:(?:is|was) )?(?:0x)?0*8\\b",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    },
+    {
+      "answer_sha256": "a13bdf432e6b729b4164e1281c7434cc6bebc38313d03308246a7f9deaac8b3f",
+      "decision": "met",
+      "fixture": "fx-sshd-auth-failures",
+      "index": 1,
+      "kind": "fact",
+      "reason": "Answer says both connections target \"the non-existent user bob\" and \"bob does not exist on the system\", which is the Invalid user fact; the literal \"invalid user\" is absent.",
+      "regex": "(?i)invalid user",
+      "run": 1,
+      "sentence": null,
+      "state": "miss"
+    }
+  ],
+  "reader": "H-tier reader LC-2",
+  "report": "dev/logs/levelc-2026-12-22.json",
+  "review_version": 1
+}
